@@ -120,7 +120,7 @@ function Facts({ rows }) {
 
 // Who takes part. Each name leads to the folder or device.
 function Shares({ title, shares, none, kind, open, folds }) {
-  const [unfolded, setUnfolded] = useState(!folds);
+  const [unfolded, setUnfolded] = useState(true);
   const behind = shares.filter(({ status }) => status.role === 'warning' || status.role === 'error').length;
   return (
     <section class="shares">

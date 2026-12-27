@@ -104,7 +104,6 @@ def inside(app, world, shots, theme):
     shot("folders")
     page(3)
     App.click("list item", "server")
-    App.click("toggle button" if App.find("toggle button", "Shared Folders") else "button", "Shared Folders", DETAILS)
     page(3)
     shot("devices")
     laptop.request("PATCH", "config/options", {"maxRecvKbps": 2500, "limitBandwidthInLan": True})

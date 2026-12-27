@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'preact/hooks';
 
 import { ask } from './core.js';
-import { problems, SearchField, State } from './parts.jsx';
+import { Button, problems, SearchField, State } from './parts.jsx';
 import { search } from './search.js';
 
 export function Activity({ state, setNotice }) {
@@ -46,13 +46,13 @@ export function Activity({ state, setNotice }) {
         <div class="change" key={one.key}>
           <State status={one.action} />
           {one.gone ? <span class="name" title={one.path}>{one.path}</span> : (
-            <button class="link name" title={`${one.path}:\nClick: open\nCtrl with click: open its folder`}
-              onClick={(event) => openChange(one, event)}>{one.path}</button>
+            <Button kind="link name" title={`${one.path}:\nClick: open\nCtrl with click: open its folder`}
+              onClick={(event) => openChange(one, event)}>{one.path}</Button>
           )}
           <small>{one.folder}</small><small>{one.by}</small><small>{one.when}</small>
         </div>
       ))}
-      {!searching && !more && changes.length >= 50 && <button onClick={() => setMore(true)}>Show More</button>}
+      {!searching && !more && changes.length >= 50 && <Button onClick={() => setMore(true)}>Show More</Button>}
       {!searching && more && <p class="empty">Syncthing remembers its last 1,000 changes, until it restarts.</p>}
     </main>
   );
@@ -74,7 +74,7 @@ export function Conflicts({ setDialog, setNotice }) {
       <div class="center"><SearchField label="Search conflicts" value={query} set={setQuery} /></div>
       <header>
         <h2>Conflicts</h2>
-        <button disabled={!list} onClick={() => load('conflicts.recheck')}>Check Again</button>
+        <Button disabled={!list} onClick={() => load('conflicts.recheck')}>Check Again</Button>
       </header>
       <p class="empty">Two devices changed the same file. Syncthing kept both: the newer one has the name, the other
         one lies beside it as a copy. Compare them, keep what you need and delete the rest in your file manager.</p>
@@ -87,24 +87,24 @@ export function Conflicts({ setDialog, setNotice }) {
           <div class="copies">
             <span>Current file</span>
             {one.current
-              ? <button class="link name" onClick={() => openFile(one.folder, one.current.path)}>{one.current.name}</button>
+              ? <Button kind="link name" onClick={() => openFile(one.folder, one.current.path)}>{one.current.name}</Button>
               : <span class="warning">Missing</span>}
             <small>{one.current && `${one.current.size}, ${one.current.when}`}</small><span />
             {one.copies.map((copy) => (
               <>
                 <span>Copy</span>
-                <button class="link name" title={copy.name} onClick={() => openFile(one.folder, copy.path)}>{copy.name}</button>
+                <Button kind="link name" title={copy.name} onClick={() => openFile(one.folder, copy.path)}>{copy.name}</Button>
                 <small>{copy.size}, {copy.when}</small>
                 {one.current ? <span /> : (
-                  <button onClick={() => setDialog({ name: 'restoreCopy', of: { ...one, copy, done: () => load('conflicts') } })}>
+                  <Button onClick={() => setDialog({ name: 'restoreCopy', of: { ...one, copy, done: () => load('conflicts') } })}>
                     Rename Back
-                  </button>
+                  </Button>
                 )}
               </>
             ))}
           </div>
           <div class="actions">
-            <button onClick={() => openFile(one.folder, above(one.path))}>Open Folder</button>
+            <Button onClick={() => openFile(one.folder, above(one.path))}>Open Folder</Button>
           </div>
         </article>
       ))}
@@ -137,22 +137,22 @@ export function Notifications({ state, online, run, setDialog, accept }) {
           <div class="actions">
             {card.request && (
               <>
-                <button class="primary" disabled={!online} onClick={() => accept(card.request)}>
+                <Button kind="primary" disabled={!online} onClick={() => accept(card.request)}>
                   {card.request.kind === 'device' ? 'Add Device' : card.request.known ? 'Share' : 'Add'}
-                </button>
-                <button disabled={!online} title="It comes back when the device reconnects"
+                </Button>
+                <Button disabled={!online} title="It comes back when the device reconnects"
                   onClick={() => run('request.dismiss', { deviceID: card.request.deviceID, id: card.request.folderID })}>
                   Dismiss
-                </button>
-                <button disabled={!online} title="Syncthing will not ask again"
+                </Button>
+                <Button disabled={!online} title="Syncthing will not ask again"
                   onClick={() => setDialog({ name: 'ignore', of: card.request })}>
                   Ignore
-                </button>
+                </Button>
               </>
             )}
-            {card.problem && <button onClick={() => setDialog({ name: 'problems' })}>Show Files</button>}
-            {card.kind === 'restart' && <button onClick={() => setDialog({ name: 'restart' })}>Restart</button>}
-            {card.kind === 'error' && <button onClick={() => run('errors.clear')}>Dismiss All Errors</button>}
+            {card.problem && <Button onClick={() => setDialog({ name: 'problems' })}>Show Files</Button>}
+            {card.kind === 'restart' && <Button onClick={() => setDialog({ name: 'restart' })}>Restart</Button>}
+            {card.kind === 'error' && <Button onClick={() => run('errors.clear')}>Dismiss All Errors</Button>}
           </div>
         </article>
       ))}

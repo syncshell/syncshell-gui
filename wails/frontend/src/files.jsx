@@ -4,7 +4,7 @@ import { ChevronRight, File, Folder, FolderOpen } from 'lucide-preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 
 import { ask } from './core.js';
-import { onPress, SearchField, State } from './parts.jsx';
+import { Button, onPress, SearchField, State } from './parts.jsx';
 
 const keyOf = (id, path) => `${id}\n${path}`;
 const join = (path, name) => [path, name].filter(Boolean).join('/');
@@ -233,10 +233,10 @@ function About({ chosen, row, state, openFile, openFolder, reveal, inSearch }) {
       <h2>{path ? baseName(path) : folder?.label}</h2>
       <p class="empty">{join(folder?.label ?? id, dir ? path : above)}</p>
       <div class="actions">
-        {!dir && <button onClick={() => openFile(chosen)}>Open</button>}
-        <button onClick={() => openFile({ id, path: dir ? path : above })}>Open Folder</button>
-        {inSearch && <button onClick={() => reveal(id, path)}>Show in Tree</button>}
-        {!path && <button onClick={() => openFolder(id)}>Details</button>}
+        {!dir && <Button onClick={() => openFile(chosen)}>Open</Button>}
+        <Button onClick={() => openFile({ id, path: dir ? path : above })}>Open Folder</Button>
+        {inSearch && <Button onClick={() => reveal(id, path)}>Show in Tree</Button>}
+        {!path && <Button onClick={() => openFolder(id)}>Details</Button>}
       </div>
       {error && <p class="error">{error}</p>}
       {row?.status?.text && <State status={row.status} />}

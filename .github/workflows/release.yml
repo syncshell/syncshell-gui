@@ -49,4 +49,37 @@ jobs:
           path: release
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" --generate-notes
+        run: |
+          cat >notes.md <<'NOTES'
+          Beta. One file for Linux, see [Install](https://github.com/syncshell/syncshell-gui#install).
+          It needs WebKitGTK 6 and a Syncthing on the same computer.
+          The build for aarch64 has not been tried on a real machine yet.
+          NOTES
+          gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "$GITHUB_REF_NAME (beta)" --notes-file notes.md
+
+  # Tells the Omarchy plugin, which then opens a pull request with these files.
+  # Off until the repository has the credentials of the Syncshell app.
+  notify-plugin:
+    needs: publish
+    if: vars.SYNCSHELL_APP_ID != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: release
+          path: release
+      - uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
+        id: app
+        with:
+          app-id: ${{ vars.SYNCSHELL_APP_ID }}
+          private-key: ${{ secrets.SYNCSHELL_APP_PRIVATE_KEY }}
+          owner: syncshell
+          repositories: syncshell
+          permission-contents: write
+      - env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          checksum=$(sha256sum release/SHA256SUMS | cut -d ' ' -f 1)
+          gh api repos/syncshell/syncshell/dispatches -f event_type=gui-release \
+            -f "client_payload[version]=${GITHUB_REF_NAME#v}" -f "client_payload[sha256]=$checksum"

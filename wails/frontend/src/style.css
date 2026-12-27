@@ -27,6 +27,8 @@ svg { flex: none; }
 .down { transform: rotate(90deg); }
 button.icon { padding: 5px; background: none; color: var(--muted); display: inline-flex; }
 button.icon:hover { background: var(--raised); color: var(--text); }
+/* A glyph in place of a word, and otherwise like any button. */
+button.square { padding: 0; width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; }
 button.link { padding: 0; background: none; text-align: left; border-radius: 3px; }
 button.link:hover { text-decoration: underline; }
 button.link.error { color: var(--error); }
@@ -77,8 +79,7 @@ button.attention { background: var(--error); color: var(--bg); font-weight: 600;
 .list { border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
 .list > header { display: flex; justify-content: space-between; align-items: center; padding: 14px; }
 .list .tools { margin: 0; }
-.list .tools button { height: 30px; background: var(--raised); color: var(--text); } /* icon or word, one kind of button */
-.list .tools .icon { width: 30px; align-items: center; justify-content: center; }
+.list .tools button { height: 30px; }
 .find { padding: 0 14px 10px; }
 .rows { overflow-y: auto; padding: 0 10px 10px; }
 .rows hr { margin: 6px 0; }
@@ -258,7 +259,7 @@ button.fold { padding: 0; background: none; color: var(--muted); display: inline
   background: var(--side); color: var(--text); border: 1px solid var(--line); border-radius: 8px;
   box-shadow: 0 8px 24px #0006; font-size: 13px; white-space: pre-line; overflow-wrap: anywhere;
 }
-.tip strong { color: var(--success); text-decoration: underline; text-underline-offset: 3px; }
+.tip strong { text-decoration: underline; text-underline-offset: 3px; }
 .tip p { display: flex; justify-content: space-between; gap: 24px; margin-top: 3px; }
 .tip p > :first-child { color: var(--muted); }
 .tip p > :last-child { text-align: right; }

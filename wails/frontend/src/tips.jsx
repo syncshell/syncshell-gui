@@ -7,22 +7,33 @@ export function Tips() {
   const box = useRef();
 
   useEffect(() => {
-    let over, timer; // the element, without its title while the mouse is on it
+    // What the mouse is on, and all around it that has a title. While it is
+    // there, they lose their titles, or the system would show the outer one.
+    let over = [], timer;
     const leave = () => {
       clearTimeout(timer);
-      if (over && !over.title) over.title = over.dataset.tip;
-      over = null;
+      for (const one of over) {
+        one.title ||= one.dataset.tip;
+        delete one.dataset.tip;
+      }
+      over = [];
       setTip(null);
     };
     const enter = (event) => {
-      const next = event.target.closest?.('[title], [data-tip]');
-      if (next === over) return;
+      const all = [];
+      for (let one = event.target; one instanceof Element; one = one.parentElement) {
+        if (one.title || one.dataset?.tip) all.push(one);
+      }
+      const [next] = all;
+      if (next === over[0]) return;
       leave();
-      if (!next?.title) return;
-      over = next;
-      over.dataset.tip = over.title;
-      over.removeAttribute('title');
-      const text = over.dataset.tip;
+      if (!next) return;
+      over = all;
+      for (const one of over) {
+        one.dataset.tip = one.title;
+        one.removeAttribute('title');
+      }
+      const text = next.dataset.tip;
       const at = { x: event.clientX, y: event.clientY };
       const move = ({ clientX, clientY }) => Object.assign(at, { x: clientX, y: clientY });
       next.addEventListener('pointermove', move);

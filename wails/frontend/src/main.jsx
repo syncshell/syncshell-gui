@@ -10,7 +10,7 @@ import { arrow, useKeys } from './keys.js';
 import { usePlaces } from './places.js';
 import { Details, List } from './lists.jsx';
 import { Activity, Conflicts, Notifications, notifications, Toasts } from './pages.jsx';
-import { IconButton, onPress, problems, State } from './parts.jsx';
+import { Button, IconButton, onPress, problems, State } from './parts.jsx';
 import { search } from './search.js';
 import { Tips } from './tips.jsx';
 import './style.css';
@@ -186,7 +186,7 @@ function App() {
       {(notice || (!online && !first.text)) && (
         <footer class="notice" role="alert">
           <p>{notice || offlineText(state)}</p>
-          {notice && <button onClick={() => setNotice('')}>Close</button>}
+          {notice && <Button onClick={() => setNotice('')}>Close</Button>}
         </footer>
       )}
       <Toasts state={state} page={page} open={() => open('Notifications')} />
@@ -201,9 +201,9 @@ const FirstStart = ({ first, run }) => (
     <h2>{first.text}</h2>
     <p>{first.detail}</p>
     {first.installed && (
-      <button class="primary" disabled={first.starting} onClick={() => run('start-syncthing')}>
+      <Button kind="primary" disabled={first.starting} onClick={() => run('start-syncthing')}>
         Start Syncthing
-      </button>
+      </Button>
     )}
   </main>
 );
@@ -253,14 +253,14 @@ function Sidebar({ state, page, open, run, setDialog, narrow, setNarrow, back, f
               )}
             </div>
             {attention ? (
-              <button class="attention" title="Show what is wrong" onClick={() => setDialog({ name: 'problems' })}>
+              <Button kind="attention" title="Show what is wrong" onClick={() => setDialog({ name: 'problems' })}>
                 {connection.status.text}
-              </button>
+              </Button>
             ) : <State status={connection.status} />}
-            <button disabled={!state.webUI} title={state.webUI || 'Set an address in Settings, Web UI'}
-              onClick={() => run('open-webui')}>Open Web UI</button>
-            <button disabled={!state.tui} title={state.tui || 'Set a path in Settings, TUI'}
-              onClick={() => run('open-tui')}>Open TUI</button>
+            <Button disabled={!state.webUI} title={state.webUI || 'Set an address in Settings, Web UI'}
+              onClick={() => run('open-webui')}>Open Web UI</Button>
+            <Button disabled={!state.tui} title={state.tui || 'Set a path in Settings, TUI'}
+              onClick={() => run('open-tui')}>Open TUI</Button>
           </div>
         </>
       )}

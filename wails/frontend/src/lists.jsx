@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 
 import { DeviceForm, FolderForm } from './forms.jsx';
 import { ask } from './core.js';
-import { IconButton, ID, onPress, Progress, SearchField, State } from './parts.jsx';
+import { Button, IconButton, ID, onPress, Progress, SearchField, State } from './parts.jsx';
 
 export function List({ state, online, run, setForm, setNotice, openTree, page, items, chosen, last, select, query, setQuery }) {
   const kind = page === 'Folders' ? 'folder' : 'device';
@@ -24,13 +24,13 @@ export function List({ state, online, run, setForm, setNotice, openTree, page, i
       <header>
         <h2>{page}</h2>
         <span class="tools">
-          {all.some(({ paused }) => !paused) && <IconButton icon={Pause} label={`Pause All ${page}`} disabled={!online}
+          {all.some(({ paused }) => !paused) && <IconButton kind="square" icon={Pause} label={`Pause All ${page}`} disabled={!online}
             onClick={() => run(`${kind}s.pause`, { paused: true })} />}
-          {all.some(({ paused }) => paused) && <IconButton icon={Play} label={`Resume All ${page}`} disabled={!online}
+          {all.some(({ paused }) => paused) && <IconButton kind="square" icon={Play} label={`Resume All ${page}`} disabled={!online}
             onClick={() => run(`${kind}s.pause`, { paused: false })} />}
-          {kind === 'folder' && <IconButton icon={RefreshCw} label="Rescan All Folders" disabled={!online || !all.length}
+          {kind === 'folder' && <IconButton kind="square" icon={RefreshCw} label="Rescan All Folders" disabled={!online || !all.length}
             onClick={() => run('folders.rescan')} />}
-          <button disabled={!online} onClick={() => setForm({ kind, add: true, key: 'add' })}>Add</button>
+          <Button disabled={!online} onClick={() => setForm({ kind, add: true, key: 'add' })}>Add</Button>
         </span>
       </header>
       <div class="find"><SearchField label={`Search ${page.toLowerCase()}`} value={query} set={setQuery} /></div>
@@ -131,7 +131,7 @@ function Shares({ title, shares, none, kind, open, folds }) {
       {unfolded && shares.length === 0 && <p class="empty">{none}</p>}
       {unfolded && shares.map((share) => (
         <div class="share" key={share.id}>
-          <button class="link name" title={`Go to ${kind}: ${share.name}`} onClick={() => open(share.id)}>{share.name}</button>
+          <Button kind="link name" title={`Go to ${kind}: ${share.name}`} onClick={() => open(share.id)}>{share.name}</Button>
           <State status={share.status} />
           <Progress of={share} />
         </div>
@@ -167,31 +167,31 @@ function FolderDetails({ folder, online, run, setForm, openDevice, setDialog, se
   return (
     <>
       <header>
-        <h2><button class="link title" title="Open in the file browser"
+        <h2><Button kind="link title" title="Open in the file browser"
           onClick={() => ask('files.open', { id, path: '' }).catch((failed) => setNotice(failed.message))}>
           <Folder size="1.1em" />{folder.label}
-        </button></h2><State {...folder} />
+        </Button></h2><State {...folder} />
       </header>
       <div class="actions">
-        <button disabled={!online} onClick={() => run('folder.pause', { id, paused: !paused })}>
+        <Button disabled={!online} onClick={() => run('folder.pause', { id, paused: !paused })}>
           {paused ? 'Resume' : 'Pause'}
-        </button>
-        <button disabled={!online || paused} onClick={() => run('folder.rescan', { id })}>Rescan</button>
-        <button onClick={() => openTree(id)}>Files</button>
-        <button disabled={!online} onClick={() => setForm({ kind: 'folder', id, key: id })}>Edit</button>
-        <button class="danger" disabled={!online}
-          onClick={() => setDialog({ name: 'removeFolder', of: folder })}>Remove</button>
+        </Button>
+        <Button disabled={!online || paused} onClick={() => run('folder.rescan', { id })}>Rescan</Button>
+        <Button onClick={() => openTree(id)}>Files</Button>
+        <Button disabled={!online} onClick={() => setForm({ kind: 'folder', id, key: id })}>Edit</Button>
+        <Button kind="danger" disabled={!online}
+          onClick={() => setDialog({ name: 'removeFolder', of: folder })}>Remove</Button>
         {folder.settle && (
-          <button disabled={!online} onClick={() => setDialog({ name: folder.settle, of: folder })}>
+          <Button disabled={!online} onClick={() => setDialog({ name: folder.settle, of: folder })}>
             {folder.settle === 'override' ? 'Override Changes' : 'Revert Local Changes'}
-          </button>
+          </Button>
         )}
       </div>
       {folder.error && <p class="error">{folder.error}</p>}
       {folder.errors.length > 0 && (
-        <button class="link error" onClick={() => setDialog({ name: 'problems' })}>
+        <Button kind="link error" onClick={() => setDialog({ name: 'problems' })}>
           {folder.errors.length === 1 ? '1 file' : `${folder.errors.length} files`} failed: {folder.errors[0].error}
-        </button>
+        </Button>
       )}
       <Facts rows={[
         ['Location', folder.path], ['Content', folder.size], ['Out of Sync Items', folder.need],
@@ -215,12 +215,12 @@ function DeviceDetails({ device, online, run, setForm, setDialog, openFolder }) 
     <>
       <header><h2>{device.name}</h2><State status={device.status} /></header>
       <div class="actions">
-        <button disabled={!online} onClick={() => run('device.pause', { id, paused: !paused })}>
+        <Button disabled={!online} onClick={() => run('device.pause', { id, paused: !paused })}>
           {paused ? 'Resume' : 'Pause'}
-        </button>
-        <button disabled={!online} onClick={() => setForm({ kind: 'device', id, key: id })}>Rename</button>
-        <button class="danger" disabled={!online}
-          onClick={() => setDialog({ name: 'removeDevice', of: device })}>Remove</button>
+        </Button>
+        <Button disabled={!online} onClick={() => setForm({ kind: 'device', id, key: id })}>Rename</Button>
+        <Button kind="danger" disabled={!online}
+          onClick={() => setDialog({ name: 'removeDevice', of: device })}>Remove</Button>
       </div>
       <Facts rows={[
         ['Last seen', device.lastSeen], ['Out of Sync Items', device.need], ['Address', device.address],

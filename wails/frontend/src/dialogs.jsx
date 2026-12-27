@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { act, ask, copy } from './core.js';
 import { searching, useFileSearch } from './files.jsx';
 import { help } from './keys.js';
-import { Dialog, InfoTip, problems, SearchField } from './parts.jsx';
+import { Button, Dialog, InfoTip, problems, SearchField } from './parts.jsx';
 import { questions } from './questions.js';
 import { search } from './search.js';
 
@@ -29,7 +29,7 @@ function Problems({ state, close, openFolder }) {
           <section class="problem" key={folder.id}>
             <header>
               <strong>{folder.label}</strong><span class="error">{folder.status.text}</span>
-              <button onClick={() => { close(); openFolder(folder.id); }}>Go to Folder</button>
+              <Button onClick={() => { close(); openFolder(folder.id); }}>Go to Folder</Button>
             </header>
             <small>{folder.path}</small>
             {folder.error && <p class="error">{folder.error}</p>}
@@ -53,7 +53,7 @@ function ShowID({ state, close }) {
   const { id, name } = state.self;
   return (
     <Dialog title={`ID of ${name}`} close={close} actions={(
-      <button class="primary" onClick={() => copy(id).then(() => setCopied(true))}>{copied ? 'Copied' : 'Copy'}</button>
+      <Button kind="primary" onClick={() => copy(id).then(() => setCopied(true))}>{copied ? 'Copied' : 'Copy'}</Button>
     )}>
       <p>Enter this ID on the other device, or scan it with the phone.</p>
       {picture && <img class="qr" src={`data:image/png;base64,${picture}`} alt="QR code of the ID" />}
@@ -108,8 +108,8 @@ function Question({ name, of, close, run }) {
   return (
     <Dialog title={title} close={close} field actions={(
       <>
-        <button class="half" autofocus onClick={close}>{safe}</button>
-        <button class="half act" onClick={() => { close(); run(...does); }}>{action}</button>
+        <Button kind="half" autofocus onClick={close}>{safe}</Button>
+        <Button kind="half act" onClick={() => { close(); run(...does); }}>{action}</Button>
       </>
     )}>
       {text.map((one) => <p key={one}>{one}</p>)}
@@ -194,8 +194,8 @@ function Settings({ name, state, close }) {
   return (
     <Dialog title={advanced ? 'Advanced' : 'Settings'} close={close} wide actions={(
       <>
-        <button onClick={close}>Cancel</button>
-        <button class="primary" form="settings" disabled={count === 0 || Object.values(wrong).some(Boolean)}>Save</button>
+        <Button onClick={close}>Cancel</Button>
+        <Button type="submit" kind="primary" form="settings" disabled={count === 0 || Object.values(wrong).some(Boolean)}>Save</Button>
         {error && <p class="error" role="alert">{error}</p>}
       </>
     )}>
@@ -253,7 +253,7 @@ function Opens({ of, value, set, setWrong }) {
       {result.error && <p class="error" role="alert">{result.error}</p>}
       {!value.trim() && <p class="warning">Without it, the button is off.</p>}
       {others.length > 0 && (
-        <p class="found">Found here: {others.map((one) => <button key={one} type="button" onClick={() => set(one)}>{one}</button>)}</p>
+        <p class="found">Found here: {others.map((one) => <Button key={one} onClick={() => set(one)}>{one}</Button>)}</p>
       )}
     </div>
   );

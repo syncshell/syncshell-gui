@@ -1,6 +1,6 @@
 import { useId, useState } from 'preact/hooks';
 
-import { focus } from './parts.jsx';
+import { Button, focus } from './parts.jsx';
 
 function Field({ label, value, set, hint, first, fixed }) {
   const id = useId();
@@ -25,8 +25,8 @@ function Frame({ title, save, ready, online, submit, close, children }) {
       <h2>{title}</h2>
       {children}
       <div class="actions">
-        <button type="button" onClick={close}>Cancel</button>
-        <button class="primary" disabled={!online || !ready}>{save}</button>
+        <Button onClick={close}>Cancel</Button>
+        <Button type="submit" kind="primary" disabled={!online || !ready}>{save}</Button>
       </div>
     </form>
   );

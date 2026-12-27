@@ -23,8 +23,16 @@ export const Progress = ({ of }) => busy(of) && (
   <progress max="100" value={of.percent} aria-label={`${of.percent}%`} />
 );
 
-export const IconButton = ({ icon: Icon, label, ...rest }) => (
-  <button class="icon" aria-label={label} title={label} {...rest}><Icon size={16} /></button>
+// The one button of the app: with a label, a glyph, or both. "kind" only names a
+// variant of its look, all of which are in style.css. What is pressed in a list,
+// a menu or a row of tabs is no button and has the look of its list.
+export const Button = ({ kind, glyph: Glyph, children, ...rest }) => (
+  <button type="button" class={kind} {...rest}>{Glyph && <Glyph size={16} />}{children}</button>
+);
+
+// Only a glyph, so its label shows on hover.
+export const IconButton = ({ icon, label, kind = 'icon', ...rest }) => (
+  <Button kind={kind} glyph={icon} aria-label={label} title={label} {...rest} />
 );
 
 // More about a field, on hover or with the keyboard.

@@ -36,8 +36,7 @@
 Syncshell GUI is a small desktop app for
 [Syncthing](https://github.com/syncthing/syncthing). It shows folders, devices,
 files and their sync state, and handles requests and conflicts. It talks to the
-Syncthing that already runs on your computer. The app is in beta and has no
-release yet.
+Syncthing that already runs on your computer. The app is in beta.
 
 <table>
   <tr>
@@ -90,19 +89,33 @@ release yet.
 
 ## Install
 
-There are no packages yet. Building from source needs Go, Node.js and, on Linux,
-GTK 4 and WebKitGTK 6:
+Linux on x86_64 or aarch64, with WebKitGTK 6 and a Syncthing for your user:
 
 ```bash
-git clone https://github.com/syncshell/syncshell-gui.git
-cd syncshell-gui
-make wails READ_ONLY=1   # look around, every change is refused
-make wails               # the same, with changes allowed
+omarchy pkg add webkitgtk-6.0         # Omarchy
+sudo pacman -S webkitgtk-6.0          # Arch
+sudo apt install libwebkitgtk-6.0-4   # Debian, Ubuntu
 ```
 
-The app finds the Syncthing of your user by itself. If none has ever run, it
-offers to start it. Builds for Windows and macOS compile, but were never started
-on a real machine.
+Then get the program, which is a single file:
+
+```bash
+url=https://github.com/syncshell/syncshell-gui/releases/latest/download
+curl -fLO "$url/syncshell-gui-linux-$(uname -m)" -fLO "$url/SHA256SUMS"
+sha256sum --check --ignore-missing SHA256SUMS
+install -Dm755 "syncshell-gui-linux-$(uname -m)" ~/.local/bin/syncshell-gui
+```
+
+Start `syncshell-gui`, or `syncshell-gui -read-only` to look around while every
+change is refused. The app finds the Syncthing of your user by itself. If none
+has ever run, it offers to start it.
+
+To remove it, delete `~/.local/bin/syncshell-gui` and `~/.config/syncshell-gui`.
+Syncthing and your files stay as they are.
+
+The build for aarch64 was not tried on a real machine yet. Builds for Windows
+and macOS compile, but were never started there either. To build it yourself,
+with Go, Node.js, GTK 4 and WebKitGTK 6: `make wails`.
 
 ## Keybindings
 
@@ -166,4 +179,5 @@ The app reads the API key from Syncthing's configuration and talks only to that
 Syncthing. The key permits changes to Syncthing's configuration. File actions
 use your existing permissions.
 
-Licensed under the [MPL-2.0](LICENSE).
+Licensed under the [MPL-2.0](LICENSE). Each release lists the licenses of what
+is built in.

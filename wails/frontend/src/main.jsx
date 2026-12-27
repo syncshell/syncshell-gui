@@ -12,6 +12,7 @@ import { Details, List } from './lists.jsx';
 import { Activity, Conflicts, Notifications, notifications, Toasts } from './pages.jsx';
 import { IconButton, onPress, problems, State } from './parts.jsx';
 import { search } from './search.js';
+import { Tips } from './tips.jsx';
 import './style.css';
 
 const css = (mode) =>
@@ -189,6 +190,7 @@ function App() {
         </footer>
       )}
       <Toasts state={state} page={page} open={() => open('Notifications')} />
+      <Tips />
       <Dialogs dialog={dialog} close={() => setDialog(null)} {...shared} />
     </div>
   );

@@ -44,7 +44,7 @@ export function Activity({ state, setNotice }) {
         <div class="change" key={one.key}>
           <State status={one.action} />
           {one.gone ? <span class="name" title={one.path}>{one.path}</span> : (
-            <button class="link name" title={`${one.path}\n\nClick: open\nCtrl+Click: open its folder`}
+            <button class="link name" title={`${one.path}:\nClick: open\nCtrl+Click: open its folder`}
               onClick={(event) => openChange(one, event)}>{one.path}</button>
           )}
           <small>{one.folder}</small><small>{one.by}</small><small>{one.when}</small>

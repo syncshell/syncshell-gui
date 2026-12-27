@@ -40,7 +40,7 @@ export function List({ state, online, run, setForm, setNotice, openTree, page, i
           <>
             <button key={one.id} class="row" role="option" aria-selected={chosen.includes(one.id)}
               tabIndex={one.id === stop ? 0 : -1} data-id={one.id}
-              title={kind === 'folder' ? `${one.label}\n\nClick: show the files\nCtrl+Click: open in the file browser` : one.name}
+              title={kind === 'folder' ? `${one.label}:\nClick: show the files\nCtrl+Click: open in the file browser` : one.name}
               onContextMenu={kind === 'folder' ? (event) => {
                 event.preventDefault();
                 setMenu({ id: one.id, x: event.clientX, y: event.clientY });

@@ -247,3 +247,12 @@ button.fold { padding: 0; background: none; color: var(--muted); display: inline
 .keys > div { grid-template-columns: 250px minmax(0, 1fr); }
 .keys dt { color: var(--text); }
 .found { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.tip {
+  position: fixed; inset: auto; margin: 0; padding: 8px 12px; max-width: 440px; pointer-events: none;
+  background: var(--side); color: var(--text); border: 1px solid var(--line); border-radius: 8px;
+  box-shadow: 0 8px 24px #0006; font-size: 13px; white-space: pre-line; overflow-wrap: anywhere;
+}
+.tip strong { color: var(--success); text-decoration: underline; text-underline-offset: 3px; }
+.tip p { display: flex; justify-content: space-between; gap: 24px; margin-top: 3px; }
+.tip p > :first-child { color: var(--muted); }
+.tip p > :last-child { text-align: right; }

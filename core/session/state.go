@@ -33,6 +33,7 @@ type State struct {
 	Notices    []Notice   `json:"notices"`
 	Folders    []Folder   `json:"folders"`
 	Devices    []Device   `json:"devices"`
+	Now        Status     `json:"now"` // what is going on, in one line
 	Transfers  []Transfer `json:"transfers"`
 	Changes    []Change   `json:"changes"`
 	// FolderRoot is where new folders go unless the user says otherwise. It

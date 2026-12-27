@@ -11,12 +11,11 @@ export function List({ state, online, run, setForm, setNotice, openTree, page, i
   const [menu, setMenu] = useState(null); // { id, x, y }
   const all = page === 'Folders' ? state.folders : state.devices;
   const browse = (id) => ask('files.open', { id, path: '' }).catch((failed) => setNotice(failed.message));
-  // A folder leads to its files, a device to its details. Shift takes several.
-  const press = (one, event) => {
-    if (kind === 'device' || event.shiftKey) return select(one.id, event);
-    if (event.ctrlKey || event.metaKey) return browse(one.id);
-    openTree(one.id);
-  };
+  // A click shows the details. The name, a double click and Return lead to the
+  // files of a folder, and all of them with Ctrl to the file browser.
+  const control = (event) => event.ctrlKey || event.metaKey;
+  const press = (one, event) => (kind === 'folder' && control(event) ? browse(one.id) : select(one.id, event));
+  const enter = (one, event) => { if (!event.shiftKey && !control(event)) openTree(one.id); };
   const current = useRef();
   useEffect(() => current.current?.scrollIntoView({ block: 'nearest' }), [last]);
   const stop = items.some(({ id }) => id === last) ? last : items[0]?.id; // where Tab stops
@@ -40,13 +39,21 @@ export function List({ state, online, run, setForm, setNotice, openTree, page, i
           <>
             <button key={one.id} class="row" role="option" aria-selected={chosen.includes(one.id)}
               tabIndex={one.id === stop ? 0 : -1} data-id={one.id}
-              title={kind === 'folder' ? `${one.label}:\nClick: show the files\nCtrl+Click: open in the file browser` : one.name}
+              title={kind === 'folder' ? `${one.label}:\nDouble click, Return: show the files\nCtrl with click, Return: open in the file browser` : one.name}
               onContextMenu={kind === 'folder' ? (event) => {
                 event.preventDefault();
                 setMenu({ id: one.id, x: event.clientX, y: event.clientY });
               } : undefined}
+              onKeyDown={(event) => {
+                if (kind !== 'folder' || event.key !== 'Enter') return;
+                event.preventDefault();
+                control(event) ? browse(one.id) : openTree(one.id);
+              }}
+              onDblClick={kind === 'folder' ? (event) => enter(one, event) : undefined}
               ref={one.id === last ? current : null} {...onPress((event) => press(one, event))}>
-              <span class="name">{one.label ?? one.name}</span>
+              {kind === 'folder'
+                ? <span class="name"><span class="into" onClick={(event) => enter(one, event)}>{one.label}</span></span>
+                : <span class="name">{one.name}</span>}
               <State {...one} />
               <small>{one.own ? 'You are here' : one.need ? `${one.need} out of sync` : one.size ?? `Seen ${one.lastSeen}`}</small>
               <Progress of={one} />
@@ -60,7 +67,7 @@ export function List({ state, online, run, setForm, setNotice, openTree, page, i
       </div>
       {menu && (
         <RowMenu {...menu} close={() => setMenu(null)} entries={[
-          ['Open in Syncshell', 'Click', () => openTree(menu.id)],
+          ['Open in Syncshell', 'Double Click', () => openTree(menu.id)],
           ['Open in File Browser', 'Ctrl+Click', () => browse(menu.id)],
         ]} />
       )}

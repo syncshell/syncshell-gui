@@ -1,5 +1,5 @@
 // Small pieces that several pages use.
-import { Check, Copy, Search, X } from 'lucide-preact';
+import { Check, Copy, Info, Search, X } from 'lucide-preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 
 import { copy } from './core.js';
@@ -25,6 +25,11 @@ export const Progress = ({ of }) => busy(of) && (
 
 export const IconButton = ({ icon: Icon, label, ...rest }) => (
   <button class="icon" aria-label={label} title={label} {...rest}><Icon size={16} /></button>
+);
+
+// More about a field, on hover or with the keyboard.
+export const InfoTip = ({ text }) => (
+  <span class="more" tabIndex={0} role="img" aria-label={text} title={text}><Info size={14} /></span>
 );
 
 // One line, shortened in the middle. The whole ID shows on hover.

@@ -17,6 +17,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/syncshell/syncshell-gui/core/syncthing"
 )
 
 const defaultTUI = "syncshell-tui"
@@ -110,6 +112,52 @@ func check(ctx context.Context, state State, q Question) Check {
 		result.Error = err.Error()
 	}
 	return result
+}
+
+// WebUIs are those that Syncthing can serve. It serves one at a time, always at
+// the same address; "theme" is its word for which. Besides the ones it brings
+// along, each directory in its GUI override directory is one.
+type WebUIs struct {
+	Known     []WebUI `json:"known"`
+	Directory string  `json:"directory"`
+}
+
+// WebUI is a theme and what it is called here.
+type WebUI struct {
+	Theme string `json:"theme"`
+	Label string `json:"label"`
+}
+
+func webUIs(ctx context.Context, client *syncthing.Client) (WebUIs, error) {
+	var themes struct{ Themes []string }
+	if err := client.GetPage(ctx, "themes.json", &themes); err != nil {
+		return WebUIs{}, err
+	}
+	var paths struct {
+		GUIAssets string `json:"guiAssets"`
+	}
+	if err := client.Get(ctx, "system/paths", nil, &paths); err != nil {
+		return WebUIs{}, err
+	}
+	result := WebUIs{Known: []WebUI{}, Directory: paths.GUIAssets}
+	for _, theme := range themes.Themes {
+		result.Known = append(result.Known, WebUI{theme, webUILabel(theme)})
+	}
+	return result, nil
+}
+
+func webUILabel(theme string) string {
+	switch {
+	case theme == "default":
+		return "Syncthing"
+	case theme == "light" || theme == "dark" || theme == "black":
+		return "Syncthing, " + theme
+	case theme == "syncthing-omarchy" || strings.HasPrefix(theme, "syncshell-") && strings.HasSuffix(theme, "-themed"):
+		return "Syncshell, colors of the desktop"
+	case strings.HasPrefix(theme, "syncshell-") && strings.HasSuffix(theme, "-modern"):
+		return "Syncshell"
+	}
+	return theme
 }
 
 // findPage returns the address of a web page that answers.

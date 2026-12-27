@@ -4,8 +4,12 @@
 package session_test
 
 import (
+	"io"
+	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/syncshell/syncshell-gui/core/session"
@@ -184,4 +188,48 @@ func TestANewMemberGetsNothingFromARemovedOne(t *testing.T) {
 	if !found {
 		t.Errorf("members = %+v", folder.Devices)
 	}
+}
+
+// A directory of the user becomes a Web UI that Syncthing serves.
+func TestAnOwnWebUI(t *testing.T) {
+	world, l := start(t, 19020)
+	l.wait("a synced folder", synced)
+	known := func() (names []string) {
+		for _, one := range ask[session.WebUIs](l, "webuis", session.Question{}).Known {
+			names = append(names, one.Theme+"="+one.Label)
+		}
+		return names
+	}
+	if all := known(); !slices.Contains(all, "default=Syncthing") || !slices.Contains(all, "dark=Syncthing, dark") {
+		t.Errorf("known = %v", all)
+	}
+	place := filepath.Join(ask[session.WebUIs](l, "webuis", session.Question{}).Directory, "mine")
+	if !strings.HasPrefix(place, world.Laptop.Root) {
+		t.Fatalf("the directory is not in the test world: %s", place)
+	}
+	if err := os.MkdirAll(place, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(place, "index.html"), []byte("<title>mine</title>"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	world.Laptop.Stop()
+	l.wait("syncthing gone", func(s session.State) bool { return !s.Connection.Online })
+	if err := world.Laptop.Serve(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	l.wait("syncthing again", func(s session.State) bool { return s.Connection.Online })
+	if all := known(); !slices.Contains(all, "mine=mine") {
+		t.Fatalf("known = %v", all)
+	}
+	l.do("config.patch", session.Args{ID: "gui", Values: map[string]any{"theme": "mine"}})
+	l.wait("my page", func(s session.State) bool { // its web server starts again
+		response, err := http.Get(s.WebUI)
+		if err != nil {
+			return false
+		}
+		defer response.Body.Close()
+		page, _ := io.ReadAll(response.Body)
+		return strings.Contains(string(page), "<title>mine</title>")
+	})
 }

@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { act, ask, copy } from './core.js';
 import { searching, useFileSearch } from './files.jsx';
 import { help } from './keys.js';
-import { Dialog, problems, SearchField } from './parts.jsx';
+import { Dialog, InfoTip, problems, SearchField } from './parts.jsx';
 import { questions } from './questions.js';
 import { search } from './search.js';
 
@@ -126,9 +126,9 @@ const settings = {
     field('options.minHomeDiskFree.unit', 'Unit', ['%', 'kB', 'MB', 'GB', 'TB']),
     field('options.startBrowser', 'Open the Web UI when Syncthing starts'),
   ],
-  'Web UI Access': [ // of Syncthing
+  Access: [ // to Syncthing's Web UI
     field('gui.user', 'User'), field('gui.password', 'Password'), field('gui.address', 'Listen address'),
-    field('gui.useTLS', 'Use HTTPS'), field('gui.theme', 'Theme'),
+    field('gui.useTLS', 'Use HTTPS'),
   ],
   Connections: [
     field('options.listenAddresses', 'Listen addresses'), field('options.globalAnnounceEnabled', 'Global discovery'),
@@ -138,8 +138,7 @@ const settings = {
     field('options.limitBandwidthInLan', 'Limit in the local network, too'),
   ],
   // These two are of this app: what its buttons open.
-  'Web UI': [{ ...field('app.webUI', 'Address of the Web UI to open'), normal: 'the one of your Syncthing',
-    other: 'the address of another one', empty: 'Type address of Web UI' }],
+  'Web UI': [{ ...field('app.webUI', 'Address of the Web UI'), empty: 'Type address of Web UI' }],
   TUI: [{ ...field('app.tui', 'Command to open a TUI'), normal: 'syncshell-tui',
     other: 'a path to a custom binary', empty: 'Type path to TUI' }],
 };
@@ -216,7 +215,11 @@ function Settings({ name, state, close }) {
         </div>
       ))}
       <form id="settings" onSubmit={save}>
-        {fields.map((one) => (one.part === 'app' ? (
+        {tab === 'Web UI' && !advanced ? fields.map((one) => (
+          <WhichWebUI key="webUI" of={one} own={state.connection.webURL} value={read(one)} set={(value) => write(one, value)}
+            theme={read({ part: 'gui', key: 'theme' })} setTheme={(value) => write({ part: 'gui', key: 'theme' }, value)}
+            setWrong={(why) => setWrong((old) => ({ ...old, webUI: why }))} />
+        )) : fields.map((one) => (one.part === 'app' ? (
           <Opens key={one.key} of={one} value={read(one)} set={(value) => write(one, value)}
             setWrong={(why) => setWrong((old) => ({ ...old, [one.key]: why }))} />
         ) : (
@@ -240,19 +243,52 @@ function Opens({ of, value, set, setWrong }) {
     }, (failed) => current && setWrong(failed.message)), 250);
     return () => { current = false; clearTimeout(timer); };
   }, [value]);
-  const others = result.found.filter((one) => one && one !== value);
+  const others = of.normal ? result.found.filter((one) => one && one !== value) : [];
   return (
     <div class="field">
       <label for="opens">{of.label}</label>
       <input id="opens" value={value} placeholder={of.empty} spellcheck={false} autocapitalize="off"
         aria-invalid={!!result.error} aria-describedby="opens-hint" onInput={({ target }) => set(target.value)} />
-      <small id="opens-hint">Default: {of.normal}. Replace it with {of.other}.</small>
+      {of.normal && <small id="opens-hint">Default: {of.normal}. Replace it with {of.other}.</small>}
       {result.error && <p class="error" role="alert">{result.error}</p>}
       {!value.trim() && <p class="warning">Without it, the button is off.</p>}
       {others.length > 0 && (
         <p class="found">Found here: {others.map((one) => <button key={one} type="button" onClick={() => set(one)}>{one}</button>)}</p>
       )}
     </div>
+  );
+}
+
+// Syncthing serves one Web UI at its address, and its theme says which one. So
+// this is a choice of themes, or the address of a Web UI from somewhere else.
+function WhichWebUI({ of, own, value, set, theme, setTheme, setWrong }) {
+  const [all, setAll] = useState({ known: [], directory: '' });
+  const [elsewhere, setElsewhere] = useState(value !== own);
+  useEffect(() => { ask('webuis').then(setAll, () => {}); }, []);
+  const choose = (next) => {
+    setElsewhere(next === '');
+    setWrong('');
+    if (next === '') return set(value === own ? '' : value);
+    set(own);
+    setTheme(next);
+  };
+  return (
+    <>
+      <div class="field">
+        <div class="labeled"><label for="which">Web UI to open</label><InfoTip text={`Syncthing serves one Web UI at ${own}. The choice counts for every browser.
+
+Your own one: put it into a directory of its own in ${all.directory || 'the GUI override directory of Syncthing'}, with an index.html, and restart Syncthing. Then it is in this list.
+
+A Web UI that something else serves is opened by its address.`} /></div>
+        <select id="which" value={elsewhere ? '' : theme} onChange={({ target }) => choose(target.value)}>
+          {!all.known.some((one) => one.theme === theme) && <option value={theme}>{theme}</option>}
+          {all.known.map((one) => <option key={one.theme} value={one.theme}>{one.label}</option>)}
+          <option value="">Another one, by its address</option>
+        </select>
+        {!elsewhere && <small>Served by your Syncthing at {own}</small>}
+      </div>
+      {elsewhere && <Opens of={of} value={value} set={set} setWrong={setWrong} />}
+    </>
   );
 }
 

@@ -127,6 +127,7 @@ export function FileTree({ state, tree, setNotice, openFolder }) {
     setChosen(latest.current);
   };
   const openFile = (row) => ask('files.open', { id: row.id, path: row.path }).catch((failed) => setNotice(failed.message));
+  const browse = ({ id, path, dir }) => openFile({ id, path: dir ? path : path.slice(0, Math.max(0, path.lastIndexOf('/'))) });
   const onKeyDown = (event) => {
     const real = rows.filter((row) => !row.note);
     const at = latest.current;
@@ -145,7 +146,10 @@ export function FileTree({ state, tree, setNotice, openFolder }) {
       if (row.dir && open.has(row.key)) fold(row.id, row.path);
       else if (!row.path || row.where !== undefined) return; // on to the sidebar
       else setChosen({ id: row.id, path: row.path.slice(0, Math.max(0, row.path.lastIndexOf('/'))), dir: true });
-    } else if (event.key === 'Enter') row.dir ? toggle(row) : openFile(row);
+    } else if (event.key === 'Enter') {
+      if (event.ctrlKey || event.metaKey) browse(row);
+      else row.dir ? toggle(row) : openFile(row);
+    }
     else return;
     event.preventDefault();
     event.stopPropagation();
@@ -172,7 +176,7 @@ export function FileTree({ state, tree, setNotice, openFolder }) {
               aria-selected={!!chosen && row.key === keyOf(chosen.id, chosen.path)}
               ref={chosen && row.key === keyOf(chosen.id, chosen.path) ? current : null}
               style={{ paddingLeft: 8 + row.depth * 18 }}
-              onMouseDown={() => choose(row)} onDblClick={() => (row.dir ? toggle(row) : openFile(row))}>
+              onMouseDown={(event) => { choose(row); if (event.ctrlKey || event.metaKey) browse(row); }} onDblClick={() => (row.dir ? toggle(row) : openFile(row))}>
               <button class="fold" tabIndex={-1} aria-hidden={!row.dir} aria-label={`Unfold ${row.name}`}
                 style={{ visibility: row.dir ? 'visible' : 'hidden' }} onClick={() => toggle(row)}
                 onDblClick={(event) => event.stopPropagation()}>

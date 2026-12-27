@@ -43,6 +43,7 @@ func (d *data) view(now time.Time) State {
 	slices.SortStableFunc(state.Folders, func(a, b Folder) int { return compareNames(a.Label, b.Label) })
 	slices.SortStableFunc(state.Devices, func(a, b Device) int { return compareNames(a.Name, b.Name) })
 	state.Connection.Status = overall(state.Folders, state.Devices)
+	state.Now = d.now(state.Folders)
 	return state
 }
 
@@ -291,6 +292,51 @@ func (d *data) requests(now time.Time) []Request {
 	}
 	slices.SortFunc(requests, func(a, b Request) int { return cmp.Compare(a.Key, b.Key) })
 	return requests
+}
+
+// now is the line above the activity: what moves, or why nothing does.
+func (d *data) now(folders []Folder) Status {
+	files, done, total := 0, int64(0), int64(0)
+	for _, folder := range d.transfers {
+		for _, file := range folder {
+			files, done, total = files+1, done+file.Done, total+file.Total
+		}
+	}
+	if files > 0 {
+		return Status{"Downloading " + count(files, "file") + ": " + size(done) + " of " + size(total), Info}
+	}
+	// which names one folder or counts several.
+	which := func(is func(Folder) bool) (string, int) {
+		found, name := 0, ""
+		for _, folder := range folders {
+			if is(folder) {
+				found, name = found+1, folder.Label
+			}
+		}
+		if found == 1 {
+			return name, 1
+		}
+		return count(found, "folder"), found
+	}
+	in := func(texts ...string) func(Folder) bool {
+		return func(folder Folder) bool { return slices.Contains(texts, folder.Status.Text) }
+	}
+	if name, found := which(in("Syncing", "Preparing to Sync")); found > 0 {
+		return Status{"Syncing " + name, Info}
+	}
+	if name, found := which(in("Scanning")); found > 0 {
+		return Status{"Scanning " + name, Warning}
+	}
+	if _, paused := which(in("Paused")); paused > 0 && paused == len(folders) {
+		return Status{"All folders paused", Warning}
+	}
+	if name, behind := which(func(folder Folder) bool { return folder.Need != "" }); behind > 0 {
+		if behind == 1 {
+			return Status{"Nothing is moving, " + name + " is out of sync", Warning}
+		}
+		return Status{"Nothing is moving, " + name + " are out of sync", Warning}
+	}
+	return Status{"Nothing to download", Success}
 }
 
 func (d *data) transferList() []Transfer {

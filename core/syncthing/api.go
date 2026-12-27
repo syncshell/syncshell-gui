@@ -263,6 +263,24 @@ func (c *Client) PatchConfig(ctx context.Context, part string, fields map[string
 	return c.request(ctx, http.MethodPatch, "config/"+part, nil, fields, nil)
 }
 
+// GetPage reads something that is not below /rest/.
+func (c *Client) GetPage(ctx context.Context, path string, result any) error {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, c.URL+"/"+path, nil)
+	if err != nil {
+		return err
+	}
+	request.Header.Set("X-API-Key", c.key)
+	response, err := c.http.Do(request)
+	if err != nil {
+		return err
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return errors.New("Syncthing did not answer")
+	}
+	return json.NewDecoder(response.Body).Decode(result)
+}
+
 // QR returns a picture of a text.
 func (c *Client) QR(ctx context.Context, text string) ([]byte, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, c.URL+"/qr/?text="+url.QueryEscape(text), nil)

@@ -94,3 +94,31 @@ func TestTroubleShowsUpToTheTop(t *testing.T) {
 		t.Errorf("rows of a = %v", inside)
 	}
 }
+
+func TestNowIsOneLine(t *testing.T) {
+	folder := func(label, status, need string) Folder {
+		return Folder{Label: label, Status: Status{Text: status}, Need: need}
+	}
+	quiet := folder("Music", "Up to Date", "")
+	for _, one := range []struct {
+		transfers map[string]map[string]transfer
+		folders   []Folder
+		want      Status
+	}{
+		{nil, []Folder{quiet}, Status{"Nothing to download", Success}},
+		{nil, nil, Status{"Nothing to download", Success}},
+		{map[string]map[string]transfer{"a": {"x": {1 << 20, 4 << 20}, "y": {0, 1 << 20}}}, []Folder{quiet},
+			Status{"Downloading 2 files: 1.0 MiB of 5.0 MiB", Info}},
+		{nil, []Folder{quiet, folder("Films", "Syncing", "2 items")}, Status{"Syncing Films", Info}},
+		{nil, []Folder{folder("A", "Scanning", ""), folder("B", "Scanning", "")}, Status{"Scanning 2 folders", Warning}},
+		{nil, []Folder{folder("A", "Paused", ""), folder("B", "Paused", "")}, Status{"All folders paused", Warning}},
+		{nil, []Folder{folder("A", "Paused", ""), quiet}, Status{"Nothing to download", Success}},
+		{nil, []Folder{quiet, folder("Films", "Out of Sync", "1 item")}, Status{"Nothing is moving, Films is out of sync", Warning}},
+	} {
+		d := newData()
+		d.transfers = one.transfers
+		if got := d.now(one.folders); got != one.want {
+			t.Errorf("now = %+v, want %+v", got, one.want)
+		}
+	}
+}

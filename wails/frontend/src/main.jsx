@@ -213,6 +213,10 @@ const offlineText = ({ connection, self }) => {
   return `${connection.error}. ${self.id ? 'This is the last known state; trying' : 'Trying'} again.`;
 };
 
+// As tall as the two lines beside it: a short name in one large line, a long one
+// in two small ones.
+const nameSize = (name) => `${Math.max(14, Math.min(28, 118 / Math.max(1, [...name].length)))}px`;
+
 function Sidebar({ state, page, open, run, setDialog, narrow, setNarrow, back, forward }) {
   const { connection, self } = state;
   const waiting = notifications(state).length;
@@ -242,15 +246,17 @@ function Sidebar({ state, page, open, run, setDialog, narrow, setNarrow, back, f
             </>
           ))}
           <div class="connection">
-            <strong>{self.name}</strong>
+            <div class="self">
+              <strong title={self.name} style={{ fontSize: nameSize(self.name) }}>{self.name}</strong>
+              {connection.online && (
+                <small class="rates"><span>Down</span><span>{connection.down}</span><span>Up</span><span>{connection.up}</span></small>
+              )}
+            </div>
             {attention ? (
               <button class="attention" title="Show what is wrong" onClick={() => setDialog({ name: 'problems' })}>
                 {connection.status.text}
               </button>
             ) : <State status={connection.status} />}
-            {connection.online && (
-              <small class="rates"><span>Down</span><span>{connection.down}</span><span>Up</span><span>{connection.up}</span></small>
-            )}
             <button disabled={!state.webUI} title={state.webUI || 'Set an address in Settings, Web UI'}
               onClick={() => run('open-webui')}>Open Web UI</button>
             <button disabled={!state.tui} title={state.tui || 'Set a path in Settings, TUI'}

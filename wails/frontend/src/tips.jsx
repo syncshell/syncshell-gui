@@ -49,9 +49,9 @@ export function Tips() {
   }, [tip]);
 
   if (!tip) return null;
-  // "Name:" and then "Click: what it does" become a heading and two columns.
+  // "Name:" and then "Keys: what they do" become a heading and two columns.
   const [head, ...rest] = tip.text.split('\n');
-  const keys = rest.length > 0 && rest.every((line) => /^(Ctrl\+)?Click: /.test(line));
+  const keys = rest.length > 0 && head.endsWith(':') && rest.every((line) => /^[^:]*[Cc]lick[^:]*: /.test(line));
   return (
     <div class="tip" popover="manual" ref={box} aria-hidden="true">
       {!keys ? tip.text : (

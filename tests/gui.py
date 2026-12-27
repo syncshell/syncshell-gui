@@ -242,10 +242,18 @@ def first_start(app, world, shots):
     process.wait(5)
 
 
+def stand_ins(world):
+    """The file browser would be a real one; this only writes down what it gets."""
+    place = world / "stand-ins"
+    place.mkdir(exist_ok=True)
+    (place / "xdg-open").write_text(f'#!/bin/sh\necho "$1" >> {world}/opened\n')
+    (place / "xdg-open").chmod(0o700)
+    return place
+
+
 def folder(name):
-    """Goes to a folder's details: its row leads to the files."""
+    """Shows a folder's details."""
     App.click("list item", name)
-    App.click("button", "Details", DETAILS)
     wait(f"details of {name}", lambda: App.find("heading", name, DETAILS) and App.find("button", "Edit", DETAILS))
 
 
@@ -256,7 +264,8 @@ def inside(app, world, shots):
     # The big file further down must take a few seconds.
     server.request("PATCH", "config/options", {"maxSendKbps": 3000, "limitBandwidthInLan": True})
     process = subprocess.Popen([app, "-config", world / "laptop/home/config.xml"],
-                               env={**os.environ, "XDG_CONFIG_HOME": str(world / "settings")})
+                               env={**os.environ, "XDG_CONFIG_HOME": str(world / "settings"),
+                                    "PATH": f"{stand_ins(world)}:{os.environ['PATH']}"})
     App.pid = process.pid
 
     wait("folder up to date", lambda: App.find("list item", "Documents Up to Date"))
@@ -477,6 +486,26 @@ def inside(app, world, shots):
     App.click("list item", "laptop")
     wait("this device", lambda: App.find("heading", "laptop", DETAILS) and not App.find("button", "Remove", DETAILS))
 
+    # From the list to the files: by the name, a double click and Return.
+    page(2)
+    folder("Documents")
+    x, y, width, height = App.find("list item", "Documents")
+    for what, at, times in (("the name", (30, 18), 1), ("a double click", (30, 44), 2)):
+        App.mouse.move(x + at[0], y + at[1])
+        time.sleep(0.6)
+        for _ in range(times):
+            App.mouse.button(1)
+            App.mouse.button(0)
+        wait(f"{what} leads to the files", lambda: App.find("tree item", "Documents"))
+        page(2)
+        wait("back in the list", lambda: App.find("list item", "Documents"))
+    folder("Documents")
+    keys("-M", "ctrl", "-k", "Return", "-m", "ctrl")
+    wait("ctrl with Return opens the file browser", lambda: (world / "opened").exists()
+         and (world / "opened").read_text() == f"{world}/laptop/Documents\n")
+    keys("-k", "Return")
+    wait("Return leads to the files", lambda: App.find("tree item", "Documents"))
+
     # The keys of nvim.
     page(2)
     keys("G")
@@ -563,6 +592,8 @@ def inside(app, world, shots):
     wait("setting saved", lambda: laptop.get("config/options")["relaysEnabled"])
     App.click(menu, "Menu")
     App.click("menu item", "Settings")
+    App.click("page tab", "Web UI")
+    wait("a choice of web uis", lambda: App.find("combo box", "Web UI to open"))
     App.click("page tab", "TUI")
     App.click("entry", "Command to open a TUI")
     replace("/nowhere/tui")

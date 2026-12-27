@@ -88,6 +88,8 @@ func (s *Session) Ask(ctx context.Context, name string, raw json.RawMessage) (an
 		var config map[string]any
 		err := client.Get(ctx, "config", nil, &config)
 		return config, err
+	case "webuis":
+		return webUIs(ctx, client)
 	case "qr":
 		return client.QR(ctx, state.Self.ID)
 	}

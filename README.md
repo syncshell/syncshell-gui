@@ -81,8 +81,8 @@ release yet.
 - use **File Tree** to see what is in sync, down to the single file. Hover over
   a dot to read what it means
 - use **Folders** and **Devices** to add, share, pause and remove them
-  - select a folder to see its files, `Ctrl` and click opens it in your file
-    browser
+  - select a folder for its details. Its name or a double click leads to its
+    files, `Ctrl` and click opens it in your file browser
 - use **Conflicts** to find conflict copies in all folders
 - use **Notifications** to add, dismiss or ignore what other devices offer
 - select **Open Web UI** for everything else, **Open TUI** for
@@ -114,7 +114,7 @@ Press `?` for this list.
 | `h` `j` `k` `l`        | move in lists and between parts of the window  |
 | `gg`, `G`              | first, last                                    |
 | `Ctrl+D`, `Ctrl+U`     | further down, up                               |
-| `Return`               | open                                           |
+| `Return`               | open, with `Ctrl` in the file browser          |
 | `/`, `Escape`          | search on this page, leave the search          |
 | `Ctrl+K`               | search files, folders and devices              |
 | `gt`, `gT`             | next, previous page. Also `Ctrl+1` to `Ctrl+6` |
@@ -124,17 +124,41 @@ Press `?` for this list.
 
 ## Settings
 
-The menu at the top left opens the settings of Syncthing. Two tabs are for the
-app itself, and are kept in `syncshell-gui/settings.json` in your configuration
-directory:
-
-- **TUI:** the command or path that **Open TUI** starts, `syncshell-tui` by
-  default
-- **Web UI:** the address that **Open Web UI** opens, by default the one of your
-  Syncthing
+The menu at the top left opens the settings of Syncthing. The tabs **Web UI**
+and **TUI** are for what the app opens, see below. The app keeps its own
+settings in `syncshell-gui/settings.json` in your configuration directory.
 
 On Omarchy, the colors follow the active theme while the app runs. Elsewhere it
 is light or dark, like your desktop.
+
+## Bring your own TUI or Web UI
+
+**Open TUI** and **Open Web UI** are not tied to Syncshell. Choose what they
+open in the settings.
+
+- **Any TUI:** enter a command or the path of a program, with arguments if you
+  like, for example [stui](https://github.com/corcoran/stui) or
+  [syncthingtui](https://github.com/Evidlo/syncthingtui) instead of
+  [Syncshell TUI](https://github.com/syncshell/syncshell-tui). The app checks
+  that the program is there before it saves.
+- **Any Web UI that Syncthing serves:** the app lists what your Syncthing knows,
+  the classic one and all others. Syncthing calls them themes, but each one can
+  be a [completely different GUI](https://docs.syncthing.net/users/faq.html).
+- **Any other Web UI:** enter its address.
+
+If you make your own Web UI for Syncthing, put it into a directory of its own in
+Syncthing's GUI override directory, with an `index.html`, and restart Syncthing:
+
+```text
+$ syncthing --paths
+GUI override directory:
+        ~/.local/state/syncthing/gui
+
+~/.local/state/syncthing/gui/my-web-ui/index.html
+```
+
+Then `my-web-ui` is in the list. It talks to the same
+[REST API](https://docs.syncthing.net/dev/rest.html) as all the others.
 
 ## Security and license
 

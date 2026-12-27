@@ -1,0 +1,147 @@
+name: platforms
+
+# Starts the shipped programs where they shall run, beside a real Syncthing, and
+# keeps a picture of each.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+      - run: scripts/release.sh dev "$RUNNER_TEMP/release"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: programs
+          path: ${{ runner.temp }}/release
+
+  linux:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: ubuntu, image: 'ubuntu:24.04', runner: ubuntu-latest, get: 'apt-get update -q && apt-get install -qy libwebkitgtk-6.0-4 xvfb imagemagick curl ca-certificates dbus-x11 fonts-dejavu' }
+          - { name: ubuntu-arm, image: 'ubuntu:24.04', runner: ubuntu-24.04-arm, get: 'apt-get update -q && apt-get install -qy libwebkitgtk-6.0-4 xvfb imagemagick curl ca-certificates dbus-x11 fonts-dejavu' }
+          - { name: debian, image: 'debian:13', runner: ubuntu-latest, get: 'apt-get update -q && apt-get install -qy libwebkitgtk-6.0-4 xvfb imagemagick curl ca-certificates dbus-x11 fonts-dejavu' }
+          - { name: fedora, image: 'fedora:latest', runner: ubuntu-latest, get: 'dnf install -qy webkitgtk6.0 xorg-x11-server-Xvfb ImageMagick tar gzip findutils dbus-x11 dejavu-sans-fonts' }
+          - { name: arch, image: 'archlinux:latest', runner: ubuntu-latest, get: 'pacman -Syu --noconfirm webkitgtk-6.0 xorg-server-xvfb imagemagick dbus ttf-dejavu' }
+          - { name: opensuse, image: 'opensuse/tumbleweed:latest', runner: ubuntu-latest, get: 'zypper -nq install libwebkitgtk-6_0-4 xorg-x11-server-Xvfb ImageMagick tar gzip curl dbus-1 dbus-1-daemon dejavu-fonts' }
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    container:
+      image: ${{ matrix.image }}
+      options: --shm-size=1g
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: programs
+          path: programs
+      - run: ${{ matrix.get }}
+      - name: Start it
+        shell: bash
+        env:
+          # A container is no place for WebKit's own sandbox.
+          WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS: '1'
+          GSK_RENDERER: cairo
+          HOME: /tmp/home
+        run: |
+          mkdir -p /tmp/home picture
+          case $(uname -m) in x86_64) other=amd64 ;; *) other=arm64 ;; esac
+          curl -fsSL "https://github.com/syncthing/syncthing/releases/download/v2.1.7/syncthing-linux-$other-v2.1.7.tar.gz" | tar xz -C /tmp
+          /tmp/syncthing-*/syncthing serve --no-browser >/tmp/syncthing.log 2>&1 &
+          sleep 8
+          chmod +x programs/*
+          Xvfb :9 -screen 0 1100x720x24 >/dev/null 2>&1 &
+          sleep 2
+          export DISPLAY=:9 GDK_BACKEND=x11
+          dbus-run-session -- "programs/syncshell-gui-linux-$(uname -m)" -read-only >app.log 2>&1 &
+          app=$!
+          sleep 20
+          import -window root "picture/${{ matrix.name }}.png" || magick import -window root "picture/${{ matrix.name }}.png"
+          tail -5 app.log
+          kill -0 $app
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: picture-${{ matrix.name }}
+          path: picture
+
+  macos:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macos-arm, runner: macos-latest, program: arm64, other: arm64 }
+          - { name: macos-intel, runner: macos-15-intel, program: x86_64, other: amd64 }
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: programs
+          path: programs
+      - name: Start it
+        run: |
+          mkdir picture
+          curl -fsSL "https://github.com/syncthing/syncthing/releases/download/v2.1.7/syncthing-macos-${{ matrix.other }}-v2.1.7.zip" -o s.zip
+          unzip -q s.zip
+          syncthing-macos-*/syncthing serve --no-browser >syncthing.log 2>&1 &
+          sleep 8
+          chmod +x programs/*
+          "programs/syncshell-gui-macos-${{ matrix.program }}" -version
+          "programs/syncshell-gui-macos-${{ matrix.program }}" -read-only >app.log 2>&1 &
+          app=$!
+          sleep 20
+          screencapture -x "picture/${{ matrix.name }}.png"
+          tail -5 app.log
+          kill -0 $app
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: picture-${{ matrix.name }}
+          path: picture
+
+  windows:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: programs
+          path: programs
+      - name: Start it
+        shell: pwsh
+        run: |
+          mkdir picture | Out-Null
+          Invoke-WebRequest https://github.com/syncthing/syncthing/releases/download/v2.1.7/syncthing-windows-amd64-v2.1.7.zip -OutFile s.zip
+          Expand-Archive s.zip .
+          $syncthing = (Get-ChildItem -Recurse syncthing.exe)[0].FullName
+          Start-Process $syncthing -ArgumentList 'serve','--no-browser' -RedirectStandardOutput syncthing.log -WindowStyle Hidden
+          Start-Sleep 8
+          $app = Start-Process programs/syncshell-gui-windows-x86_64.exe -ArgumentList '-read-only' -PassThru
+          Start-Sleep 20
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp.Save("$PWD/picture/windows.png")
+          if ($app.HasExited) { throw "it stopped with $($app.ExitCode)" }
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: picture-windows
+          path: picture

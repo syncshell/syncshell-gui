@@ -51,9 +51,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cat >notes.md <<'NOTES'
-          Beta. One file for Linux, see [Install](https://github.com/syncshell/syncshell-gui#install).
-          It needs WebKitGTK 6 and a Syncthing on the same computer.
-          The build for aarch64 has not been tried on a real machine yet.
+          Beta. One file for each system, see [Install](https://github.com/syncshell/syncshell-gui#install).
+          It needs a Syncthing on the same computer and, on Linux, WebKitGTK 6.
           NOTES
           gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "$GITHUB_REF_NAME (beta)" --notes-file notes.md

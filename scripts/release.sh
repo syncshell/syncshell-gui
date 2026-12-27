@@ -1,6 +1,6 @@
 #!/bin/bash
-# Builds what gets shipped, for both processors, without any C library. The same
-# commit and Go version always give the same bytes.
+# Builds what gets shipped, for all systems from Linux and without any C library.
+# The same commit and Go version always give the same bytes.
 # usage: release.sh <version> <new directory>
 set -eu
 version=${1#v}
@@ -8,10 +8,15 @@ out=$(realpath -m "$2")
 cd "$(dirname "$0")/.."
 mkdir -p "$out"
 (cd wails/frontend && npm ci --no-audit --no-fund >/dev/null && npm run --silent build -- --logLevel warn)
-for pair in amd64:x86_64 arm64:aarch64; do
-  CGO_ENABLED=0 GOOS=linux GOARCH=${pair%:*} GOAMD64=v1 GOARM64=v8.0 go build -tags production,purego -trimpath -buildvcs=false \
-    -ldflags "-s -w -buildid= -X main.version=$version" -o "$out/syncshell-gui-linux-${pair#*:}" ./wails
-done
+build() { # <system> <processor> <tags> <more linker flags> <name>
+  CGO_ENABLED=0 GOOS=$1 GOARCH=$2 GOAMD64=v1 GOARM64=v8.0 go build -tags "production$3" -trimpath -buildvcs=false \
+    -ldflags "-s -w -buildid= -X main.version=$version$4" -o "$out/syncshell-gui-$5" ./wails
+}
+build linux amd64 ,purego "" linux-x86_64
+build linux arm64 ,purego "" linux-aarch64
+build darwin arm64 ,purego "" macos-arm64
+build darwin amd64 ,purego "" macos-x86_64
+build windows amd64 "" " -H windowsgui" windows-x86_64.exe
 cp LICENSE "$out/"
 # Everything that is built in, with its license.
 {
@@ -30,4 +35,4 @@ cp LICENSE "$out/"
   done
 } >"$out/THIRD-PARTY-LICENSES.txt"
 cd "$out"
-sha256sum syncshell-gui-linux-* >SHA256SUMS
+sha256sum syncshell-gui-* >SHA256SUMS

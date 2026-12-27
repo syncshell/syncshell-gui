@@ -9,7 +9,7 @@
   <a href="https://app.codecov.io/gh/syncshell/syncshell-gui">
     <img
       alt="Go core coverage"
-      src="https://img.shields.io/codecov/c/github/syncshell/syncshell-gui/main?flag=core&amp;style=flat-square&amp;logo=codecov&amp;logoColor=white&amp;label=core%20coverage&amp;labelColor=2e3440&amp;color=F01F7A"
+      src="https://img.shields.io/codecov/c/github/syncshell/syncshell-gui/main?label=core%20coverage&amp;flag=core&amp;style=flat-square&amp;logo=codecov&amp;logoColor=white&amp;labelColor=2e3440&amp;color=F01F7A"
     ></a>
   <a href="https://github.com/syncshell/syncshell-gui/releases">
     <img
@@ -29,7 +29,7 @@
   <a href="LICENSE">
     <img
       alt="License"
-      src="https://img.shields.io/github/license/syncshell/syncshell-gui?style=flat-square&amp;logo=opensourceinitiative&amp;logoColor=white&amp;labelColor=2e3440&amp;color=ebcb8b"
+      src="https://img.shields.io/github/license/syncshell/syncshell-gui?label=license&amp;style=flat-square&amp;logo=opensourceinitiative&amp;logoColor=white&amp;labelColor=2e3440&amp;color=ebcb8b"
     ></a>
 </p>
 
@@ -37,6 +37,11 @@ Syncshell GUI is a small desktop app for
 [Syncthing](https://github.com/syncthing/syncthing). It shows folders, devices,
 files and their sync state, and handles requests and conflicts. It talks to the
 Syncthing that already runs on your computer. The app is in beta.
+
+It belongs to [Syncshell](https://github.com/syncshell/syncshell) and the
+[Syncshell family](https://syncshell.io), but does not need it: it runs on all
+major Linux platforms, macOS, and Windows as a single binary without
+dependencies. Only on Linux, it uses the web engine of the system, WebKitGTK 6.
 
 <table>
   <tr>
@@ -89,15 +94,24 @@ Syncthing that already runs on your computer. The app is in beta.
 
 ## Install
 
-Linux on x86_64 or aarch64, with WebKitGTK 6 and a Syncthing for your user:
+Everything is a single file from the
+[latest release](https://github.com/syncshell/syncshell-gui/releases/latest). It
+finds the Syncthing of your user by itself. If none has ever run, it offers to
+start it.
+
+### Linux
+
+Install WebKitGTK 6 first:
 
 ```bash
-omarchy pkg add webkitgtk-6.0         # Omarchy
-sudo pacman -S webkitgtk-6.0          # Arch
-sudo apt install libwebkitgtk-6.0-4   # Debian, Ubuntu
+omarchy pkg add webkitgtk-6.0            # Omarchy
+sudo pacman -S webkitgtk-6.0             # Arch
+sudo apt install libwebkitgtk-6.0-4      # Debian, Ubuntu
+sudo dnf install webkitgtk6.0            # Fedora
+sudo zypper install libwebkitgtk-6_0-4   # openSUSE
 ```
 
-Then get the program, which is a single file:
+Then get the program, for x86_64 or aarch64:
 
 ```bash
 url=https://github.com/syncshell/syncshell-gui/releases/latest/download
@@ -106,16 +120,31 @@ sha256sum --check --ignore-missing SHA256SUMS
 install -Dm755 "syncshell-gui-linux-$(uname -m)" ~/.local/bin/syncshell-gui
 ```
 
-Start `syncshell-gui`, or `syncshell-gui -read-only` to look around while every
-change is refused. The app finds the Syncthing of your user by itself. If none
-has ever run, it offers to start it.
+### macOS
 
-To remove it, delete `~/.local/bin/syncshell-gui` and `~/.config/syncshell-gui`.
+```bash
+url=https://github.com/syncshell/syncshell-gui/releases/latest/download
+curl -fL "$url/syncshell-gui-macos-$(uname -m)" -o syncshell-gui
+chmod +x syncshell-gui && ./syncshell-gui
+```
+
+The program is not signed by Apple. Downloaded with a browser instead of `curl`,
+macOS refuses to open it at first.
+
+### Windows
+
+Download `syncshell-gui-windows-x86_64.exe` from the release and start it. It is
+not signed either, so Windows warns before the first start.
+
+### Look around first
+
+`syncshell-gui -read-only` refuses every change. To remove the app, delete the
+file and the directory `syncshell-gui` in your configuration directory.
 Syncthing and your files stay as they are.
 
-The build for aarch64 was not tried on a real machine yet. Builds for Windows
-and macOS compile, but were never started there either. To build it yourself,
-with Go, Node.js, GTK 4 and WebKitGTK 6: `make wails`.
+Every release is started on Ubuntu, Debian, Fedora, Arch, openSUSE, macOS and
+Windows beside a real Syncthing. Only Linux on x86_64 is in daily use. To build
+it yourself, with Go, Node.js, GTK 4 and WebKitGTK 6: `make wails`.
 
 ## Keybindings
 

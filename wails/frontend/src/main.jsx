@@ -235,7 +235,7 @@ function Sidebar({ state, page, open, run, setDialog, narrow, setNarrow, back, f
       </div>
       {!narrow && (
         <>
-          <h1>Syncshell-wails</h1>
+          <h1>Syncshell GUI</h1>
           {pages.map((name) => (
             <>
               {name === 'Notifications' && <hr />}

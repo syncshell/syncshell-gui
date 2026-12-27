@@ -27,7 +27,7 @@ type live struct {
 
 func (l live) wait(what string, ok func(session.State) bool) session.State {
 	l.Helper()
-	deadline := time.Now().Add(20 * time.Second)
+	deadline := time.Now().Add(30 * time.Second) // a request that hangs takes 20
 	for time.Now().Before(deadline) {
 		if state := l.State(); ok(state) {
 			return state

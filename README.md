@@ -41,7 +41,7 @@ Syncthing that already runs on your computer. The app is in beta.
 It belongs to [Syncshell](https://github.com/syncshell/syncshell) and the
 [Syncshell family](https://syncshell.io), but does not need it: it runs on all
 major Linux platforms, macOS, and Windows as a single binary without
-dependencies. Only on Linux, it uses the web engine of the system, WebKitGTK 6.
+dependencies. Only on Linux, it uses the web engine of the system, WebKitGTK.
 
 <table>
   <tr>
@@ -101,7 +101,7 @@ start it.
 
 ### Linux
 
-Install WebKitGTK 6 first:
+Install WebKitGTK first:
 
 ```bash
 omarchy pkg add webkitgtk-6.0            # Omarchy
@@ -153,7 +153,7 @@ Syncthing and your files stay as they are.
 
 Every release is started on Ubuntu, Debian, Fedora, Arch, openSUSE, macOS and
 Windows beside a real Syncthing. Only Linux on x86_64 is in daily use. To build
-it yourself, with Go, Node.js, GTK 4 and WebKitGTK 6: `make wails`.
+it yourself, with Go, Node.js, GTK and WebKitGTK: `make wails`.
 
 ## Keybindings
 

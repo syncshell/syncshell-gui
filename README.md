@@ -217,5 +217,5 @@ The app reads the API key from Syncthing's configuration and talks only to that
 Syncthing. The key permits changes to Syncthing's configuration. File actions
 use your existing permissions.
 
-Licensed under the [MIT license](LICENSE). Each release lists the licenses of what
-is built in.
+Licensed under the [MIT license](LICENSE). Each release lists the licenses of
+what is built in.

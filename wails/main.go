@@ -9,6 +9,7 @@ import (
 	"embed"
 	"encoding/json"
 	"flag"
+	"fmt"
 	"log"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -54,10 +55,20 @@ func (s *Service) Ask(ctx context.Context, name string, args json.RawMessage) An
 	return Answer{Value: value}
 }
 
+var version = "dev" // set by a release build
+
+var needs = func() {} // stops with a message if a library is missing
+
 func main() {
 	config := flag.String("config", "", "Syncthing config.xml, default: the local Syncthing")
 	readOnly := flag.Bool("read-only", false, "refuse every change")
+	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
+	if *showVersion {
+		fmt.Println(version)
+		return
+	}
+	needs()
 
 	var app *application.App
 	service := &Service{&session.Session{

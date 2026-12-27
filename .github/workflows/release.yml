@@ -1,0 +1,52 @@
+name: release
+
+# A tag like v0.1.0 builds, checks and publishes. By hand, it only builds.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+      - name: Build twice, get the same
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          [[ $GITHUB_REF == refs/tags/v* ]] || version=dev
+          scripts/release.sh "$version" "$RUNNER_TEMP/release"
+          git clean -fdxq
+          scripts/release.sh "$version" "$RUNNER_TEMP/again"
+          diff -r "$RUNNER_TEMP/release" "$RUNNER_TEMP/again"
+          test "$("$RUNNER_TEMP/release/syncshell-gui-linux-x86_64" -version)" = "$version"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+          if-no-files-found: error
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: release
+          path: release
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" --generate-notes

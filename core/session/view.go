@@ -24,6 +24,7 @@ func (d *data) view(now time.Time) State {
 		Connection: Connection{
 			Online: true, WebURL: d.webURL,
 			Down: d.rate(down, ""), Up: d.rate(up, ""),
+			Moving: max(d.speed(down, ""), d.speed(up, "")) >= 1,
 		},
 		Self:       Self{ID: d.System.MyID, Name: d.deviceName(d.System.MyID)},
 		FolderRoot: d.folderRoot(),
@@ -515,17 +516,21 @@ func size(bytes int64) string {
 func down(c syncthing.Connection) int64 { return c.InBytesTotal }
 func up(c syncthing.Connection) int64   { return c.OutBytesTotal }
 
-// rate is the speed since the previous read, for one device or in total.
 func (d *data) rate(counter func(syncthing.Connection) int64, deviceID string) string {
+	return size(int64(d.speed(counter, deviceID))) + "/s"
+}
+
+// speed is in bytes per second since the previous read, for one device or in total.
+func (d *data) speed(counter func(syncthing.Connection) int64, deviceID string) float64 {
 	before, after := d.previous.Total, d.Connections.Total
 	if deviceID != "" {
 		before, after = d.previous.Connections[deviceID], d.Connections.Connections[deviceID]
 	}
 	seconds := after.At.Sub(before.At).Seconds()
 	if before.At.IsZero() || seconds <= 0 {
-		return "0 B/s"
+		return 0
 	}
-	return size(int64(float64(counter(after)-counter(before))/seconds)) + "/s"
+	return float64(counter(after)-counter(before)) / seconds
 }
 
 const notYet = "never"

@@ -10,6 +10,7 @@ import { FileTree, useTree } from './files.jsx';
 import { arrow, useKeys } from './keys.js';
 import { usePlaces } from './places.js';
 import { Details, List } from './lists.jsx';
+import { Logo } from './logo.jsx';
 import { Activity, Conflicts, Notifications, notifications, Toasts } from './pages.jsx';
 import { Button, IconButton, onPress, problems, State } from './parts.jsx';
 import { search } from './search.js';
@@ -233,7 +234,7 @@ function Sidebar({ state, page, open, run, setDialog, narrow, setNarrow, back, f
       </div>
       {!narrow && (
         <>
-          <h1>Syncshell GUI</h1>
+          <Logo moving={connection.online && connection.moving} />
           {pages.map((name) => (
             <>
               {name === 'Notifications' && <hr />}

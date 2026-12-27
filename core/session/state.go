@@ -62,6 +62,7 @@ type Connection struct {
 	WebURL string `json:"webURL"`
 	Down   string `json:"down"`
 	Up     string `json:"up"`
+	Moving bool   `json:"moving"` // whether Down or Up is more than nothing
 }
 
 // FirstStart replaces everything else while Syncthing has never run here. An

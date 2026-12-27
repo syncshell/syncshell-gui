@@ -148,3 +148,19 @@ func TestARecoveredFolderIsReadAgain(t *testing.T) {
 		t.Error("the old error stays")
 	}
 }
+
+func TestTheLogoMovesWithDownAndUp(t *testing.T) {
+	at := time.Now()
+	read := func(in, out int64, when time.Time) syncthing.Connections {
+		return syncthing.Connections{Total: syncthing.Connection{InBytesTotal: in, OutBytesTotal: out, At: when}}
+	}
+	d := newData()
+	d.previous, d.Connections = read(5, 5, at), read(5, 5, at.Add(3*time.Second))
+	if now := d.view(at).Connection; now.Moving || now.Down != "0 B/s" || now.Up != "0 B/s" {
+		t.Errorf("at rest: %+v", now)
+	}
+	d.Connections = read(5, 305, at.Add(3*time.Second))
+	if now := d.view(at).Connection; !now.Moving || now.Up != "100 B/s" {
+		t.Errorf("with something going up: %+v", now)
+	}
+}

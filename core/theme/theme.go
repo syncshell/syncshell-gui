@@ -1,5 +1,5 @@
 // Copyright (C) 2026 The Syncshell Authors.
-// SPDX-License-Identifier: MPL-2.0
+// SPDX-License-Identifier: MIT
 
 // Package theme turns the active Omarchy theme into the colors of the front
 // ends. Their names are those of design/tokens.json.

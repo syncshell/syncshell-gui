@@ -1,5 +1,5 @@
 // Copyright (C) 2026 The Syncshell Authors.
-// SPDX-License-Identifier: MPL-2.0
+// SPDX-License-Identifier: MIT
 
 // Command wails is the Wails front end. The core runs in this process.
 package main

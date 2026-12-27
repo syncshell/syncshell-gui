@@ -1,5 +1,5 @@
 // Copyright (C) 2026 The Syncshell Authors.
-// SPDX-License-Identifier: MPL-2.0
+// SPDX-License-Identifier: MIT
 
 //! Everything on screen. Sizes follow wails/frontend/src/style.css.
 

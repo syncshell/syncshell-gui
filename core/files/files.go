@@ -1,5 +1,5 @@
 // Copyright (C) 2026 The Syncshell Authors.
-// SPDX-License-Identifier: MPL-2.0
+// SPDX-License-Identifier: MIT
 
 // Package files knows the names of all files in the shared folders. It reads
 // the disk, because Syncthing needs seconds to list one large folder.

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Copyright (C) 2026 The Syncshell Authors.
-# SPDX-License-Identifier: MPL-2.0
+# SPDX-License-Identifier: MIT
 """Measures how fast desktop apps for Syncthing feel.
 
 usage: headless.sh <new directory> python3 bench.py <results.jsonl> <app> <command...>

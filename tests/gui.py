@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Copyright (C) 2026 The Syncshell Authors.
-# SPDX-License-Identifier: MPL-2.0
+# SPDX-License-Identifier: MIT
 """Clicks through one of the two apps and checks the result in Syncthing.
 
 usage: gui.py <app> [directory for screenshots]

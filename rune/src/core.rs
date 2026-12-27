@@ -1,5 +1,5 @@
 // Copyright (C) 2026 The Syncshell Authors.
-// SPDX-License-Identifier: MPL-2.0
+// SPDX-License-Identifier: MIT
 
 //! The Go core as a child process. It ends by itself when this app ends,
 //! because its input closes.

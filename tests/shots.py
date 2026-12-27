@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Copyright (C) 2026 The Syncshell Authors.
-# SPDX-License-Identifier: MPL-2.0
+# SPDX-License-Identifier: MIT
 """Makes the pictures of the README: the six pages with invented data.
 
 usage: shots.py <app> <new directory for the pictures> [omarchy theme]

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Copyright (C) 2026 The Syncshell Authors.
-# SPDX-License-Identifier: MPL-2.0
+# SPDX-License-Identifier: MIT
 """Prints the medians of bench.py results. usage: summary.py <results.jsonl>"""
 
 import json

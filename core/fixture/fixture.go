@@ -1,5 +1,5 @@
 // Copyright (C) 2026 The Syncshell Authors.
-// SPDX-License-Identifier: MPL-2.0
+// SPDX-License-Identifier: MIT
 
 // Package fixture runs throwaway Syncthing daemons on loopback for tests and
 // demos. It never touches the user's own Syncthing.

@@ -22,8 +22,8 @@ export function Activity({ state, setNotice }) {
     : more && stored.length ? stored : state.changes;
   return (
     <main class="activity">
-      <div class="center"><SearchField label="Search recent changes" value={query} set={setQuery} /></div>
       <h2>Activity</h2>
+      <div class="finder"><SearchField label="Search recent changes" value={query} set={setQuery} /></div>
       {!searching && (
         <>
           <p class="now" role="status">
@@ -38,7 +38,9 @@ export function Activity({ state, setNotice }) {
           ))}
         </>
       )}
-      <h3>Recent Changes</h3>
+      <div class="columns change" aria-hidden="true">
+        <span>Change</span><span>Path</span><span>Folder</span><span>Device</span><span>Time</span>
+      </div>
       {changes.length === 0 && (
         <p class="empty">{searching ? 'Nothing like this among the last 1,000 changes.' : 'No changes since Syncthing started.'}</p>
       )}
@@ -71,11 +73,11 @@ export function Conflicts({ setDialog, setNotice }) {
   const above = (path) => path.slice(0, Math.max(0, path.lastIndexOf('/')));
   return (
     <main class="activity">
-      <div class="center"><SearchField label="Search conflicts" value={query} set={setQuery} /></div>
       <header>
         <h2>Conflicts</h2>
         <Button disabled={!list} onClick={() => load('conflicts.recheck')}>Check Again</Button>
       </header>
+      <div class="finder"><SearchField label="Search conflicts" value={query} set={setQuery} /></div>
       <p class="empty">Two devices changed the same file. Syncthing kept both: the newer one has the name, the other
         one lies beside it as a copy. Compare them, keep what you need and delete the rest in your file manager.</p>
       {!list && <p class="empty">Looking through all files. This can take a while.</p>}

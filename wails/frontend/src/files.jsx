@@ -160,7 +160,7 @@ export function FileTree({ state, tree, setNotice, openFolder }) {
     <>
       <main class="files">
         <Divider name="about" right />
-        <div class="center"><SearchField label="Search all files" value={query} set={setQuery} /></div>
+        <div class="finder"><SearchField label="Search all files" value={query} set={setQuery} /></div>
         {waiting && <p class="empty">{searching}</p>}
         {error && <p class="error">{error}</p>}
         {!waiting && query.trim().length >= 2 && hits.length === 0 && !error && <p class="empty">No file has a name like this.</p>}

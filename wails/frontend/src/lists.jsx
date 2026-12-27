@@ -7,6 +7,12 @@ import { ask } from './core.js';
 import { Divider } from './divider.jsx';
 import { Button, IconButton, ID, onPress, Progress, SearchField, State } from './parts.jsx';
 
+// With little room, what is above is cut first: the last name tells folders apart.
+const Place = ({ path }) => {
+  const at = path.lastIndexOf('/');
+  return <small class="place" aria-label={path}><span>{path.slice(0, Math.max(0, at))}</span><span>{path.slice(Math.max(0, at))}</span></small>;
+};
+
 export function List({ state, online, run, setForm, setNotice, openTree, page, items, chosen, last, select, query, setQuery }) {
   const kind = page === 'Folders' ? 'folder' : 'device';
   const [menu, setMenu] = useState(null); // { id, x, y }
@@ -58,7 +64,8 @@ export function List({ state, online, run, setForm, setNotice, openTree, page, i
                 ? <span class="name"><span class="into" title={into(one, 'Click')} onClick={(event) => enter(one, event)}>{one.label}</span></span>
                 : <span class="name">{one.name}</span>}
               <State {...one} />
-              <small>{one.own ? 'You are here' : one.need ? `${one.need} out of sync` : one.size ?? `Seen ${one.lastSeen}`}</small>
+              {kind === 'folder' && <Place path={one.short} />}
+              <small>{one.own ? 'You are here' : one.need ? (kind === 'folder' && one.status.text === 'Out of Sync' ? one.need : `${one.need} out of sync`) : one.size ?? `Seen ${one.lastSeen}`}</small>
               <Progress of={one} />
             </button>
             {one.own && <hr />}

@@ -8,6 +8,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -114,7 +116,7 @@ func overall(folders []Folder, devices []Device) Status {
 func (d *data) folder(folder syncthing.Folder, now time.Time) Folder {
 	state, known := d.status[folder.ID]
 	view := Folder{
-		ID: folder.ID, Label: folderName(folder), Path: folder.Path,
+		ID: folder.ID, Label: folderName(folder), Path: folder.Path, Short: shortPath(folder.Path),
 		Type: folderType(folder.Type), Paused: folder.Paused,
 		Status:   folderStatus(folder, state.FolderStatus),
 		LastScan: ago(d.FolderStats[folder.ID].LastScan, now),
@@ -544,4 +546,19 @@ func ago(when, now time.Time) string {
 		return fmt.Sprintf("%d d ago", int(past.Hours()/24))
 	}
 	return when.Local().Format("2006-01-02")
+}
+
+// shortPath has the last two names of a path, which tell folders apart.
+func shortPath(path string) string {
+	path = strings.TrimRight(filepath.ToSlash(path), "/")
+	if home, err := os.UserHomeDir(); err == nil {
+		if inside, ok := strings.CutPrefix(path+"/", filepath.ToSlash(home)+"/"); ok {
+			path = strings.TrimRight("~/"+inside, "/")
+		}
+	}
+	names := strings.Split(path, "/")
+	if len(names) <= 3 {
+		return path
+	}
+	return ".../" + strings.Join(names[len(names)-2:], "/")
 }

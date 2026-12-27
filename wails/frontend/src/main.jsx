@@ -62,7 +62,7 @@ function App() {
   useEffect(() => setNotice(''), [form]); // an error goes with its form
   const all = state ? itemsOf(state, page) : [];
   const query = queries[page] ?? '';
-  const items = search(all, query, (one) => one.label ?? one.name);
+  const items = search(all, query, (one) => (one.label ? `${one.label} ${one.short}` : one.name));
   // The first row counts as chosen at once and stays so. New data must never
   // put another folder under the buttons, not even if the chosen one goes.
   const { ids, last } = selected[page] ?? { ids: all.slice(0, 1).map(({ id }) => id), last: all[0]?.id };

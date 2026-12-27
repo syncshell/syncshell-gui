@@ -109,6 +109,7 @@ type Folder struct {
 	ID     string `json:"id"`
 	Label  string `json:"label"`
 	Path   string `json:"path"`
+	Short  string `json:"short"` // the end of the path, for lists
 	Type   string `json:"type"`
 	Status Status `json:"status"`
 	Help   string `json:"help"`  // what the status means

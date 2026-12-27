@@ -108,6 +108,11 @@ button.attention { background: var(--error); color: var(--bg); font-weight: 600;
 }
 .row:focus-visible { outline: 0; }
 .row small, .row progress, .share progress { grid-column: 1 / -1; }
+.row .state { text-align: right; }
+.row .place { grid-column: 1; display: flex; min-width: 0; }
+.place span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.place span:first-child { flex-shrink: 1000; }
+.row .place + small { grid-column: 2; text-align: right; }
 .rows .empty { padding: 0 10px; }
 
 .details, .activity { padding: 16px 22px; overflow-y: auto; }

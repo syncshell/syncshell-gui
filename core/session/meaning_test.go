@@ -4,6 +4,8 @@
 package session
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -183,6 +185,27 @@ func TestTheStateOfAllIsNeverBetterThanOne(t *testing.T) {
 	} {
 		if got := overall(one.folders, one.devices); got.Text != one.want {
 			t.Errorf("%+v: %q, want %q", one.folders, got.Text, one.want)
+		}
+	}
+}
+
+func TestShortPath(t *testing.T) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		t.Skip(err)
+	}
+	for path, want := range map[string]string{
+		home:                                 "~",
+		home + "/Music":                      "~/Music",
+		home + "/Syncthing/notes/":           "~/Syncthing/notes",
+		home + "/Syncthing/projects/station": ".../projects/station",
+		home + "2/a":                         ".../" + filepath.Base(home) + "2/a",
+		"/srv/data":                          "/srv/data",
+		"/srv/data/films/old":                ".../films/old",
+		"~/Syncthing/projects/station":       ".../projects/station",
+	} {
+		if got := shortPath(path); got != want {
+			t.Errorf("%s: %q, not %q", path, got, want)
 		}
 	}
 }

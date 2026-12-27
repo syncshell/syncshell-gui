@@ -35,7 +35,7 @@ def fill(world):
         both.append({"deviceID": device_id(name)})
         laptop.request("POST", "config/devices", {"deviceID": device_id(name), "name": name})
     for number, name in enumerate(("Camera", "Music", "Recipes", "Taxes 2026", "Thesis", "Ünïcödé", "Фотографии", "家族の写真", "🎄 Weihnachten")):
-        path = world / f"laptop/more/{number}"
+        path = world / f"laptop/{name}"
         for file in range(number * 7 % 11 + 2):
             write(path / f"IMG_{1000 + number * 90 + file}.jpg", 3000 * (number + file + 1))
         laptop.request("POST", "config/folders", {"id": f"more-{number}", "label": name, "path": str(path),

@@ -1,6 +1,6 @@
 // The file tree. Syncthing compares two versions of each file: the local one, on
 // this computer, and the global one, the latest in the cluster.
-import { ChevronRight, File, Folder, FolderOpen } from 'lucide-preact';
+import { ChevronRight, Equal, EqualNot, File, Folder, FolderOpen } from 'lucide-preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 
 import { ask } from './core.js';
@@ -44,7 +44,7 @@ export const useTree = () => {
   return { open, setOpen, chosen, setChosen, show, setShow };
 };
 
-export function FileTree({ state, tree, setNotice, openFolder }) {
+export function FileTree({ state, tree, setNotice, openFolder, openDevice }) {
   const { open, setOpen, chosen, setChosen, show, setShow } = tree;
   const [listings, setListings] = useState({}); // key -> what the core said
   const [query, setQuery] = useState('');
@@ -196,7 +196,7 @@ export function FileTree({ state, tree, setNotice, openFolder }) {
         </div>
       </main>
       <aside class="about">
-        {chosen ? <About key={keyOf(chosen.id, chosen.path)} {...{ chosen, state, openFile, openFolder, reveal }}
+        {chosen ? <About key={keyOf(chosen.id, chosen.path)} {...{ chosen, state, openFile, openFolder, openDevice, reveal }}
           row={rows.find((row) => row.key === keyOf(chosen.id, chosen.path))} inSearch={query.trim().length >= 2} />
           : <Legend />}
       </aside>
@@ -220,7 +220,7 @@ const Legend = () => (
   </>
 );
 
-function About({ chosen, row, state, openFile, openFolder, reveal, inSearch }) {
+function About({ chosen, row, state, openFile, openFolder, openDevice, reveal, inSearch }) {
   const { id, path, dir } = chosen;
   const folder = state.folders.find((one) => one.id === id);
   const [info, setInfo] = useState(null);
@@ -229,16 +229,17 @@ function About({ chosen, row, state, openFile, openFolder, reveal, inSearch }) {
     if (!dir) ask('files.info', { id, path }).then(setInfo, (failed) => setError(failed.message));
   }, [folder?.size, folder?.need, folder?.status.text]);
   const above = path.slice(0, Math.max(0, path.lastIndexOf('/')));
+  const title = path ? baseName(path) : folder?.label;
   return (
     <>
-      <h2>{path ? baseName(path) : folder?.label}</h2>
-      <p class="empty">{join(folder?.label ?? id, dir ? path : above)}</p>
-      <div class="actions">
+      <header class={inSearch ? 'wraps' : ''}>
+        <h2 class="name" title={title}>{title}</h2>
         {!dir && <Button onClick={() => openFile(chosen)}>Open</Button>}
         <Button onClick={() => openFile({ id, path: dir ? path : above })}>Open Folder</Button>
         {inSearch && <Button onClick={() => reveal(id, path)}>Show in Tree</Button>}
         {!path && <Button onClick={() => openFolder(id)}>Details</Button>}
-      </div>
+      </header>
+      <p class="empty">{join(folder?.label ?? id, dir ? path : above)}</p>
       {error && <p class="error">{error}</p>}
       {row?.status?.text && <State status={row.status} />}
       {(dir || row?.status?.text) && <p class="help">{row?.help}</p>}
@@ -246,12 +247,14 @@ function About({ chosen, row, state, openFile, openFolder, reveal, inSearch }) {
         <>
           {!row?.status?.text && <p>{info.text}</p>}
           <div class="compare">
-            <Version title="Local" text="This computer" of={info.local} />
-            <span class={info.same ? 'success' : 'warning'} aria-label={info.same ? 'the same' : 'different'}>{info.same ? '=' : '≠'}</span>
-            <Version title="Global" text="All devices" of={info.global} />
+            <Version title="Local" text="this computer" of={info.local} />
+            {info.same ? <Equal class="success" size={26} aria-label="the same" /> : <EqualNot class="warning" size={26} aria-label="different" />}
+            <Version title="Global" text="all devices" of={info.global} />
           </div>
           <h3>Can be fetched from</h3>
-          {info.available.map((name) => <p key={name}>{name}</p>)}
+          {info.available.map((one) => (
+            <Button key={one.id} kind="link name" title={`Go to device: ${one.name}`} onClick={() => openDevice(one.id)}>{one.name}</Button>
+          ))}
           {info.available.length === 0 && <p class="empty">No connected device has this version.</p>}
         </>
       )}
@@ -261,8 +264,8 @@ function About({ chosen, row, state, openFile, openFolder, reveal, inSearch }) {
 
 const Version = ({ title, text, of }) => (
   <div class={of.exists ? 'version' : 'version missing'}>
-    <strong>{title}</strong><small>{text}</small>
-    {of.exists ? <><span>{of.size}</span><small>{of.when}</small></> : <span>Not there</span>}
-    {of.by && <small>by {of.by}</small>}
+    <span><strong>{title}</strong> <span class="empty">({text})</span></span>
+    {of.exists ? <><span>{of.size}</span><span>{of.when}</span></> : <span>Not there</span>}
+    {of.by && <span title="The device where this version of the file was made">changed by {of.by}</span>}
   </div>
 );

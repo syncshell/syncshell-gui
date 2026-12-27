@@ -9,7 +9,7 @@ body { margin: 0; user-select: none; cursor: default; }
 h1, h2, h3, p, dl, dd { margin: 0; }
 h1 { font-size: var(--large); padding: 4px 10px 14px; }
 h2 { font-size: var(--large); overflow-wrap: anywhere; }
-h3 { font-size: var(--small); color: var(--muted); margin: 22px 0 6px; font-weight: 600; }
+h3 { font-size: var(--normal); margin: 22px 0 6px; font-weight: 600; } /* never smaller than what is below it */
 small { color: var(--muted); font-size: var(--small); }
 .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .empty { color: var(--muted); }
@@ -138,7 +138,7 @@ dd { overflow-wrap: anywhere; user-select: text; cursor: text; }
 .shares > h3, .shares > .fold { padding-bottom: 7px; margin-bottom: 0; border-bottom: 1px solid var(--line); }
 .shares > .fold {
   width: 100%; margin-top: 22px; padding: 0 0 7px; display: flex; align-items: center; gap: 7px;
-  background: none; border-radius: 0; color: var(--muted); font-size: var(--small); font-weight: 600;
+  background: none; border-radius: 0; font-weight: 600;
 }
 .shares > .empty { padding: 7px 0; }
 .share {
@@ -255,9 +255,13 @@ button.fold { padding: 0; background: none; color: var(--muted); display: inline
 .help { white-space: pre-line; overflow-wrap: anywhere; }
 .about { border-left: 1px solid var(--line); padding: 16px 18px; overflow-y: auto; display: grid; gap: 10px; align-content: start; }
 .about h3 { margin: 8px 0 0; }
+.about header { display: flex; align-items: center; gap: 8px; }
+.about header .name { min-width: 60px; margin-right: 4px; }
+.about header button { flex: none; }
+.about header.wraps { flex-wrap: wrap; }
 .legend .local { width: 14px; }
 .legend > div { grid-template-columns: 28px 1fr; align-items: center; }
-.compare { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; }
+.compare { display: grid; grid-template-columns: fit-content(230px) auto fit-content(230px); gap: 10px; align-items: center; justify-content: start; }
 .version { display: grid; gap: 2px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; }
 .version.missing { border-style: dashed; color: var(--muted); }
 .keys > div { grid-template-columns: 250px minmax(0, 1fr); }

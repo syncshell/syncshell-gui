@@ -128,7 +128,7 @@ func (d *data) folder(folder syncthing.Folder, now time.Time) Folder {
 		view.Need = need(state.NeedTotalItems, state.NeedBytes)
 	}
 	view.Help, view.Local = folderHelp(folder, view.Status, state.FolderStatus), folderLocal(state.FolderStatus)
-	view.Sync = folderSync(view.Status, view.Local)
+	view.Sync = folderSync(view.Status, view.Local, view.LastScan != notYet)
 	switch {
 	case folder.Paused:
 	case folder.Type == "sendonly" && state.NeedTotalItems > 0:
@@ -526,9 +526,11 @@ func (d *data) rate(counter func(syncthing.Connection) int64, deviceID string) s
 	return size(int64(float64(counter(after)-counter(before))/seconds)) + "/s"
 }
 
+const notYet = "never"
+
 func ago(when, now time.Time) string {
 	if when.Unix() <= 0 {
-		return "never"
+		return notYet
 	}
 	past := now.Sub(when)
 	switch {

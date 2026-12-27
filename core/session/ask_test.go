@@ -75,7 +75,7 @@ func TestFilesOfAFolder(t *testing.T) {
 	}
 	l.wait("the server to have it", func(session.State) bool {
 		one := info("same.txt")
-		return one.Same && slices.Equal(one.Available, []string{"server"}) && one.Global.By == "laptop"
+		return one.Same && len(one.Available) == 1 && one.Available[0].Name == "server" && one.Global.By == "laptop"
 	})
 	if one := info("own.log"); one.Global.Exists || !one.Local.Exists {
 		t.Errorf("ignored: %+v", one)

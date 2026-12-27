@@ -84,10 +84,13 @@ func folderLocal(state syncthing.FolderStatus) string {
 // folderSync is the color of the dot in the file tree. It must mean the same for
 // a folder as for the files in it: a folder that is being scanned was in sync at
 // the last scan, just like they were. That it is scanned is for the words.
-func folderSync(status Status, local string) Role {
+// Before the first scan nobody knows.
+func folderSync(status Status, local string, scanned bool) Role {
 	switch {
 	case status.Role == Error:
 		return Error
+	case !scanned:
+		return Muted
 	case slices.Contains([]string{"Paused", "Unshared", "Unknown"}, status.Text):
 		return Muted
 	case local == "old":

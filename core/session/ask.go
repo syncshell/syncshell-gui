@@ -398,7 +398,7 @@ func (s *Session) list(ctx context.Context, client *syncthing.Client, state Stat
 		listing.Note = "This folder is not shared with another device."
 	case "Unknown":
 	default:
-		compared = true
+		compared = folder.LastScan != notYet
 	}
 	var special exceptions
 	if compared {
@@ -412,6 +412,9 @@ func (s *Session) list(ctx context.Context, client *syncthing.Client, state Stat
 	}
 	if !compared {
 		usual.Sync, usual.Help = Muted, meanings[folder.Status.Text]
+		if folder.LastScan == notYet {
+			usual.Help = "Syncthing has not scanned this folder yet, so nothing is known about its files."
+		}
 	} else if !special.complete {
 		listing.Note = "Very much is out of sync. Not every file below is marked yet."
 		usual.Sync, usual.Help = Muted, listing.Note
@@ -464,12 +467,18 @@ type Version struct {
 	By     string `json:"by"`
 }
 
+// Holder is a device that has a file.
+type Holder struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
 // FileInfo compares both versions of a file.
 type FileInfo struct {
 	Local     Version  `json:"local"`
 	Global    Version  `json:"global"`
 	Same      bool     `json:"same"`
-	Available []string `json:"available"` // connected devices that can send it now
+	Available []Holder `json:"available"` // connected devices that can send it now
 	Text      string   `json:"text"`      // what this means
 }
 
@@ -482,7 +491,7 @@ func info(ctx context.Context, client *syncthing.Client, state State, q Question
 		Local, Global syncthing.File
 		Availability  []struct{ ID string }
 	}
-	result := FileInfo{Available: []string{}}
+	result := FileInfo{Available: []Holder{}}
 	err = client.Get(ctx, "db/file", url.Values{"folder": {q.ID}, "file": {q.Path}}, &answer)
 	var refused *syncthing.Error
 	if errors.As(err, &refused) && refused.Status == 404 {
@@ -521,7 +530,7 @@ func info(ctx context.Context, client *syncthing.Client, state State, q Question
 	result.Local, result.Global = version(answer.Local), version(answer.Global)
 	result.Same = slices.Equal(answer.Local.Version, answer.Global.Version)
 	for _, device := range answer.Availability {
-		if one := name(device.ID); one != state.Self.Name && !slices.Contains(result.Available, one) {
+		if one := (Holder{device.ID, name(device.ID)}); one.ID != state.Self.ID && !slices.Contains(result.Available, one) {
 			result.Available = append(result.Available, one)
 		}
 	}

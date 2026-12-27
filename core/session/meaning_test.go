@@ -142,9 +142,15 @@ func TestTheDotOfAFolderMeansTheSameAsThatOfAFile(t *testing.T) {
 		{syncthing.Folder{}, syncthing.FolderStatus{State: "idle"}, Muted},
 		{syncthing.Folder{Devices: two}, syncthing.FolderStatus{}, Muted},
 	} {
-		if got := folderSync(folderStatus(one.folder, one.state), folderLocal(one.state)); got != one.want {
+		if got := folderSync(folderStatus(one.folder, one.state), folderLocal(one.state), true); got != one.want {
 			t.Errorf("%+v: %s, want %s", one.state, got, one.want)
 		}
+	}
+}
+
+func TestNobodyKnowsAFolderBeforeItsFirstScan(t *testing.T) {
+	if got := folderSync(Status{"Scanning", Warning}, "yes", false); got != Muted {
+		t.Errorf("dot = %s", got)
 	}
 }
 

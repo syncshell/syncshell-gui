@@ -1,0 +1,633 @@
+#!/usr/bin/env python3
+# Copyright (C) 2026 The Syncshell Authors.
+# SPDX-License-Identifier: MPL-2.0
+"""Clicks through one of the two apps and checks the result in Syncthing.
+
+usage: gui.py <app> [directory for screenshots]
+
+The app runs as a real window on a private desktop (headless.sh) against
+throwaway daemons (core/fixture). Controls are found by their accessible role
+and name, so the test does not know which app it drives.
+"""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+import xml.etree.ElementTree as ElementTree
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+SCREEN = 1200, 760  # as in sway.conf
+
+
+class Daemon:
+    def __init__(self, root):
+        self.root = root
+        gui = ElementTree.parse(root / "home/config.xml").find("gui")
+        self.url, self.key = f"http://{gui.findtext('address')}/rest/", gui.findtext("apikey")
+        self.id = self.get("system/status")["myID"]
+
+    def request(self, method, path, body=None):
+        data = None if body is None else json.dumps(body).encode()
+        request = urllib.request.Request(self.url + path, data, {"X-API-Key": self.key}, method=method)
+        with urllib.request.urlopen(request, timeout=10) as response:
+            text = response.read()
+        return json.loads(text) if text.strip() else None
+
+    def get(self, path):
+        return self.request("GET", path)
+
+    def folder(self, label):
+        return next((one for one in self.get("config/folders") if one["label"] == label), None)
+
+    def device(self, name):
+        return next((one for one in self.get("config/devices") if one["name"] == name), None)
+
+
+def wait(what, check, seconds=20):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        try:
+            if result := check():
+                print("ok  ", what, flush=True)
+                return result
+        except (LookupError, TypeError):
+            pass
+        time.sleep(0.05)
+    raise SystemExit(f"FAIL {what}\n{App.tree()}")
+
+
+class App:
+    """The window, seen the way a screen reader sees it."""
+
+    pid = mouse = focused = None
+
+    @classmethod
+    def nodes(cls):
+        import gi
+
+        gi.require_version("Atspi", "2.0")
+        from gi.repository import Atspi, GLib
+
+        found = []
+
+        def walk(node, depth):
+            try:
+                try:
+                    box = node.get_extents(Atspi.CoordType.WINDOW)
+                    box = (box.x, box.y, box.width, box.height)
+                except GLib.Error:
+                    box = (0, 0, 0, 0)
+                enabled = node.get_state_set().contains(Atspi.StateType.SENSITIVE)
+                name = node.get_name() or ""
+                if node.get_state_set().contains(Atspi.StateType.FOCUSED):
+                    cls.focused = name  # the innermost comes last
+                if not name and node.get_text_iface():
+                    name = Atspi.Text.get_text(node, 0, -1)
+                found.append((depth, node.get_role_name(), name, box, enabled))
+                if node.get_role_name() == "entry":
+                    found.append((depth + 1, "content", Atspi.Text.get_text(node, 0, -1), box, enabled))
+                for index in range(node.get_child_count()):
+                    if child := node.get_child_at_index(index):
+                        walk(child, depth + 1)
+            except GLib.Error:
+                pass  # the element vanished while we looked
+
+        desktop = Atspi.get_desktop(0)
+        for index in range(desktop.get_child_count()):
+            app = desktop.get_child_at_index(index)
+            if app and app.get_process_id() == cls.pid:
+                app.clear_cache()
+                walk(app, 0)
+        return found
+
+    @classmethod
+    def focus(cls):
+        cls.focused = None
+        cls.nodes()
+        return cls.focused
+
+    @classmethod
+    def tree(cls):
+        return "\n".join(f"{'  ' * d}{role} {name!r} {box} {on}" for d, role, name, box, on in cls.nodes())
+
+    @classmethod
+    def find(cls, role, name, left=0, enabled=None):
+        """Finds by the start of the name; left skips panes further left."""
+        for _, a_role, a_name, box, on in cls.nodes():
+            if a_role == role and a_name.startswith(name) and box[0] >= left and box[2] > 1:
+                if enabled is None or enabled == on:
+                    return box
+        return None
+
+    @classmethod
+    def says(cls, words):
+        return any(words in name for _, _, name, _, _ in cls.nodes())
+
+    @classmethod
+    def holds(cls, text):
+        """Whether an input field holds exactly this."""
+        return any(role == "content" and name == text for _, role, name, _, _ in cls.nodes())
+
+    @classmethod
+    def click(cls, role, name, left=0):
+        cls.press(role, name, left)
+        cls.mouse.button(0)
+
+    @classmethod
+    def press(cls, role, name, left=0):
+        wait(f"see {role} {name!r}", lambda: cls.find(role, name, left, True))
+        time.sleep(0.4)  # let animations end, so the position is final
+        x, y, width, height = cls.find(role, name, left, True)
+        cls.mouse.move(x + min(width // 2, 60), y + height // 2)
+        time.sleep(0.08)
+        cls.mouse.button(1)
+        time.sleep(0.08)
+
+
+class Mouse:
+    """One virtual mouse for the whole run: apps only see a pointer while one
+    is plugged in."""
+
+    def __init__(self):
+        sys.path.insert(0, str(HERE))
+        import vp
+
+        self.pack, self.ms = vp.struct.pack, vp.ms
+        self.wayland = vp.Conn()
+        self.wayland.setup()
+        manager = self.wayland.bind("zwlr_virtual_pointer_manager_v1", 1)
+        self.id = self.wayland.new_id()
+        self.send(manager, 0, self.pack("<II", 0, self.id))
+
+    def send(self, target, code, payload=b""):
+        self.wayland.send(target, code, payload)
+        self.wayland.roundtrip()
+
+    def move(self, x, y):
+        self.send(self.id, 1, self.pack("<IIIII", self.ms(), x, y, *SCREEN))
+        self.send(self.id, 4)
+
+    def button(self, pressed, code=0x110):
+        self.send(self.id, 2, self.pack("<III", self.ms(), code, pressed))
+        self.send(self.id, 4)
+
+
+def keys(*arguments):
+    # Every call plugs in a new keyboard. Apps need a moment to notice it, and
+    # another one before it goes away.
+    subprocess.run(["wtype", "-s", "250", *arguments, "-s", "100"], check=True)
+    time.sleep(0.2)
+
+
+def replace(text):
+    keys("-M", "ctrl", "a", "-m", "ctrl")
+    keys("-d", "15", text)
+
+
+def page(number):
+    """File Tree, Folders, Devices, Activity, Conflicts, Notifications"""
+    keys("-M", "ctrl", str(number), "-m", "ctrl")
+
+
+def shot(directory, name):
+    App.mouse.move(1190, 750)
+    time.sleep(0.6)
+    subprocess.run(["grim", str(directory / f"{name}.png")], check=True)
+
+
+DETAILS = 511  # x of the right pane
+
+
+def first_start(app, world, shots):
+    """Syncthing never ran here. PATH holds nothing but stand-ins, so the app
+    cannot reach the real Syncthing or its service."""
+    home, stand_ins, calls = world / "new/home", world / "new/bin", world / "new/calls"
+    for directory in (home, stand_ins):
+        directory.mkdir(parents=True)
+    environment = {name: value for name, value in os.environ.items() if not name.startswith(("ST", "XDG_CONFIG"))}
+    environment |= {"HOME": str(home), "PATH": str(stand_ins), "XDG_STATE_HOME": str(home / "state")}
+
+    def install(name, script):
+        (stand_ins / name).write_text(f"#!/bin/sh\necho {name} $* >> {calls}\n{script}\n")
+        (stand_ins / name).chmod(0o700)
+
+    process = subprocess.Popen([app], env=environment)
+    App.pid = process.pid
+    wait("not installed", lambda: App.says("Syncthing isn't installed on this computer."))
+    wait("what it is about", lambda: App.says("Syncshell shows and controls it."))
+    assert not App.find("button", "Start Syncthing"), "there is nothing to start"
+    shot(shots, "0-not-installed")
+
+    install("syncthing", "")
+    install("systemctl", f"""[ "$2" = start ] || exit 0
+        (/bin/sleep 3; /bin/mkdir -p {home}/state/syncthing
+        /bin/cp {world}/laptop/home/config.xml {home}/state/syncthing/) >/dev/null 2>&1 &""")
+    wait("never ran", lambda: App.says("Syncthing isn't running on this computer yet."))
+    shot(shots, "0-first-start")
+    assert not calls.exists(), "it must not start by itself"
+    App.click("button", "Start Syncthing")
+    wait("starting", lambda: App.says("Starting Syncthing..."))
+    wait("button off", lambda: App.find("button", "Start Syncthing", enabled=False))
+    keys("-k", "space")
+    shot(shots, "0-starting")
+    wait("connected by itself", lambda: App.find("list item", "Documents Up to Date"))
+    assert calls.read_text().count(" start ") == 1, calls.read_text()
+    process.terminate()
+    process.wait(5)
+
+
+def folder(name):
+    """Goes to a folder's details: its row leads to the files."""
+    App.click("list item", name)
+    App.click("button", "Details", DETAILS)
+    wait(f"details of {name}", lambda: App.find("heading", name, DETAILS) and App.find("button", "Edit", DETAILS))
+
+
+def inside(app, world, shots):
+    laptop, server, phone = (Daemon(world / name) for name in ("laptop", "server", "phone"))
+    App.mouse = Mouse()
+    first_start(app, world, shots)
+    # The big file further down must take a few seconds.
+    server.request("PATCH", "config/options", {"maxSendKbps": 3000, "limitBandwidthInLan": True})
+    process = subprocess.Popen([app, "-config", world / "laptop/home/config.xml"],
+                               env={**os.environ, "XDG_CONFIG_HOME": str(world / "settings")})
+    App.pid = process.pid
+
+    wait("folder up to date", lambda: App.find("list item", "Documents Up to Date"))
+    for role, name, left in (("state of all", "Up to Date", 0), ("state", "Up to Date", DETAILS), ("member", "server", DETAILS)):
+        wait(f"readable: {role}", lambda: any(
+            one[2] == name and one[1] != "list item" and one[3][0] >= left and (left or one[3][0] < 190)
+            for one in App.nodes()))
+    shot(shots, "1-folders")
+
+    # Nobody clicked yet. A folder that sorts first must not slip under a click.
+    archive = {**laptop.folder("Documents"), "id": "archive", "label": "Archive", "path": str(world / "archive")}
+    laptop.request("POST", "config/folders", archive)
+    wait("new first row", lambda: App.find("list item", "Archive"))
+    wait("details stay", lambda: App.find("heading", "Documents", DETAILS))
+    folder("Archive")
+    laptop.request("DELETE", "config/folders/archive")
+    wait("row gone", lambda: not App.find("list item", "Archive"))
+    wait("no other folder takes its place", lambda: not App.find("button", "Pause", DETAILS))
+    folder("Documents")
+
+    (world / "server/Documents/note.txt").write_text("hello")
+    App.click("button", "Activity")
+    (world / "server/Documents/film.bin").write_bytes(os.urandom(20 << 20))
+    wait("download shown", lambda: App.says(" MiB of "))
+    assert App.says("film.bin"), "a screen reader must hear the name, too"
+    shot(shots, "2-activity")
+    wait("change shown", lambda: App.says("note.txt"))
+    wait("download finished", lambda: not App.says(" MiB of "))
+
+    page(2)
+    App.click("button", "Pause", DETAILS)
+    wait("folder paused", lambda: laptop.folder("Documents")["paused"])
+    wait("pause shown", lambda: App.find("list item", "Documents Paused"))
+    wait("nobody can miss it", lambda: App.says("All Folders Paused"))
+    wait("rescan disabled", lambda: App.find("button", "Rescan", DETAILS, enabled=False))
+    keys("-k", "space")  # must hit the same button, which now says Resume
+    wait("folder resumed", lambda: not laptop.folder("Documents")["paused"])
+    wait("folder ready", lambda: App.find("list item", "Documents Up to Date"))
+    before = laptop.get("stats/folder")["documents"]["lastScan"]
+    time.sleep(1.1)
+    App.click("button", "Rescan", DETAILS)
+    wait("folder scanned", lambda: laptop.get("stats/folder")["documents"]["lastScan"] != before)
+
+    page(6)
+    wait("request in full", lambda: App.says("phone wants to connect") and App.find("button", "Dismiss"))
+    shot(shots, "2-notifications")
+    # It asks again every few seconds, sometimes at once.
+    phone.request("PATCH", f"config/devices/{laptop.id}", {"paused": True})
+    App.click("button", "Dismiss")
+    wait("request dismissed", lambda: laptop.get("cluster/pending/devices") == {})
+    wait("request gone", lambda: not App.says("phone wants to connect"))
+    phone.request("PATCH", f"config/devices/{laptop.id}", {"paused": False})
+    page(3)
+    App.click("button", "Add")
+    wait("add form", lambda: App.find("heading", "Add Device"))
+    App.click("entry", "Device ID")
+    keys("-k", "Escape")
+    wait("Escape in a field closes the form", lambda: not App.find("heading", "Add Device"))
+    page(6)
+    wait("asked again", lambda: App.says("phone wants to connect"))
+    App.click("button", "Ignore")
+    wait("asked before it is for good", lambda: App.find("heading", "Ignore phone?"))
+    wait("starts at the safe answer", lambda: App.focus() == "Keep Request")
+    shot(shots, "3-ignore")
+    keys("-k", "Return")
+    App.click("button", "Add Device")
+    wait("device form", lambda: App.find("heading", "Add Device"))
+    shot(shots, "3-accept-device")
+    App.click("button", "Add", DETAILS)
+    wait("phone accepted", lambda: laptop.device("phone"))
+    wait("phone shown", lambda: App.find("list item", "phone Connected"))
+
+    App.click("list item", "server")
+    App.click("button", "Pause", DETAILS)
+    wait("device paused", lambda: laptop.device("server")["paused"])
+    App.click("button", "Resume", DETAILS)
+    wait("device resumed", lambda: not laptop.device("server")["paused"])
+    App.click("button", "Rename", DETAILS)
+    wait("rename form", lambda: App.find("heading", "Rename server"))
+    time.sleep(0.4)
+    replace("attic")
+    keys("-k", "Return")
+    wait("device renamed", lambda: laptop.device("attic"))
+    wait("name shown", lambda: App.find("list item", "attic"))
+    shot(shots, "4-devices")
+
+    page(6)
+    wait("the folder's request", lambda: App.says("wants to share"))
+    App.click("button", "Add")
+    wait("folder form", lambda: App.find("heading", "Add Folder"))
+    shot(shots, "5-accept-folder")
+    App.click("button", "Add", DETAILS)
+    photos = wait("folder accepted", lambda: laptop.folder("Photos"))
+    assert photos["id"] == "photos" and photos["path"].endswith("/Photos"), photos
+    assert server.id in [one["deviceID"] for one in photos["devices"]], photos
+
+    folder("Photos")
+    App.click("button", "Edit", DETAILS)
+    wait("edit form", lambda: App.find("heading", "Edit Photos"))
+    time.sleep(0.4)
+    replace("Pictures")
+    App.click("check box", "phone")
+    App.click("check box", "attic")
+    # Meanwhile somebody else shares it with the phone, too.
+    laptop.request("PATCH", "config/folders/photos", {"devices": [*photos["devices"], {"deviceID": phone.id}]})
+    time.sleep(1)
+    App.click("button", "Save", DETAILS)
+    pictures = wait("folder renamed", lambda: laptop.folder("Pictures"))
+    assert {one["deviceID"] for one in pictures["devices"]} == {laptop.id, phone.id}, pictures
+
+    App.click("button", "Add")
+    wait("add form", lambda: App.find("heading", "Add Folder"))
+    time.sleep(0.4)
+    keys("-d", "15", "Own")
+    App.click("check box", "attic")
+    App.click("button", "Add", DETAILS)
+    own = wait("folder added", lambda: laptop.folder("Own"))
+    assert own["path"] == str(world / "laptop/home/Own"), own
+    kept = Path(own["path"]) / "kept.txt"
+    wait("folder created", kept.parent.exists)
+    kept.write_text("")
+
+    folder("Own")
+    App.click("button", "Remove", DETAILS)
+    wait("question", lambda: App.find("heading", "Remove Own?"))
+    shot(shots, "6-remove")
+    keys("-k", "Escape")
+    wait("Escape closes", lambda: not App.find("heading", "Remove Own?"))
+    assert laptop.folder("Own"), "Escape must not remove"
+    App.click("button", "Remove", DETAILS)
+    wait("question again", lambda: App.find("heading", "Remove Own?"))
+    App.click("button", "Remove Folder")
+    wait("folder removed", lambda: not laptop.folder("Own"))
+    assert kept.exists(), "files must stay"
+
+    wait("row gone", lambda: not App.find("list item", "Own"))
+    folder("Documents")
+    App.click("entry", "Search folders")
+    keys("-k", "Down")  # from here, the first arrow only enters the list
+    keys("-k", "Down")
+    wait("Down selects the next row", lambda: App.find("heading", "Pictures", DETAILS))
+    keys("-k", "Up")
+    wait("Up goes back", lambda: App.find("heading", "Documents", DETAILS))
+    keys("-k", "End")
+    wait("End goes to the last row", lambda: App.find("heading", "Pictures", DETAILS))
+    for close in (True, False):
+        x, y, width, height = App.find("list item", "Pictures")
+        App.mouse.move(x + 60, y + height // 2)
+        for pressed in (1, 0):
+            App.mouse.button(pressed, 0x111)
+        wait("the row's menu", lambda: App.find("menu item", "Open in Syncshell") and App.find("menu item", "Open in File Browser"))
+        shot(shots, "6-menu")
+        if close:
+            keys("-k", "Escape")
+            wait("menu closed", lambda: not App.find("menu item", "Open in Syncshell"))
+    App.click("menu item", "Open in Syncshell")
+    wait("its files", lambda: App.find("tree item", "Pictures") and App.find("heading", "Pictures", DETAILS))
+    page(2)
+    App.click("entry", "Search folders")
+    keys("-k", "Up")
+    keys("-k", "End")
+    keys("-k", "Tab")  # the list is one stop, so this is the first button
+    keys("-k", "Tab")  # and after the name comes Pause
+    keys("-k", "Right")
+    keys("-k", "Left")
+    keys("-k", "Return")
+    wait("Return hits the button of the same folder", lambda: laptop.folder("Pictures")["paused"])
+    keys("-k", "space")
+    wait("so does space", lambda: not laptop.folder("Pictures")["paused"])
+    for _ in range(4):
+        keys("-k", "Tab")
+    keys("-k", "Return")
+    wait("the question starts at the safe button", lambda: App.focus() == "Cancel")
+    keys("-k", "Return")
+    wait("which leaves it", lambda: App.find("heading", "Pictures", DETAILS))
+
+    App.click("button", "Devices")
+    App.click("button", "Add")
+    wait("add form", lambda: App.find("heading", "Add Device"))
+    time.sleep(0.4)
+    keys("-d", "15", "nonsense")
+    App.click("button", "Add", DETAILS)
+    wait("mistake explained", lambda: App.says("This is not a valid device ID"))
+    keys("-k", "space")  # must hit Add again and nothing else
+    time.sleep(0.5)
+    wait("still the same form", lambda: App.find("heading", "Add Device") and App.says("not a valid device ID"))
+    shot(shots, "7-mistake")
+    keys("-k", "Down")
+    wait("an arrow on a button leaves the form alone", lambda: App.holds("nonsense"))
+    App.click("heading", "Add Device")  # nothing has the focus now
+    keys("-k", "Down")
+    wait("nor does one in an empty place", lambda: App.holds("nonsense"))
+    App.click("button", "Cancel", DETAILS)
+    wait("the error goes with its form", lambda: not App.says("not a valid device ID"))
+    App.click("list item", "phone")
+    App.click("button", "Remove", DETAILS)
+    wait("question", lambda: App.find("heading", "Remove phone?"))
+    App.click("button", "Remove Device")
+    wait("device removed", lambda: not laptop.device("phone"))
+
+    # Several at once, and from one page to the other.
+    page(2)
+    folder("Documents")
+    App.click("entry", "Search folders")
+    keys("-k", "Down")
+    keys("-M", "shift", "-k", "Down", "-m", "shift")
+    wait("details of two folders", lambda: App.find("heading", "Documents", DETAILS) and App.find("heading", "Pictures", DETAILS))
+    folder("Documents")
+    App.click("button", "attic", DETAILS)
+    wait("a name leads to its device", lambda: App.find("heading", "attic", DETAILS))
+    wait("its folders are folded", lambda: not App.find("button", "Documents", DETAILS))
+    App.click("toggle button" if App.find("toggle button", "Shared Folders") else "button", "Shared Folders", DETAILS)
+    wait("unfolded", lambda: App.find("button", "Documents", DETAILS))
+    App.click("button", "Back (Alt+Left)")
+    wait("back at the folder", lambda: App.find("heading", "Documents", DETAILS))
+    keys("-M", "alt", "-k", "Right", "-m", "alt")
+    wait("and forward again", lambda: App.find("heading", "attic", DETAILS))
+    App.click("list item", "laptop")
+    wait("this device", lambda: App.find("heading", "laptop", DETAILS) and not App.find("button", "Remove", DETAILS))
+
+    # The keys of nvim.
+    page(2)
+    keys("G")
+    wait("G goes to the last row", lambda: App.focus().startswith("Pictures"))
+    keys("gg")
+    wait("gg to the first", lambda: App.focus().startswith("Documents"))
+    keys("jk")
+    wait("j and k move", lambda: App.focus().startswith("Documents"))
+    keys("l")
+    wait("l enters the details", lambda: App.focus() == "Pause")
+    keys("l")
+    wait("and goes on there", lambda: App.focus() == "Rescan")
+    keys("hh")
+    wait("h comes back to the row", lambda: App.focus().startswith("Documents"))
+    keys("h")
+    wait("and goes to the page in the sidebar", lambda: App.focus() == "Folders")
+    keys("/")
+    time.sleep(0.2)
+    keys("pic")
+    wait("a slash searches", lambda: not App.find("list item", "Documents"))
+    keys("-k", "Return")
+    wait("Return goes to the match", lambda: App.focus().startswith("Pictures"))
+    keys("/")
+    keys("-k", "Escape")
+    wait("Escape leaves the search", lambda: App.find("list item", "Documents"))
+    keys("gt")
+    wait("gt goes to the next page", lambda: App.find("heading", "Devices"))
+    keys("-M", "ctrl", "o", "-m", "ctrl")
+    wait("ctrl-o comes back", lambda: App.find("heading", "Folders"))
+    keys("?")
+    wait("the list of keys", lambda: App.find("heading", "Keys"))
+    keys("-k", "Escape")
+
+    # The file tree, with a file of each kind.
+    here = world / "laptop/Documents"
+    (here / ".stignore").write_text("*.log\n")
+    (here / "own.log").write_text("mine")
+    (here / "sub").mkdir()
+    (here / "sub/deep-inside.txt").write_text("deep")
+    (here / "lost.sync-conflict-20261226-101112-ABCDEFG.txt").write_text("copy")
+    laptop.request("POST", "db/scan?folder=documents")
+    page(1)
+    App.click("tree item", "Documents")
+    keys("-k", "Right")
+    wait("ignored", lambda: App.find("tree item", "own.log") and App.says("Ignored"))
+    wait("conflict copy", lambda: App.says("Conflict Copy"))
+    App.click("tree item", "own.log")
+    wait("what ignored means", lambda: App.says("The ignore patterns leave it out. It is not synchronized to or from other devices."))
+    App.click("tree item", "note.txt")
+    wait("both versions", lambda: App.says("This computer has the newest version."))
+    shot(shots, "7-file-tree")
+    keys("-M", "ctrl", "k", "-m", "ctrl")
+    time.sleep(0.4)
+    keys("-d", "20", "deep ins")
+    wait("found", lambda: App.find("list item", "deep-inside.txt"))
+    shot(shots, "7-search")
+    keys("-k", "Return")
+    wait("shown in the tree", lambda: App.find("tree item", "deep-inside.txt") and App.find("heading", "deep-inside.txt"))
+
+    page(5)
+    App.click("button", "Rename Back")
+    wait("asked first", lambda: App.find("heading", "Rename the copy back?"))
+    App.click("button", "Rename Copy")
+    wait("has its name back", lambda: (here / "lost.txt").exists())
+    wait("no conflict left", lambda: App.says("No conflicts."))
+
+    # What is wrong shows where one looks first.
+    (here / "locked.txt").write_text("x")
+    (here / "locked.txt").chmod(0)
+    laptop.request("POST", "db/scan?folder=documents")
+    App.click("button", "Needs Attention")
+    wait("the reason", lambda: App.find("heading", "Needs Attention") and App.says("permission denied") and App.says("locked.txt"))
+    shot(shots, "8-problems")
+    keys("-k", "Escape")
+    (here / "locked.txt").chmod(0o600)
+
+    menu = "toggle button" if App.find("toggle button", "Menu") else "button"
+    App.click(menu, "Menu")
+    App.click("menu item", "Settings")
+    wait("settings", lambda: App.find("heading", "Settings"))
+    App.click("page tab", "Connections")
+    App.click("check box", "Relaying")
+    App.click("button", "Save")
+    wait("setting saved", lambda: laptop.get("config/options")["relaysEnabled"])
+    App.click(menu, "Menu")
+    App.click("menu item", "Settings")
+    App.click("page tab", "TUI")
+    App.click("entry", "Command to open a TUI")
+    replace("/nowhere/tui")
+    wait("a wrong path is told", lambda: App.says("There is no file /nowhere/tui"))
+    wait("and cannot be saved", lambda: App.find("button", "Save", enabled=False))
+    replace("")
+    keys("-k", "BackSpace")
+    App.click("button", "Save")
+    wait("without a path the button is off", lambda: App.find("button", "Open TUI", enabled=False))
+    App.click(menu, "Menu")
+    App.click("menu item", "Logs")
+    wait("logs", lambda: App.find("heading", "Logs"))
+    keys("-k", "Escape")
+
+    for number in range(30):
+        (world / f"server/Documents/many-{number}.txt").write_text("hello")
+    page(4)
+    wait("many changes", lambda: App.find("button", "many-"))
+    keys("-k", "Next")
+    wait("Page Down scrolls", lambda: (App.find("heading", "Activity") or [0, -1])[1] < 0)
+    page(2)
+
+    laptop.request("POST", "system/shutdown")
+    wait("loss shown", lambda: App.says("This is the last known state"))
+    folder("Documents")
+    wait("actions disabled", lambda: App.find("button", "Pause", DETAILS, enabled=False))
+    shot(shots, "9-offline")
+
+    assert process.poll() is None, "the app must still run"
+    process.terminate()
+    process.wait(5)
+    process = subprocess.Popen([app, "-config", world / "laptop/home/config.xml"])
+    App.pid = process.pid
+    wait("opened without syncthing", lambda: App.says("Syncthing does not answer. Trying again."))
+    assert not App.says("No folders yet") and not App.says("Add a folder"), "it knows nothing about folders"
+    process.terminate()
+    process.wait(5)
+    print("PASS", Path(app).name)
+
+
+def main():
+    if os.environ.get("PRIVATE_DESKTOP"):
+        app, world, shots = sys.argv[1:]
+        return inside(app, Path(world), Path(shots))
+    app = Path(sys.argv[1]).resolve()
+    temporary = Path(tempfile.mkdtemp(prefix="syncshell-gui-"))
+    shots = Path(sys.argv[2] if len(sys.argv) > 2 else temporary / "shots").resolve()
+    shots.mkdir(parents=True, exist_ok=True)
+    world = temporary / "world"
+    port = "18700" if app.name == "syncshell-rune" else "18710"  # so that both can run at once
+    fixture = subprocess.Popen(
+        [app.with_name("fixture"), "-root", world, "-port", port], stdout=subprocess.PIPE, text=True)
+    try:
+        if not fixture.stdout.readline():
+            raise SystemExit("the fixture did not start")
+        command = [HERE / "headless.sh", temporary / "desktop", sys.executable, "-I", __file__, app, world, shots]
+        code = subprocess.run(command).returncode
+    finally:
+        fixture.terminate()
+        fixture.wait(20)
+    if code == 0 and temporary not in shots.parents:
+        shutil.rmtree(temporary)  # about 36 MB
+    print("screenshots:", shots)
+    sys.exit(code)
+
+
+if __name__ == "__main__":
+    main()

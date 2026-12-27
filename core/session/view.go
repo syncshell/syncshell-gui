@@ -1,0 +1,480 @@
+// Copyright (C) 2026 The Syncshell Authors.
+// SPDX-License-Identifier: MPL-2.0
+
+package session
+
+import (
+	"cmp"
+	"encoding/json"
+	"fmt"
+	"maps"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/syncshell/syncshell-gui/core/syncthing"
+)
+
+// view puts everything the session knows into final words.
+func (d *data) view(now time.Time) State {
+	state := State{
+		Connection: Connection{
+			Online: true, WebURL: d.webURL,
+			Down: d.rate(down, ""), Up: d.rate(up, ""),
+		},
+		Self:       Self{ID: d.System.MyID, Name: d.deviceName(d.System.MyID)},
+		FolderRoot: d.folderRoot(),
+		Requests:   d.requests(now),
+		Notices:    d.notices(now),
+		Transfers:  d.transferList(),
+		Changes:    d.changeList(now),
+		Folders:    []Folder{},
+		Devices:    []Device{},
+	}
+	for _, folder := range d.Config.Folders {
+		state.Folders = append(state.Folders, d.folder(folder, now))
+	}
+	for _, device := range d.Config.Devices {
+		if device.DeviceID != d.System.MyID {
+			state.Devices = append(state.Devices, d.device(device, now))
+		}
+	}
+	slices.SortStableFunc(state.Folders, func(a, b Folder) int { return compareNames(a.Label, b.Label) })
+	slices.SortStableFunc(state.Devices, func(a, b Device) int { return compareNames(a.Name, b.Name) })
+	state.Connection.Status = overall(state.Folders, state.Devices)
+	return state
+}
+
+func compareNames(a, b string) int {
+	return cmp.Compare(strings.ToLower(a), strings.ToLower(b))
+}
+
+// overall is the most important state among the folders.
+func overall(folders []Folder, devices []Device) Status {
+	has := func(texts ...string) bool {
+		return slices.ContainsFunc(folders, func(folder Folder) bool {
+			return slices.Contains(texts, folder.Status.Text)
+		})
+	}
+	switch {
+	case has("Stopped", "Failed Items"):
+		return Status{"Needs Attention", Error}
+	case has("Syncing", "Preparing to Sync"):
+		return Status{"Syncing", Warning}
+	case has("Scanning"):
+		return Status{"Scanning", Warning}
+	case has("Unknown"):
+		return Status{"Unknown", Muted}
+	}
+	// Nobody should miss that nothing is synced any more.
+	paused, away := 0, 0
+	for _, folder := range folders {
+		if folder.Paused {
+			paused++
+		}
+	}
+	for _, device := range devices {
+		if device.Paused {
+			away++
+		}
+	}
+	switch {
+	case paused > 0 && paused == len(folders):
+		return Status{"All Folders Paused", Warning}
+	case away > 0 && away == len(devices):
+		return Status{"All Devices Paused", Warning}
+	case paused > 0:
+		return Status{count(paused, "Folder") + " Paused", Warning}
+	case away > 0:
+		return Status{count(away, "Device") + " Paused", Warning}
+	}
+	return Status{"Up to Date", Success}
+}
+
+func (d *data) folder(folder syncthing.Folder, now time.Time) Folder {
+	state, known := d.status[folder.ID]
+	view := Folder{
+		ID: folder.ID, Label: folderName(folder), Path: folder.Path,
+		Type: folderType(folder.Type), Paused: folder.Paused,
+		Status:   folderStatus(folder, state.FolderStatus),
+		LastScan: ago(d.FolderStats[folder.ID].LastScan, now),
+		Error:    cmp.Or(state.Error, state.WatchError),
+		Errors:   []PathError{}, Shares: []Share{},
+	}
+	if known && !folder.Paused {
+		view.Percent = percent(state.GlobalBytes, state.NeedBytes, state.NeedTotalItems)
+		view.Files, view.Bytes = number(state.LocalFiles), size(state.LocalBytes)
+		view.Size = count(state.LocalFiles, "file") + ", " + view.Bytes
+		view.Need = need(state.NeedTotalItems, state.NeedBytes)
+	}
+	view.Help, view.Local = folderHelp(folder, view.Status, state.FolderStatus), folderLocal(state.FolderStatus)
+	switch {
+	case folder.Paused:
+	case folder.Type == "sendonly" && state.NeedTotalItems > 0:
+		view.Settle = "override"
+	case state.ReceiveOnlyTotalItems > 0:
+		view.Settle = "revert"
+	}
+	if folder.Paused {
+		view.LastScan = "" // Syncthing does not say
+	}
+	for _, failed := range state.failed {
+		view.Errors = append(view.Errors, PathError(failed))
+	}
+	for _, member := range folder.Devices {
+		if member.DeviceID != d.System.MyID {
+			one := d.share(folder, member.DeviceID)
+			one.ID, one.Name = member.DeviceID, d.deviceName(member.DeviceID)
+			view.Shares = append(view.Shares, one)
+		}
+	}
+	slices.SortStableFunc(view.Shares, func(a, b Share) int { return compareNames(a.Name, b.Name) })
+	return view
+}
+
+func (d *data) device(device syncthing.Device, now time.Time) Device {
+	connection := d.Connections.Connections[device.DeviceID]
+	view := Device{
+		ID: device.DeviceID, Name: d.deviceName(device.DeviceID), Paused: device.Paused,
+		LastSeen: ago(d.DeviceStats[device.DeviceID].LastSeen, now), Shares: []Share{},
+	}
+	var total syncthing.Completion
+	unread := false
+	for _, folder := range d.Config.Folders {
+		if !sharedWith(folder, device.DeviceID) {
+			continue
+		}
+		one := d.share(folder, device.DeviceID)
+		one.ID, one.Name = folder.ID, folderName(folder)
+		view.Shares = append(view.Shares, one)
+		completion, known := d.completion[share{folder.ID, device.DeviceID}]
+		unread = unread || !known && !folder.Paused
+		if !folder.Paused && (completion.RemoteState == "valid" || completion.RemoteState == "paused") {
+			total.GlobalBytes += completion.GlobalBytes
+			total.NeedBytes += completion.NeedBytes
+			total.NeedItems += completion.NeedItems + completion.NeedDeletes
+		}
+	}
+	slices.SortStableFunc(view.Shares, func(a, b Share) int { return compareNames(a.Name, b.Name) })
+	view.Percent = percent(total.GlobalBytes, total.NeedBytes, total.NeedItems)
+	view.Need = need(total.NeedItems, total.NeedBytes)
+	switch {
+	case device.Paused:
+		view.Status = Status{"Paused", Warning}
+	case !connection.Connected:
+		view.Status = Status{"Disconnected", Muted}
+	case len(view.Shares) == 0:
+		view.Status = Status{"Connected", Success}
+	case total.NeedItems > 0:
+		view.Status = Status{"Syncing", Warning}
+	case unread:
+		view.Status = Status{"Unknown", Muted}
+	default:
+		view.Status = Status{"Up to Date", Success}
+	}
+	if connection.Connected {
+		view.LastSeen = "now"
+		view.Address, view.Version = connection.Address, connection.ClientVersion
+		view.Down, view.Up = d.rate(down, device.DeviceID), d.rate(up, device.DeviceID)
+	}
+	return view
+}
+
+// share is how far a device is with a folder. The caller adds the name.
+func (d *data) share(folder syncthing.Folder, deviceID string) Share {
+	devicePaused := slices.ContainsFunc(d.Config.Devices, func(device syncthing.Device) bool {
+		return device.DeviceID == deviceID && device.Paused
+	})
+	completion, known := d.completion[share{folder.ID, deviceID}]
+	missing := completion.NeedItems + completion.NeedDeletes
+	one := Share{Percent: percent(completion.GlobalBytes, completion.NeedBytes, missing)}
+	switch {
+	case folder.Paused || devicePaused:
+		one.Status = Status{"Paused", Warning}
+	case !d.Connections.Connections[deviceID].Connected:
+		one.Status = Status{"Disconnected", Muted}
+	case !known || completion.RemoteState == "unknown":
+		one.Status = Status{"Unknown", Muted}
+	case completion.RemoteState == "notSharing":
+		one.Status = Status{"Not Accepted", Muted}
+	case completion.RemoteState == "paused":
+		one.Status = Status{"Paused", Warning}
+	case missing > 0:
+		one.Status = Status{"Syncing", Warning}
+	default:
+		one.Status = Status{"Up to Date", Success}
+	}
+	return one
+}
+
+// folderStatus uses the words of Syncthing's own Web UI, as the TUI does.
+func folderStatus(folder syncthing.Folder, status syncthing.FolderStatus) Status {
+	switch {
+	case folder.Paused:
+		return Status{"Paused", Warning}
+	case status.Error != "" || status.State == "error":
+		return Status{"Stopped", Error}
+	case status.State == "":
+		return Status{"Unknown", Muted}
+	case status.Errors > 0 || status.PullErrors > 0:
+		return Status{"Failed Items", Error}
+	case status.State == "sync-waiting":
+		return Status{"Waiting to Sync", Warning}
+	case status.State == "sync-preparing":
+		return Status{"Preparing to Sync", Warning}
+	case status.State == "scan-waiting":
+		return Status{"Waiting to Scan", Warning}
+	case status.State == "clean-waiting":
+		return Status{"Waiting to Clean", Warning}
+	case status.State == "cleaning":
+		return Status{"Cleaning Versions", Warning}
+	case status.State != "idle":
+		return Status{strings.ToUpper(status.State[:1]) + status.State[1:], Warning}
+	case status.NeedTotalItems > 0:
+		return Status{"Out of Sync", Warning}
+	case folder.Type == "receiveonly" && status.ReceiveOnlyTotalItems > 0:
+		return Status{"Local Additions", Warning}
+	case folder.Type == "receiveencrypted" && status.ReceiveOnlyTotalItems > 0:
+		return Status{"Unexpected Items", Warning}
+	case len(folder.Devices) <= 1:
+		return Status{"Unshared", Muted}
+	}
+	return Status{"Up to Date", Success}
+}
+
+func (d *data) notices(now time.Time) []Notice {
+	notices := []Notice{}
+	if d.Restart.Required {
+		notices = append(notices, Notice{Key: "restart", Kind: "restart", Title: "Restart Needed",
+			Detail: "The settings are saved. Syncthing uses them after a restart."})
+	}
+	for _, line := range d.Errors.Errors {
+		text := line.Message
+		for _, device := range d.Config.Devices {
+			text = strings.ReplaceAll(text, device.DeviceID, d.deviceName(device.DeviceID))
+		}
+		notices = append(notices, Notice{Key: "error:" + line.When.String(), Kind: "error",
+			Title: "Syncthing Reports an Error", Detail: text, When: ago(line.When, now)})
+	}
+	return notices
+}
+
+func (d *data) requests(now time.Time) []Request {
+	requests := []Request{}
+	for id, offer := range d.PendingDevices {
+		name := cmp.Or(offer.Name, shortID(id))
+		requests = append(requests, Request{
+			Key: "device:" + id, Kind: "device", DeviceID: id, DeviceName: name,
+			Title:  name + " wants to connect",
+			Detail: "Device " + shortID(id) + " at " + offer.Address + ", " + ago(offer.Time, now),
+		})
+	}
+	for folderID, pending := range d.PendingFolders {
+		known := slices.ContainsFunc(d.Config.Folders, func(folder syncthing.Folder) bool {
+			return folder.ID == folderID
+		})
+		for deviceID, offer := range pending.OfferedBy {
+			label := cmp.Or(offer.Label, folderID)
+			detail := "Folder ID " + folderID + ", " + ago(offer.Time, now)
+			if known {
+				detail = "You already have this folder. Share adds the device to it."
+			}
+			requests = append(requests, Request{
+				Key: "folder:" + deviceID + ":" + folderID, Kind: "folder",
+				DeviceID: deviceID, DeviceName: d.deviceName(deviceID),
+				FolderID: folderID, Label: label, Known: known, encrypted: offer.ReceiveEncrypted,
+				Title:  d.deviceName(deviceID) + " wants to share \"" + label + "\"",
+				Detail: detail,
+			})
+		}
+	}
+	slices.SortFunc(requests, func(a, b Request) int { return cmp.Compare(a.Key, b.Key) })
+	return requests
+}
+
+func (d *data) transferList() []Transfer {
+	list := []Transfer{}
+	for _, folderID := range slices.Sorted(maps.Keys(d.transfers)) {
+		files := d.transfers[folderID]
+		for _, path := range slices.Sorted(maps.Keys(files)) {
+			file := files[path]
+			list = append(list, Transfer{
+				Folder: d.folderLabel(folderID), Path: path,
+				Text:    size(file.Done) + " of " + size(file.Total),
+				Percent: percent(file.Total, file.Total-file.Done, 1),
+			})
+		}
+	}
+	return list
+}
+
+func (d *data) changeList(now time.Time) []Change {
+	list := []Change{}
+	for _, event := range slices.Backward(d.changes) {
+		var change struct {
+			Folder     string `json:"folder"`
+			Action     string `json:"action"`
+			Path       string `json:"path"`
+			ModifiedBy string `json:"modifiedBy"`
+		}
+		if json.Unmarshal(event.Data, &change) != nil {
+			continue
+		}
+		action := Status{"Changed", Success}
+		if change.Action == "deleted" {
+			action = Status{"Deleted", Error}
+		}
+		by := change.ModifiedBy
+		for _, device := range d.Config.Devices {
+			if by != "" && strings.HasPrefix(device.DeviceID, by) {
+				by = d.deviceName(device.DeviceID)
+				break
+			}
+		}
+		list = append(list, Change{
+			Key: strconv.FormatInt(event.GlobalID, 10), Folder: d.folderLabel(change.Folder), FolderID: change.Folder,
+			Path: change.Path, Gone: change.Action == "deleted", Action: action, By: by, When: ago(event.Time, now),
+		})
+	}
+	return list
+}
+
+func (d *data) deviceName(id string) string {
+	for _, device := range d.Config.Devices {
+		if device.DeviceID == id && device.Name != "" {
+			return device.Name
+		}
+	}
+	return shortID(id)
+}
+
+func (d *data) folderLabel(id string) string {
+	for _, folder := range d.Config.Folders {
+		if folder.ID == id {
+			return folderName(folder)
+		}
+	}
+	return id
+}
+
+// folderRoot follows the system Syncthing runs on, not the one this runs on.
+func (d *data) folderRoot() string {
+	root := cmp.Or(d.Config.Defaults.Folder.Path, "~")
+	if rest, home := strings.CutPrefix(root, "~"); home && d.System.Tilde != "" {
+		root = d.System.Tilde + rest
+	}
+	return strings.TrimRight(root, `/\\`) + cmp.Or(d.System.PathSeparator, "/")
+}
+
+func folderName(folder syncthing.Folder) string { return cmp.Or(folder.Label, folder.ID) }
+
+func sharedWith(folder syncthing.Folder, deviceID string) bool {
+	return slices.ContainsFunc(folder.Devices, func(member syncthing.FolderDevice) bool {
+		return member.DeviceID == deviceID
+	})
+}
+
+func folderType(kind string) string {
+	switch kind {
+	case "sendonly":
+		return "Send Only"
+	case "receiveonly":
+		return "Receive Only"
+	case "receiveencrypted":
+		return "Receive Encrypted"
+	}
+	return "Send & Receive"
+}
+
+func shortID(id string) string {
+	short, _, _ := strings.Cut(id, "-")
+	return short
+}
+
+// percent never says 100 while something is missing.
+func percent(total, missing int64, items int) int {
+	if missing <= 0 && items <= 0 {
+		return 100
+	}
+	if missing <= 0 {
+		return 95 // only deletes or metadata left, as in the Web UI
+	}
+	if total <= 0 {
+		return 0
+	}
+	return int(max(0, min(99, 100*(total-missing)/total)))
+}
+
+func need(items int, bytes int64) string {
+	if items == 0 {
+		return ""
+	}
+	return count(items, "item") + ", " + size(bytes)
+}
+
+func count(n int, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+	return number(n) + " " + noun + "s"
+}
+
+// number has a comma every three digits.
+func number(n int) string {
+	digits := strconv.Itoa(n)
+	for i := len(digits) - 3; i > 0; i -= 3 {
+		digits = digits[:i] + "," + digits[i:]
+	}
+	return digits
+}
+
+func size(bytes int64) string {
+	if bytes < 1024 {
+		return strconv.FormatInt(max(0, bytes), 10) + " B"
+	}
+	value, unit := float64(bytes), 0
+	for value >= 1024 && unit < 4 {
+		value /= 1024
+		unit++
+	}
+	precision := 1
+	if value >= 100 {
+		precision = 0
+	}
+	return strconv.FormatFloat(value, 'f', precision, 64) + " " + []string{"", "KiB", "MiB", "GiB", "TiB"}[unit]
+}
+
+func down(c syncthing.Connection) int64 { return c.InBytesTotal }
+func up(c syncthing.Connection) int64   { return c.OutBytesTotal }
+
+// rate is the speed since the previous read, for one device or in total.
+func (d *data) rate(counter func(syncthing.Connection) int64, deviceID string) string {
+	before, after := d.previous.Total, d.Connections.Total
+	if deviceID != "" {
+		before, after = d.previous.Connections[deviceID], d.Connections.Connections[deviceID]
+	}
+	seconds := after.At.Sub(before.At).Seconds()
+	if before.At.IsZero() || seconds <= 0 {
+		return "0 B/s"
+	}
+	return size(int64(float64(counter(after)-counter(before))/seconds)) + "/s"
+}
+
+func ago(when, now time.Time) string {
+	if when.Unix() <= 0 {
+		return "never"
+	}
+	past := now.Sub(when)
+	switch {
+	case past < time.Minute:
+		return "just now"
+	case past < time.Hour:
+		return fmt.Sprintf("%d min ago", int(past.Minutes()))
+	case past < 24*time.Hour:
+		return fmt.Sprintf("%d h ago", int(past.Hours()))
+	case past < 7*24*time.Hour:
+		return fmt.Sprintf("%d d ago", int(past.Hours()/24))
+	}
+	return when.Local().Format("2006-01-02")
+}

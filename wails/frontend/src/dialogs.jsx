@@ -1,0 +1,329 @@
+// Everything that opens in a window of its own: the menu's entries, the reasons
+// behind "Needs Attention", and the search for everything.
+import { Folder, File, Laptop } from 'lucide-preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
+
+import { act, ask, copy } from './core.js';
+import { searching, useFileSearch } from './files.jsx';
+import { help } from './keys.js';
+import { Dialog, problems, SearchField } from './parts.jsx';
+import { questions } from './questions.js';
+import { search } from './search.js';
+
+export function Dialogs({ dialog, close, ...props }) {
+  if (!dialog) return null;
+  const One = { problems: Problems, id: ShowID, logs: Logs, settings: Settings, advanced: Settings, keys: Keys,
+    search: Everywhere }[dialog.name] ?? Question;
+  return <One key={dialog.name} name={dialog.name} of={dialog.of} close={close} {...props} />;
+}
+
+function Problems({ state, close, openFolder }) {
+  const folders = problems(state);
+  return (
+    <Dialog title="Needs Attention" close={close} wide>
+      {folders.length === 0 && <p class="empty">All is well again.</p>}
+      {folders.map((folder) => {
+        // Many files often fail for one reason, which then names each file.
+        const reasons = Map.groupBy(folder.errors, ({ path, error }) => error.replace(` ${folder.path}/${path}`, ''));
+        return (
+          <section class="problem" key={folder.id}>
+            <header>
+              <strong>{folder.label}</strong><span class="error">{folder.status.text}</span>
+              <button onClick={() => { close(); openFolder(folder.id); }}>Go to Folder</button>
+            </header>
+            <small>{folder.path}</small>
+            {folder.error && <p class="error">{folder.error}</p>}
+            {[...reasons].map(([reason, files]) => (
+              <div key={reason}>
+                <p class="error">{reason}</p>
+                <ul>{files.map(({ path }) => <li key={path}>{path}</li>)}</ul>
+              </div>
+            ))}
+          </section>
+        );
+      })}
+    </Dialog>
+  );
+}
+
+function ShowID({ state, close }) {
+  const [picture, setPicture] = useState('');
+  const [copied, setCopied] = useState(false);
+  useEffect(() => { ask('qr').then(setPicture, () => {}); }, []);
+  const { id, name } = state.self;
+  return (
+    <Dialog title={`ID of ${name}`} close={close} actions={(
+      <button class="primary" onClick={() => copy(id).then(() => setCopied(true))}>{copied ? 'Copied' : 'Copy'}</button>
+    )}>
+      <p>Enter this ID on the other device, or scan it with the phone.</p>
+      {picture && <img class="qr" src={`data:image/png;base64,${picture}`} alt="QR code of the ID" />}
+      <p class="path">{id}</p>
+    </Dialog>
+  );
+}
+
+const Keys = ({ close }) => (
+  <Dialog title="Keys" close={close} wide>
+    <dl class="keys">{help.map(([keys, text]) => <div key={keys}><dt>{keys}</dt><dd>{text}</dd></div>)}</dl>
+  </Dialog>
+);
+
+function Logs({ close }) {
+  const [lines, setLines] = useState([]);
+  const [error, setError] = useState('');
+  const box = useRef();
+  const atEnd = useRef(true);
+  useEffect(() => {
+    let since = '', timer, open = true;
+    const poll = async () => {
+      try {
+        const more = (await ask('logs', { text: since })) ?? [];
+        since = more.at(-1)?.when ?? since;
+        if (open && more.length) setLines((old) => [...old, ...more].slice(-2000));
+        setError('');
+      } catch (failed) { setError(failed.message); }
+      if (open) timer = setTimeout(poll, 2000);
+    };
+    poll();
+    return () => { open = false; clearTimeout(timer); };
+  }, []);
+  // Follows the end unless the user scrolled up.
+  useEffect(() => { if (atEnd.current) box.current.scrollTop = box.current.scrollHeight; }, [lines]);
+  return (
+    <Dialog title="Logs" close={close} wide>
+      {error && <p class="error">{error}</p>}
+      <pre class="log" ref={box} tabIndex={0} onScroll={({ target }) => {
+        atEnd.current = target.scrollHeight - target.scrollTop - target.clientHeight < 20;
+      }}>
+        {lines.map((line) => `${line.when.slice(0, 19).replace('T', ' ')}  ${line.level ?? ''}  ${line.message}`).join('\n')}
+      </pre>
+    </Dialog>
+  );
+}
+
+// The safe answer is on the left and has the focus, as in all of Syncshell. The
+// other button says what it does.
+function Question({ name, of, close, run }) {
+  const { title, text, safe = 'Cancel', action, does } = questions[name](of);
+  return (
+    <Dialog title={title} close={close} field actions={(
+      <>
+        <button class="half" autofocus onClick={close}>{safe}</button>
+        <button class="half act" onClick={() => { close(); run(...does); }}>{action}</button>
+      </>
+    )}>
+      {text.map((one) => <p key={one}>{one}</p>)}
+    </Dialog>
+  );
+}
+
+// Settings
+
+const field = (path, label, type) => ({ path, label, type });
+const settings = {
+  General: [
+    field('options.minHomeDiskFree.value', 'Minimum free disk space'),
+    field('options.minHomeDiskFree.unit', 'Unit', ['%', 'kB', 'MB', 'GB', 'TB']),
+    field('options.startBrowser', 'Open the Web UI when Syncthing starts'),
+  ],
+  'Web UI Access': [ // of Syncthing
+    field('gui.user', 'User'), field('gui.password', 'Password'), field('gui.address', 'Listen address'),
+    field('gui.useTLS', 'Use HTTPS'), field('gui.theme', 'Theme'),
+  ],
+  Connections: [
+    field('options.listenAddresses', 'Listen addresses'), field('options.globalAnnounceEnabled', 'Global discovery'),
+    field('options.globalAnnounceServers', 'Global discovery servers'), field('options.localAnnounceEnabled', 'Local discovery'),
+    field('options.natEnabled', 'NAT traversal'), field('options.relaysEnabled', 'Relaying'),
+    field('options.maxRecvKbps', 'Incoming limit (KiB/s, 0 is none)'), field('options.maxSendKbps', 'Outgoing limit (KiB/s, 0 is none)'),
+    field('options.limitBandwidthInLan', 'Limit in the local network, too'),
+  ],
+  // These two are of this app: what its buttons open.
+  'Web UI': [{ ...field('app.webUI', 'Address of the Web UI to open'), normal: 'the one of your Syncthing',
+    other: 'the address of another one', empty: 'Type address of Web UI' }],
+  TUI: [{ ...field('app.tui', 'Command to open a TUI'), normal: 'syncshell-tui',
+    other: 'a path to a custom binary', empty: 'Type path to TUI' }],
+};
+
+// Every part of the configuration that can be changed on its own.
+const partsOf = (config) => ({
+  options: { label: 'Options', at: config.options },
+  gui: { label: 'Web UI', at: config.gui },
+  ldap: { label: 'LDAP', at: config.ldap },
+  ...Object.fromEntries(config.folders.map((one) => [`folders/${encodeURIComponent(one.id)}`, { label: `Folder: ${one.label || one.id}`, at: one }])),
+  ...Object.fromEntries(config.devices.map((one) => [`devices/${one.deviceID}`, { label: `Device: ${one.name || one.deviceID.slice(0, 7)}`, at: one }])),
+  'defaults/folder': { label: 'New folders', at: config.defaults.folder },
+  'defaults/device': { label: 'New devices', at: config.defaults.device },
+});
+
+const spaced = (key) => key.replace(/([a-z])([A-Z])|([A-Z])([A-Z][a-z])/g, '$1$3 $2$4').toLowerCase().replace(/^./, (letter) => letter.toUpperCase());
+const simple = (value) => typeof value !== 'object' || (Array.isArray(value) && value.every((one) => typeof one !== 'object'));
+
+function Settings({ name, state, close }) {
+  const advanced = name === 'advanced';
+  const [config, setConfig] = useState(null);
+  const [changed, setChanged] = useState({}); // part -> key -> value
+  const [tab, setTab] = useState(advanced ? 'options' : 'General');
+  const [error, setError] = useState('');
+  const [wrong, setWrong] = useState({}); // key -> why it does not work
+  useEffect(() => { ask('config').then(setConfig, (failed) => setError(failed.message)); }, []);
+  const parts = config ? { ...partsOf(config), ...(!advanced && { app: { at: { tui: state.tui, webUI: state.webUI } } }) } : {};
+  const fields = !config ? [] : advanced
+    ? Object.keys(parts[tab].at).filter((key) => simple(parts[tab].at[key])).sort().map((key) => ({ part: tab, key, label: spaced(key) }))
+    : settings[tab].map((one) => {
+      const [part, key, inner] = one.path.split('.');
+      return { ...one, part, key, inner };
+    });
+
+  const read = ({ part, key, inner }) => {
+    const value = changed[part]?.[key] ?? parts[part].at[key];
+    return inner ? value[inner] : value;
+  };
+  const write = ({ part, key, inner }, value) => {
+    const next = inner ? { ...(changed[part]?.[key] ?? parts[part].at[key]), [inner]: value } : value;
+    setChanged({ ...changed, [part]: { ...changed[part], [key]: next } });
+  };
+  const save = async (event) => {
+    event.preventDefault();
+    for (const [id, values] of Object.entries(changed)) {
+      const failed = await (id === 'app' ? act('app.settings', { values }) : act('config.patch', { id, values }));
+      if (failed) return setError(failed);
+    }
+    close();
+  };
+  const count = Object.values(changed).reduce((sum, values) => sum + Object.keys(values).length, 0);
+
+  return (
+    <Dialog title={advanced ? 'Advanced' : 'Settings'} close={close} wide actions={(
+      <>
+        <button onClick={close}>Cancel</button>
+        <button class="primary" form="settings" disabled={count === 0 || Object.values(wrong).some(Boolean)}>Save</button>
+        {error && <p class="error" role="alert">{error}</p>}
+      </>
+    )}>
+      {!config && !error && <p class="empty">Reading</p>}
+      {config && (advanced ? (
+        <>
+          <p class="warning">Wrong values here can stop syncing.</p>
+          <select aria-label="Part" value={tab} onChange={({ target }) => setTab(target.value)}>
+            {Object.entries(parts).map(([key, { label }]) => <option key={key} value={key}>{label}</option>)}
+          </select>
+        </>
+      ) : (
+        <div class="tabs" role="tablist">
+          {Object.keys(settings).map((one) => (
+            <button key={one} role="tab" aria-selected={one === tab} onClick={() => setTab(one)}>{one}</button>
+          ))}
+        </div>
+      ))}
+      <form id="settings" onSubmit={save}>
+        {fields.map((one) => (one.part === 'app' ? (
+          <Opens key={one.key} of={one} value={read(one)} set={(value) => write(one, value)}
+            setWrong={(why) => setWrong((old) => ({ ...old, [one.key]: why }))} />
+        ) : (
+          <Setting key={`${one.part}.${one.key}.${one.inner}`} of={one} value={read(one)} set={(value) => write(one, value)}
+            edited={changed[one.part]?.[one.key] !== undefined} />
+        )))}
+      </form>
+    </Dialog>
+  );
+}
+
+// What a button of the app opens. It is checked while typing, so that nothing
+// is saved that does not work. Empty turns the button off.
+function Opens({ of, value, set, setWrong }) {
+  const [result, setResult] = useState({ error: '', found: [] });
+  useEffect(() => {
+    let current = true;
+    setWrong('Checking');
+    const timer = setTimeout(() => ask('app.check', { id: of.key, text: value }).then((next) => {
+      if (current) { setResult(next); setWrong(next.error); }
+    }, (failed) => current && setWrong(failed.message)), 250);
+    return () => { current = false; clearTimeout(timer); };
+  }, [value]);
+  const others = result.found.filter((one) => one && one !== value);
+  return (
+    <div class="field">
+      <label for="opens">{of.label}</label>
+      <input id="opens" value={value} placeholder={of.empty} spellcheck={false} autocapitalize="off"
+        aria-invalid={!!result.error} aria-describedby="opens-hint" onInput={({ target }) => set(target.value)} />
+      <small id="opens-hint">Default: {of.normal}. Replace it with {of.other}.</small>
+      {result.error && <p class="error" role="alert">{result.error}</p>}
+      {!value.trim() && <p class="warning">Without it, the button is off.</p>}
+      {others.length > 0 && (
+        <p class="found">Found here: {others.map((one) => <button key={one} type="button" onClick={() => set(one)}>{one}</button>)}</p>
+      )}
+    </div>
+  );
+}
+
+// The kind of field follows from the value.
+function Setting({ of, value, set, edited }) {
+  const secret = /password|apikey/i.test(of.key);
+  if (typeof value === 'boolean') {
+    return <label class="check"><input type="checkbox" checked={value} onChange={({ target }) => set(target.checked)} />{of.label}</label>;
+  }
+  return (
+    <label class="field">
+      <span>{of.label}</span>
+      {of.type ? (
+        <select value={value} onChange={({ target }) => set(target.value)}>
+          {of.type.map((one) => <option key={one}>{one}</option>)}
+        </select>
+      ) : typeof value === 'number' ? (
+        <input type="number" step="any" required value={value} onInput={({ target }) => set(Number(target.value))} />
+      ) : Array.isArray(value) ? (
+        <input value={value.join(', ')} onChange={({ target }) => {
+          const list = target.value.split(',').map((one) => one.trim()).filter(Boolean);
+          set(value.every((one) => typeof one === 'number') && value.length ? list.map(Number) : list);
+        }} />
+      ) : secret ? (
+        <input type="password" autocomplete="off" value={edited ? value : ''} placeholder={value ? 'Set. Type to replace it' : 'Not set'}
+          onInput={({ target }) => set(target.value)} />
+      ) : <input value={value} spellcheck={false} onInput={({ target }) => set(target.value)} />}
+    </label>
+  );
+}
+
+// Folders, devices and files in one list.
+function Everywhere({ state, close, openFolder, openDevice, openFile }) {
+  const [query, setQuery] = useState('');
+  const [at, setAt] = useState(0);
+  const { hits, waiting } = useFileSearch(query);
+  const labels = Object.fromEntries(state.folders.map((one) => [one.id, one.label]));
+  const some = query.trim() !== '';
+  const list = [
+    ...search(some ? state.folders : [], query, (one) => one.label).slice(0, 8)
+      .map((one) => ({ key: `f${one.id}`, icon: Folder, name: one.label, more: one.path, go: () => openFolder(one.id) })),
+    ...search(some ? [state.self, ...state.devices] : [], query, (one) => one.name).slice(0, 5)
+      .map((one) => ({ key: `d${one.id}`, icon: Laptop, name: one.name, more: 'Device', go: () => openDevice(one.id) })),
+    ...hits.slice(0, 50).map((one) => ({
+      key: `${one.folder}\n${one.path}`, icon: File, name: one.path.slice(one.path.lastIndexOf('/') + 1),
+      more: `${labels[one.folder]}/${one.path.slice(0, Math.max(0, one.path.lastIndexOf('/')))}`, go: () => openFile(one.folder, one.path),
+    })),
+  ];
+  const chosen = Math.min(at, list.length - 1);
+  const go = (one) => { close(); one.go(); };
+  const onKeyDown = (event) => {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+    if (step) setAt(Math.max(0, Math.min(list.length - 1, chosen + step)));
+    else if (event.key === 'Enter' && list[chosen]) go(list[chosen]);
+    else return;
+    event.preventDefault();
+  };
+  return (
+    <Dialog title="Search" close={close} wide field>
+      <SearchField label="Files, folders and devices" value={query} first onKeyDown={onKeyDown}
+        set={(text) => { setQuery(text); setAt(0); }} />
+      <div class="results" role="listbox" aria-label="Results">
+        {list.map(({ icon: Icon, ...one }, index) => (
+          <button key={one.key} class="result" role="option" tabIndex={-1} aria-selected={index === chosen} onClick={() => go(one)}
+            ref={index === chosen ? (element) => element?.scrollIntoView({ block: 'nearest' }) : null}>
+            <Icon size={15} /><span class="name">{one.name}</span><small class="name">{one.more}</small>
+          </button>
+        ))}
+        {waiting && <p class="empty">{searching}</p>}
+        {some && !waiting && list.length === 0 && <p class="empty">Nothing like this.</p>}
+      </div>
+    </Dialog>
+  );
+}

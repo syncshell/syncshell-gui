@@ -1,0 +1,17 @@
+{
+  "name": "syncshell-desktop-wails",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@wailsio/runtime": "3.2.0",
+    "lucide-preact": "1.96.0",
+    "preact": "10.29.8"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "2.10.6",
+    "vite": "8.2.2"
+  }
+}

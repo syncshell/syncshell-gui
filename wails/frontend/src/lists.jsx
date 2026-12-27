@@ -1,0 +1,241 @@
+// The lists of folders and devices, and the details of what is chosen in them.
+import { ChevronRight, Folder, Pause, Play, RefreshCw } from 'lucide-preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
+
+import { DeviceForm, FolderForm } from './forms.jsx';
+import { ask } from './core.js';
+import { IconButton, ID, onPress, Progress, SearchField, State } from './parts.jsx';
+
+export function List({ state, online, run, setForm, setNotice, openTree, page, items, chosen, last, select, query, setQuery }) {
+  const kind = page === 'Folders' ? 'folder' : 'device';
+  const [menu, setMenu] = useState(null); // { id, x, y }
+  const all = page === 'Folders' ? state.folders : state.devices;
+  const browse = (id) => ask('files.open', { id, path: '' }).catch((failed) => setNotice(failed.message));
+  // A folder leads to its files, a device to its details. Shift takes several.
+  const press = (one, event) => {
+    if (kind === 'device' || event.shiftKey) return select(one.id, event);
+    if (event.ctrlKey || event.metaKey) return browse(one.id);
+    openTree(one.id);
+  };
+  const current = useRef();
+  useEffect(() => current.current?.scrollIntoView({ block: 'nearest' }), [last]);
+  const stop = items.some(({ id }) => id === last) ? last : items[0]?.id; // where Tab stops
+  return (
+    <section class="list">
+      <header>
+        <h2>{page}</h2>
+        <span class="tools">
+          {all.some(({ paused }) => !paused) && <IconButton icon={Pause} label={`Pause All ${page}`} disabled={!online}
+            onClick={() => run(`${kind}s.pause`, { paused: true })} />}
+          {all.some(({ paused }) => paused) && <IconButton icon={Play} label={`Resume All ${page}`} disabled={!online}
+            onClick={() => run(`${kind}s.pause`, { paused: false })} />}
+          {kind === 'folder' && <IconButton icon={RefreshCw} label="Rescan All Folders" disabled={!online || !all.length}
+            onClick={() => run('folders.rescan')} />}
+          <button disabled={!online} onClick={() => setForm({ kind, add: true, key: 'add' })}>Add</button>
+        </span>
+      </header>
+      <div class="find"><SearchField label={`Search ${page.toLowerCase()}`} value={query} set={setQuery} /></div>
+      <div class="rows" role="listbox" aria-label={page} aria-multiselectable="true">
+        {items.map((one) => (
+          <>
+            <button key={one.id} class="row" role="option" aria-selected={chosen.includes(one.id)}
+              tabIndex={one.id === stop ? 0 : -1} data-id={one.id}
+              title={kind === 'folder' ? `${one.label}\n\nClick: show the files\nCtrl+Click: open in the file browser` : one.name}
+              onContextMenu={kind === 'folder' ? (event) => {
+                event.preventDefault();
+                setMenu({ id: one.id, x: event.clientX, y: event.clientY });
+              } : undefined}
+              ref={one.id === last ? current : null} {...onPress((event) => press(one, event))}>
+              <span class="name">{one.label ?? one.name}</span>
+              <State {...one} />
+              <small>{one.own ? 'You are here' : one.need ? `${one.need} out of sync` : one.size ?? `Seen ${one.lastSeen}`}</small>
+              <Progress of={one} />
+            </button>
+            {one.own && <hr />}
+          </>
+        ))}
+        {state.self.id && items.length === 0 && (
+          <p class="empty">{query.trim() ? `No ${kind} like this.` : `No ${page.toLowerCase()} yet.`}</p>
+        )}
+      </div>
+      {menu && (
+        <RowMenu {...menu} close={() => setMenu(null)} entries={[
+          ['Open in Syncshell', 'Click', () => openTree(menu.id)],
+          ['Open in File Browser', 'Ctrl+Click', () => browse(menu.id)],
+        ]} />
+      )}
+    </section>
+  );
+}
+
+function RowMenu({ x, y, entries, close }) {
+  const box = useRef();
+  useEffect(() => {
+    const buttons = [...box.current.querySelectorAll('button')];
+    buttons[0].focus();
+    const onMouse = (event) => { if (!box.current.contains(event.target)) close(); };
+    const onKeyDown = (event) => {
+      const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+      if (step) buttons.at((buttons.indexOf(document.activeElement) + step) % buttons.length).focus();
+      else if (event.key === 'Escape') close();
+      else return;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    addEventListener('mousedown', onMouse);
+    addEventListener('keydown', onKeyDown, true); // before the list gets it
+    return () => {
+      removeEventListener('mousedown', onMouse);
+      removeEventListener('keydown', onKeyDown, true);
+    };
+  }, []);
+  return (
+    <div class="menu at" role="menu" ref={box} style={{ left: x, top: y }}>
+      {entries.map(([label, keys, go]) => (
+        <button key={label} role="menuitem" aria-label={label} onClick={() => { close(); go(); }}>{label}<small>{keys}</small></button>
+      ))}
+    </div>
+  );
+}
+
+function Facts({ rows }) {
+  return (
+    <dl>
+      {rows.filter(([, value]) => value).map(([name, value]) => (
+        <div key={name}><dt>{name}</dt><dd>{value}</dd></div>
+      ))}
+    </dl>
+  );
+}
+
+// Who takes part. Each name leads to the folder or device.
+function Shares({ title, shares, none, kind, open, folds }) {
+  const [unfolded, setUnfolded] = useState(!folds);
+  const behind = shares.filter(({ status }) => status.role === 'warning' || status.role === 'error').length;
+  return (
+    <section class="shares">
+      {folds ? (
+        <button class="fold" aria-expanded={unfolded} onClick={() => setUnfolded(!unfolded)}>
+          <ChevronRight size={14} class={unfolded ? 'down' : ''} />
+          <span>{title}</span><small>{shares.length}</small>
+          {behind > 0 && <small class="warning">{behind} not up to date</small>}
+        </button>
+      ) : <h3>{title}</h3>}
+      {unfolded && shares.length === 0 && <p class="empty">{none}</p>}
+      {unfolded && shares.map((share) => (
+        <div class="share" key={share.id}>
+          <button class="link name" title={`Go to ${kind}: ${share.name}`} onClick={() => open(share.id)}>{share.name}</button>
+          <State status={share.status} />
+          <Progress of={share} />
+        </div>
+      ))}
+    </section>
+  );
+}
+
+const Nothing = ({ some, kind, todo }) => (
+  <p class="empty">{some ? `Choose a ${kind} from the list.` : `Add a ${kind} to ${todo}.`}</p>
+);
+
+export function Details({ state, page, items, form, ...props }) {
+  if (form) return <Form key={form.key} form={form} state={state} {...props} />;
+  if (!state.self.id) return null; // nothing is known yet
+  const folders = page === 'Folders';
+  if (items.length === 0) {
+    return folders
+      ? <Nothing some={state.folders.length} kind="folder" todo="start syncing" />
+      : <Nothing some kind="device" />;
+  }
+  return items.map((one) => (
+    <article class="one" key={one.id}>
+      {folders ? <FolderDetails folder={one} {...props} />
+        : one.own ? <OwnDetails own={one} />
+          : <DeviceDetails device={one} {...props} />}
+    </article>
+  ));
+}
+
+function FolderDetails({ folder, online, run, setForm, openDevice, setDialog, setNotice, openTree }) {
+  const { id, paused } = folder;
+  return (
+    <>
+      <header>
+        <h2><button class="link title" title="Open in the file browser"
+          onClick={() => ask('files.open', { id, path: '' }).catch((failed) => setNotice(failed.message))}>
+          <Folder size="1.1em" />{folder.label}
+        </button></h2><State {...folder} />
+      </header>
+      <div class="actions">
+        <button disabled={!online} onClick={() => run('folder.pause', { id, paused: !paused })}>
+          {paused ? 'Resume' : 'Pause'}
+        </button>
+        <button disabled={!online || paused} onClick={() => run('folder.rescan', { id })}>Rescan</button>
+        <button onClick={() => openTree(id)}>Files</button>
+        <button disabled={!online} onClick={() => setForm({ kind: 'folder', id, key: id })}>Edit</button>
+        <button class="danger" disabled={!online}
+          onClick={() => setDialog({ name: 'removeFolder', of: folder })}>Remove</button>
+        {folder.settle && (
+          <button disabled={!online} onClick={() => setDialog({ name: folder.settle, of: folder })}>
+            {folder.settle === 'override' ? 'Override Changes' : 'Revert Local Changes'}
+          </button>
+        )}
+      </div>
+      {folder.error && <p class="error">{folder.error}</p>}
+      {folder.errors.length > 0 && (
+        <button class="link error" onClick={() => setDialog({ name: 'problems' })}>
+          {folder.errors.length === 1 ? '1 file' : `${folder.errors.length} files`} failed: {folder.errors[0].error}
+        </button>
+      )}
+      <Facts rows={[
+        ['Location', folder.path], ['Content', folder.size], ['Out of Sync Items', folder.need],
+        ['Type', folder.type], ['Last scan', folder.lastScan], ['Folder ID', id],
+      ]} />
+      <Shares title="Shared With" shares={folder.shares} none="Only on this device." kind="device" open={openDevice} />
+    </>
+  );
+}
+
+const OwnDetails = ({ own }) => (
+  <>
+    <header><h2>{own.name}</h2><State status={own.status} /></header>
+    <Facts rows={[['Device ID', <ID id={own.id} />], ['Download', own.down], ['Upload', own.up]]} />
+  </>
+);
+
+function DeviceDetails({ device, online, run, setForm, setDialog, openFolder }) {
+  const { id, paused } = device;
+  return (
+    <>
+      <header><h2>{device.name}</h2><State status={device.status} /></header>
+      <div class="actions">
+        <button disabled={!online} onClick={() => run('device.pause', { id, paused: !paused })}>
+          {paused ? 'Resume' : 'Pause'}
+        </button>
+        <button disabled={!online} onClick={() => setForm({ kind: 'device', id, key: id })}>Rename</button>
+        <button class="danger" disabled={!online}
+          onClick={() => setDialog({ name: 'removeDevice', of: device })}>Remove</button>
+      </div>
+      <Facts rows={[
+        ['Last seen', device.lastSeen], ['Out of Sync Items', device.need], ['Address', device.address],
+        ['Download', device.down], ['Upload', device.up], ['Version', device.version],
+        ['Device ID', <ID id={id} />],
+      ]} />
+      <Shares title="Shared Folders" shares={device.shares} none="No folders shared yet." kind="folder" open={openFolder} folds />
+    </>
+  );
+}
+
+function Form({ form, state, online, run, setForm }) {
+  const saving = useRef(false); // a double click must not add it twice
+  const save = async (action, args) => {
+    if (saving.current) return;
+    saving.current = true;
+    // The user may have gone on to another form meanwhile.
+    if (await run(action, args)) setForm((open) => (open === form ? null : open));
+    saving.current = false;
+  };
+  const props = { form, state, online, save, close: () => setForm(null) };
+  const known = state[`${form.kind}s`].some(({ id }) => id === form.id);
+  if (!form.add && !known) return <p class="empty">It was removed in the meantime.</p>;
+  return form.kind === 'folder' ? <FolderForm {...props} /> : <DeviceForm {...props} />;
+}

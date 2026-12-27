@@ -1,0 +1,295 @@
+// Copyright (C) 2026 The Syncshell Authors.
+// SPDX-License-Identifier: MPL-2.0
+
+package session
+
+import (
+	"context"
+	"crypto/tls"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
+	"time"
+)
+
+const defaultTUI = "syncshell-tui"
+
+// knownTUIs are offered if they are installed.
+var knownTUIs = []string{defaultTUI, "stui", "synctui", "syncthingtui"}
+
+// settings are those of the app itself, not of Syncthing. Empty means that the
+// button is off.
+type settings struct {
+	TUI   string  `json:"tui"`             // the command that "Open TUI" starts
+	WebUI *string `json:"webUI,omitempty"` // nil: where Syncthing has it
+}
+
+func settingsPath() string {
+	root, _ := os.UserConfigDir()
+	return filepath.Join(root, "syncshell-gui", "settings.json")
+}
+
+func readSettings() settings {
+	found := settings{TUI: defaultTUI}
+	if source, err := os.ReadFile(settingsPath()); err == nil {
+		_ = json.Unmarshal(source, &found)
+	}
+	return found
+}
+
+func (s settings) webUI(syncthing string) string {
+	if s.WebUI != nil {
+		return *s.WebUI
+	}
+	return syncthing
+}
+
+// saveSettings takes only what works.
+func (s *Session) saveSettings(ctx context.Context, values map[string]any) error {
+	next := readSettings()
+	if tui, ok := values["tui"].(string); ok {
+		next.TUI = strings.TrimSpace(tui)
+		if _, _, err := findProgram(next.TUI); next.TUI != "" && err != nil {
+			return err
+		}
+	}
+	if webUI, ok := values["webUI"].(string); ok {
+		address := ""
+		if strings.TrimSpace(webUI) != "" {
+			var err error
+			if address, err = findPage(ctx, webUI); err != nil {
+				return err
+			}
+		}
+		next.WebUI = &address
+		if address == s.State().Connection.WebURL {
+			next.WebUI = nil // so that it follows when Syncthing moves
+		}
+	}
+	text, _ := json.MarshalIndent(next, "", "  ")
+	if err := os.MkdirAll(filepath.Dir(settingsPath()), 0o700); err != nil {
+		return err
+	}
+	if err := os.WriteFile(settingsPath(), append(text, '\n'), 0o600); err != nil {
+		return err
+	}
+	s.show(func(state *State) {
+		s.settings, state.TUI, state.WebUI = next, next.TUI, next.webUI(state.Connection.WebURL)
+	})
+	return nil
+}
+
+// Check is what is wrong with a typed setting, and what else there is.
+type Check struct {
+	Error string   `json:"error"`
+	Found []string `json:"found"`
+}
+
+func check(ctx context.Context, state State, q Question) Check {
+	result := Check{Found: []string{}}
+	var err error
+	if q.ID == "webUI" {
+		result.Found = append(result.Found, state.Connection.WebURL)
+		_, err = findPage(ctx, q.Text)
+	} else {
+		for _, name := range knownTUIs {
+			if _, _, err := findProgram(name); err == nil {
+				result.Found = append(result.Found, name)
+			}
+		}
+		_, _, err = findProgram(q.Text)
+	}
+	if strings.TrimSpace(q.Text) != "" && err != nil {
+		result.Error = err.Error()
+	}
+	return result
+}
+
+// findPage returns the address of a web page that answers.
+func findPage(ctx context.Context, text string) (string, error) {
+	text = strings.TrimSpace(text)
+	if !strings.Contains(text, "://") {
+		text = "http://" + text
+	}
+	address, err := url.Parse(text)
+	if err != nil || address.Host == "" || address.Scheme != "http" && address.Scheme != "https" {
+		return "", errors.New("This is not the address of a web page")
+	}
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address.String(), nil)
+	if err != nil {
+		return "", errors.New("This is not the address of a web page")
+	}
+	// Syncthing signs its certificate itself. Nothing secret is sent here.
+	client := http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}}
+	defer client.CloseIdleConnections()
+	response, err := client.Do(request)
+	if err != nil {
+		return "", errors.New("Nothing answers at this address")
+	}
+	_ = response.Body.Close()
+	return strings.TrimSuffix(address.String(), "/"), nil
+}
+
+// findProgram splits a command into its program, with the full path, and what
+// it gets. The whole text can be a path with spaces, as copied from a file
+// manager; with arguments, such a path needs quotes.
+func findProgram(command string) (program string, arguments []string, err error) {
+	words := splitWords(command)
+	if len(words) == 0 {
+		return "", nil, errors.New("No program is set")
+	}
+	whole := strings.TrimSpace(command)
+	if program, err := lookUp(whole); err == nil && len(words) > 1 {
+		return program, nil, nil
+	}
+	program, err = lookUp(words[0])
+	return program, words[1:], err
+}
+
+func splitWords(text string) (words []string) {
+	var word strings.Builder
+	var quote rune
+	begun := false
+	for _, letter := range text {
+		switch {
+		case quote != 0 && letter == quote:
+			quote = 0
+		case quote == 0 && (letter == '"' || letter == '\'' && runtime.GOOS != "windows"):
+			quote, begun = letter, true
+		case quote == 0 && (letter == ' ' || letter == '\t'):
+			if begun {
+				words = append(words, word.String())
+			}
+			word.Reset()
+			begun = false
+		default:
+			word.WriteRune(letter)
+			begun = true
+		}
+	}
+	if begun {
+		words = append(words, word.String())
+	}
+	return words
+}
+
+// lookUp finds a program by its path or name. On Windows, LookPath also tries
+// the endings of programs, like .exe.
+func lookUp(name string) (string, error) {
+	home, _ := os.UserHomeDir()
+	if rest, ok := strings.CutPrefix(name, "~"); ok && (rest == "" || os.IsPathSeparator(rest[0])) {
+		name = home + rest
+	}
+	if strings.ContainsRune(name, filepath.Separator) || strings.Contains(name, "/") {
+		about, err := os.Stat(name)
+		switch {
+		case err != nil:
+			return "", errors.New("There is no file " + name)
+		case about.IsDir():
+			return "", errors.New("This is a directory, not a program")
+		case !filepath.IsAbs(name):
+			return "", errors.New("Enter the full path")
+		}
+		if program, err := exec.LookPath(name); err == nil {
+			return program, nil
+		}
+		return "", errors.New("This file is not a program")
+	}
+	if program, err := exec.LookPath(name); err == nil {
+		return program, nil
+	}
+	// Apps that the desktop starts often do not get the PATH of the terminal.
+	places := []string{filepath.Join(home, ".local", "bin"), filepath.Join(home, "go", "bin"), filepath.Join(home, ".cargo", "bin")}
+	if runtime.GOOS != "windows" {
+		places = append(places, "/opt/homebrew/bin", "/usr/local/bin")
+	}
+	for _, place := range places {
+		if program, err := exec.LookPath(filepath.Join(place, name)); err == nil {
+			return program, nil
+		}
+	}
+	return "", errors.New(name + " was not found")
+}
+
+// openTUI starts the terminal app in a window of its own.
+func openTUI(command, config, self string) error {
+	program, arguments, err := findProgram(command)
+	if err != nil {
+		return errors.New(err.Error() + ". Choose another command in the settings")
+	}
+	if strings.TrimSuffix(filepath.Base(program), ".exe") == defaultTUI && len(arguments) == 0 {
+		if config != "" {
+			arguments = append(arguments, "-config", config)
+		}
+		if self != "" { // surely the same Syncthing
+			arguments = append(arguments, "-expected-device-id", self)
+		}
+	}
+	terminal, err := inTerminal(program, arguments)
+	if err != nil {
+		return err
+	}
+	if err := terminal.Start(); err != nil {
+		return errors.New("The terminal could not be started")
+	}
+	go func() { _ = terminal.Wait() }()
+	return nil
+}
+
+func inTerminal(program string, arguments []string) (*exec.Cmd, error) {
+	words := append([]string{program}, arguments...)
+	switch runtime.GOOS {
+	case "windows":
+		// "start" opens the terminal that is set in Windows.
+		command := exec.Command("cmd.exe")
+		rawCommand(command, windowsLine(words))
+		return command, nil
+	case "darwin":
+		// A .command file opens in the terminal that is set for it, and needs no
+		// permission to control another app.
+		script, err := os.CreateTemp("", "syncshell-*.command")
+		if err != nil {
+			return nil, err
+		}
+		_, err = script.WriteString(macScript(words))
+		if err := errors.Join(err, script.Chmod(0o700), script.Close()); err != nil {
+			return nil, err
+		}
+		return exec.Command("open", script.Name()), nil
+	}
+	for _, terminal := range [][]string{{"omarchy-launch-tui"}, {"xdg-terminal-exec"}, {"x-terminal-emulator", "-e"}} {
+		if _, err := exec.LookPath(terminal[0]); err == nil {
+			command := exec.Command(terminal[0], slices.Concat(terminal[1:], words)...)
+			detach(command)
+			return command, nil
+		}
+	}
+	return nil, errors.New("No terminal was found")
+}
+
+// windowsLine quotes everything: "start" takes the first quoted word as the
+// title, and outside of quotes a & would begin another command.
+func windowsLine(words []string) string {
+	line := `cmd.exe /c start "Syncshell"`
+	for _, word := range words {
+		line += ` "` + strings.ReplaceAll(word, `"`, "") + `"`
+	}
+	return line
+}
+
+func macScript(words []string) string {
+	line := "#!/bin/sh\nrm -- \"$0\"\nexec"
+	for _, word := range words {
+		line += " '" + strings.ReplaceAll(word, "'", `'\''`) + "'"
+	}
+	return line + "\n"
+}

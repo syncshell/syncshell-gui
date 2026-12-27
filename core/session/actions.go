@@ -1,0 +1,317 @@
+// Copyright (C) 2026 The Syncshell Authors.
+// SPDX-License-Identifier: MPL-2.0
+
+package session
+
+import (
+	"cmp"
+	"context"
+	"crypto/rand"
+	"encoding/json"
+	"errors"
+	"net"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/syncshell/syncshell-gui/core/syncthing"
+)
+
+// Args are the arguments of all actions; each one uses a few of them.
+type Args struct {
+	ID       string   `json:"id"`       // folder or device
+	Name     string   `json:"name"`     // device name or folder label
+	Path     string   `json:"path"`     // new folder
+	Paused   bool     `json:"paused"`   // pause or resume
+	Share    []string `json:"share"`    // devices to add to a folder
+	Unshare  []string `json:"unshare"`  // devices to remove from a folder
+	DeviceID string   `json:"deviceID"` // who sent a request
+	// Values are the changed fields of the part of the configuration in ID.
+	Values map[string]any `json:"values"`
+}
+
+const (
+	actionTimeout = 20 * time.Second
+	// Syncthing answers a scan request when the scan is done. Errors come at
+	// once, so after this wait the scan counts as started.
+	scanStart = 1500 * time.Millisecond
+)
+
+// Do runs one named action. An error is in words for the user; the new state
+// follows through OnState.
+func (s *Session) Do(ctx context.Context, action string, raw json.RawMessage) error {
+	var args Args
+	if len(raw) > 0 {
+		if err := json.Unmarshal(raw, &args); err != nil {
+			return err
+		}
+	}
+	args.ID, args.Name, args.Path = strings.TrimSpace(args.ID), strings.TrimSpace(args.Name), strings.TrimSpace(args.Path)
+	s.mu.Lock()
+	client, state := s.client, s.state
+	s.mu.Unlock()
+	switch action { // these change nothing in Syncthing
+	case "open-webui":
+		return openBrowser(state.WebUI)
+	case "open-tui":
+		return openTUI(state.TUI, s.ConfigPath, state.Self.ID)
+	case "app.settings":
+		return s.saveSettings(ctx, args.Values)
+	}
+	if s.ReadOnly {
+		return errors.New("This window is read-only")
+	}
+	if action == "start-syncthing" {
+		s.startFirst()
+		return nil
+	}
+	if client == nil {
+		return errors.New("Not connected to Syncthing")
+	}
+	ctx, cancel := context.WithTimeout(ctx, actionTimeout)
+	defer cancel()
+	err := run(ctx, client, state, action, args)
+	if action == "conflict.restore" {
+		s.forgetNames()
+	}
+
+	// Without an answer, the change may have happened, unless there was not
+	// even a connection.
+	var failed *syncthing.Error
+	var dial *net.OpError
+	if errors.As(err, &failed) && failed.Status == 0 && !(errors.As(err, &dial) && dial.Op == "dial") {
+		return errors.New("Syncthing did not answer. The change may still have been made.")
+	}
+	return err
+}
+
+func run(ctx context.Context, client *syncthing.Client, state State, action string, args Args) error {
+	switch action {
+	case "folder.add":
+		return addFolder(ctx, client, state, args)
+	case "folder.edit":
+		return editFolder(ctx, client, args)
+	case "folder.pause":
+		return setPaused(ctx, client, syncthing.Folders, args.ID, args.Paused)
+	case "folders.pause":
+		for _, folder := range state.Folders {
+			if folder.Paused != args.Paused {
+				if err := setPaused(ctx, client, syncthing.Folders, folder.ID, args.Paused); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	case "devices.pause":
+		for _, device := range state.Devices { // without this one
+			if device.Paused != args.Paused {
+				if err := setPaused(ctx, client, syncthing.Devices, device.ID, args.Paused); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	case "folder.override": // makes the others like this device
+		return client.Post(ctx, "db/override", url.Values{"folder": {args.ID}})
+	case "folder.revert": // makes this device like the others
+		return client.Post(ctx, "db/revert", url.Values{"folder": {args.ID}})
+	case "folder.remove":
+		return client.Delete(ctx, syncthing.Folders, args.ID)
+	case "folder.rescan":
+		return rescan(ctx, client, args.ID)
+	case "folders.rescan":
+		return rescan(ctx, client, "")
+	case "device.add":
+		return addDevice(ctx, client, state, args)
+	case "device.rename":
+		return client.Patch(ctx, syncthing.Devices, args.ID, map[string]any{"name": args.Name})
+	case "device.pause":
+		return setPaused(ctx, client, syncthing.Devices, args.ID, args.Paused)
+	case "device.remove":
+		return client.Delete(ctx, syncthing.Devices, args.ID)
+	case "config.patch":
+		return client.PatchConfig(ctx, args.ID, args.Values)
+	case "errors.clear":
+		return client.Post(ctx, "system/error/clear", nil)
+	case "syncthing.restart":
+		return client.Post(ctx, "system/restart", nil)
+	case "syncthing.shutdown":
+		return client.Post(ctx, "system/shutdown", nil)
+	case "conflict.restore":
+		if err := restore(state, args); err != nil {
+			return err
+		}
+		return rescan(ctx, client, args.ID)
+	case "request.dismiss":
+		return client.DismissPending(ctx, args.DeviceID, args.ID)
+	case "request.ignore":
+		if err := ignore(ctx, client, args); err != nil {
+			return err
+		}
+		return client.DismissPending(ctx, args.DeviceID, args.ID)
+	}
+	return errors.New("Unknown action " + action)
+}
+
+// setPaused changes nothing else. A PUT of all at once would be one request, but
+// also fill in versioning parameters from the defaults, see IgnoreDevice.
+func setPaused(ctx context.Context, client *syncthing.Client, kind syncthing.Kind, id string, paused bool) error {
+	return client.Patch(ctx, kind, id, map[string]any{"paused": paused})
+}
+
+// ignore puts an offer on the list of those that Syncthing no longer reports.
+func ignore(ctx context.Context, client *syncthing.Client, args Args) error {
+	now := time.Now().Format(time.RFC3339)
+	if args.ID == "" {
+		return client.IgnoreDevice(ctx, map[string]any{"deviceID": args.DeviceID, "name": args.Name, "time": now})
+	}
+	device, err := client.Read(ctx, syncthing.Devices, args.DeviceID)
+	if err != nil {
+		return err
+	}
+	ignored, _ := device["ignoredFolders"].([]any)
+	return client.Patch(ctx, syncthing.Devices, args.DeviceID, map[string]any{
+		"ignoredFolders": append(ignored, map[string]any{"id": args.ID, "label": args.Name, "time": now}),
+	})
+}
+
+// addFolder adds a new folder or, with an ID, accepts an offered one.
+func addFolder(ctx context.Context, client *syncthing.Client, state State, args Args) error {
+	if args.ID == "" {
+		random := strings.ToLower(rand.Text()) // letters and digits, as in the Web UI
+		args.ID = random[:5] + "-" + random[5:10]
+	}
+	if !filepath.IsAbs(args.Path) && !strings.HasPrefix(args.Path, "~") {
+		return errors.New("Enter the full path of the directory") // Syncthing would take it and fail
+	}
+	// The form proposes a location by name. An offer named "." must not share the
+	// whole home, and two with the same name must not end up in one directory,
+	// or files reach devices they are not for.
+	if place(args.Path) == place(state.FolderRoot) {
+		return errors.New("New folders go into this directory. Choose one inside it")
+	}
+	for _, folder := range state.Folders {
+		if folder.ID == args.ID { // Add would overwrite it
+			return errors.New("This folder is already in your list")
+		}
+		if place(folder.Path) == place(args.Path) {
+			return errors.New("\"" + folder.Label + "\" already syncs this directory")
+		}
+	}
+	folder, err := client.Template(ctx, syncthing.Folders)
+	if err != nil {
+		return err
+	}
+	folder["id"], folder["label"], folder["path"] = args.ID, args.Name, args.Path
+	folder["devices"] = members(nil, append([]string{state.Self.ID}, args.Share...), nil)
+	for _, request := range state.Requests {
+		if request.encrypted && request.FolderID == args.ID {
+			// The same as in the Web UI. As a plain folder, it would break the
+			// connection to that device for all other folders, too.
+			folder["type"], folder["ignorePerms"], folder["fsWatcherEnabled"] = "receiveencrypted", true, false
+			delete(folder, "versioning")
+		}
+	}
+	return client.Add(ctx, syncthing.Folders, folder)
+}
+
+// place makes two ways to write a location comparable.
+func place(path string) string {
+	if rest, home := strings.CutPrefix(path, "~"); home {
+		root, _ := os.UserHomeDir()
+		path = root + rest
+	}
+	return filepath.Clean(path)
+}
+
+// editFolder adds and removes single devices, so that changes made elsewhere
+// in the meantime and the settings of other members survive.
+func editFolder(ctx context.Context, client *syncthing.Client, args Args) error {
+	folder, err := client.Read(ctx, syncthing.Folders, args.ID)
+	if err != nil {
+		return err
+	}
+	current, _ := folder["devices"].([]any)
+	changes := map[string]any{"devices": members(current, args.Share, args.Unshare)}
+	if args.Name != "" {
+		changes["label"] = args.Name
+	}
+	return client.Patch(ctx, syncthing.Folders, args.ID, changes)
+}
+
+// members keeps the entries of all devices that stay.
+func members(current []any, share, unshare []string) []any {
+	result := []any{}
+	for _, entry := range current {
+		member, _ := entry.(map[string]any)
+		id, _ := member["deviceID"].(string)
+		if !slices.Contains(unshare, id) {
+			result = append(result, entry)
+		}
+		share = slices.DeleteFunc(slices.Clone(share), func(one string) bool { return one == id })
+	}
+	for _, id := range share {
+		// All fields, or Syncthing takes them from a removed device in this place,
+		// even its encryption password.
+		result = append(result, map[string]any{"deviceID": id, "encryptionPassword": "", "introducedBy": ""})
+	}
+	return result
+}
+
+func rescan(ctx context.Context, client *syncthing.Client, id string) error {
+	done := make(chan error, 1)
+	go func() {
+		// The scan outlives this action, so it does not use its deadline.
+		scan, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Hour)
+		defer cancel()
+		done <- client.Scan(scan, id)
+	}()
+	select {
+	case err := <-done:
+		return err
+	case <-time.After(scanStart):
+		return nil
+	}
+}
+
+func addDevice(ctx context.Context, client *syncthing.Client, state State, args Args) error {
+	id, err := client.NormalizeDeviceID(ctx, args.ID)
+	if err != nil {
+		return err
+	}
+	if id == "" {
+		return errors.New("This is not a valid device ID")
+	}
+	if id == state.Self.ID {
+		return errors.New("This is the ID of this device")
+	}
+	if slices.ContainsFunc(state.Devices, func(device Device) bool { return device.ID == id }) {
+		return errors.New("This device is already in your list")
+	}
+	device, err := client.Template(ctx, syncthing.Devices)
+	if err != nil {
+		return err
+	}
+	device["deviceID"], device["name"] = id, cmp.Or(args.Name, shortID(id))
+	return client.Add(ctx, syncthing.Devices, device)
+}
+
+func openBrowser(address string) error {
+	command := exec.Command("xdg-open", address)
+	switch runtime.GOOS {
+	case "darwin":
+		command = exec.Command("open", address)
+	case "windows":
+		command = exec.Command("rundll32", "url.dll,FileProtocolHandler", address)
+	}
+	if err := command.Start(); err != nil {
+		return errors.New("Could not open a browser")
+	}
+	go func() { _ = command.Wait() }()
+	return nil
+}

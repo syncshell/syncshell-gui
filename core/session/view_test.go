@@ -1,0 +1,150 @@
+// Copyright (C) 2026 The Syncshell Authors.
+// SPDX-License-Identifier: MPL-2.0
+
+package session
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/syncshell/syncshell-gui/core/syncthing"
+)
+
+func TestFolderStatusWordsAndColors(t *testing.T) {
+	shared := []syncthing.FolderDevice{{DeviceID: "A"}, {DeviceID: "B"}}
+	for _, test := range []struct {
+		folder syncthing.Folder
+		status syncthing.FolderStatus
+		want   Status
+	}{
+		{syncthing.Folder{Devices: shared}, syncthing.FolderStatus{State: "idle"}, Status{"Up to Date", Success}},
+		{syncthing.Folder{Devices: shared, Paused: true}, syncthing.FolderStatus{State: "error"}, Status{"Paused", Warning}},
+		{syncthing.Folder{Devices: shared}, syncthing.FolderStatus{}, Status{"Unknown", Muted}},
+		{syncthing.Folder{Devices: shared}, syncthing.FolderStatus{State: "syncing"}, Status{"Syncing", Warning}},
+		{syncthing.Folder{Devices: shared}, syncthing.FolderStatus{State: "idle", NeedTotalItems: 1}, Status{"Out of Sync", Warning}},
+		{syncthing.Folder{Devices: shared}, syncthing.FolderStatus{State: "idle", PullErrors: 1}, Status{"Failed Items", Error}},
+		{syncthing.Folder{Devices: shared}, syncthing.FolderStatus{State: "error", Error: "gone"}, Status{"Stopped", Error}},
+		{syncthing.Folder{Devices: shared, Type: "receiveonly"}, syncthing.FolderStatus{State: "idle", ReceiveOnlyTotalItems: 2}, Status{"Local Additions", Warning}},
+		{syncthing.Folder{}, syncthing.FolderStatus{State: "idle"}, Status{"Unshared", Muted}},
+	} {
+		if got := folderStatus(test.folder, test.status); got != test.want {
+			t.Errorf("folderStatus(%+v, %+v) = %v, want %v", test.folder, test.status, got, test.want)
+		}
+	}
+}
+
+func TestPercentNeverClaimsCompletionEarly(t *testing.T) {
+	for _, test := range []struct {
+		total, missing int64
+		items, want    int
+	}{{0, 0, 0, 100}, {100, 0, 0, 100}, {100000, 1, 1, 99}, {100, 0, 3, 95}, {0, 5, 1, 0}, {200, 100, 1, 50}} {
+		if got := percent(test.total, test.missing, test.items); got != test.want {
+			t.Errorf("percent(%d, %d, %d) = %d, want %d", test.total, test.missing, test.items, got, test.want)
+		}
+	}
+}
+
+func TestTexts(t *testing.T) {
+	now := time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
+	for got, want := range map[string]string{
+		size(0): "0 B", size(1536): "1.5 KiB", size(5 << 30): "5.0 GiB",
+		count(1, "file"): "1 file", count(1234567, "file"): "1,234,567 files",
+		ago(time.Time{}, now): "never", ago(time.Unix(0, 0), now): "never",
+		ago(now.Add(-30*time.Second), now): "just now", ago(now.Add(-3*time.Hour), now): "3 h ago",
+	} {
+		if got != want {
+			t.Errorf("got %q, want %q", got, want)
+		}
+	}
+}
+
+func TestFolderRootFollowsTheDaemonsSystem(t *testing.T) {
+	for _, test := range []struct{ path, tilde, separator, want string }{
+		{"~", "/home/me", "/", "/home/me/"},
+		{"", "/home/me", "", "/home/me/"},
+		{"/data/", "/home/me", "/", "/data/"},
+		{"~", `C:\Users\me`, `\`, `C:\Users\me\`},
+		{`~\Sync`, `C:\Users\me`, `\`, `C:\Users\me\Sync\`},
+	} {
+		d := &data{}
+		d.Config.Defaults.Folder.Path = test.path
+		d.System.Tilde, d.System.PathSeparator = test.tilde, test.separator
+		if got := d.folderRoot(); got != test.want {
+			t.Errorf("folderRoot(%+v) = %s", test, got)
+		}
+	}
+}
+
+func TestStateHasNoNullLists(t *testing.T) {
+	d := &data{}
+	d.Config.Folders = []syncthing.Folder{{ID: "a"}}
+	d.Config.Devices = []syncthing.Device{{DeviceID: "B"}}
+	for _, state := range []State{d.view(time.Now()), emptyState()} {
+		encoded, err := json.Marshal(state)
+		if err != nil || strings.Contains(strings.ReplaceAll(string(encoded), `"theme":null`, ""), "null") {
+			t.Errorf("state = %s, %v", encoded, err)
+		}
+	}
+}
+
+func TestApplyReadsOrForgets(t *testing.T) {
+	d := newData()
+	d.status["a"] = folderState{FolderStatus: syncthing.FolderStatus{State: "idle", GlobalBytes: 7}}
+	event := func(id int64, kind, body string) syncthing.Event {
+		return syncthing.Event{GlobalID: id, Type: kind, Data: json.RawMessage(body)}
+	}
+	change := event(1, "LocalChangeDetected", `{"folder":"a","action":"modified","path":"x"}`)
+	if d.apply([]syncthing.Event{
+		event(2, "StateChanged", `{"folder":"a","to":"scanning"}`),
+		event(3, "FolderCompletion", `{"folder":"a","device":"B","needItems":4}`),
+		event(4, "DownloadProgress", `{"a":{"x":{"bytesDone":1,"bytesTotal":2}}}`),
+		change, change,
+	}) {
+		t.Errorf("events with all values must not cause a load")
+	}
+	if got := d.status["a"]; got.State != "scanning" || got.GlobalBytes != 7 {
+		t.Errorf("status = %+v", got)
+	}
+	if d.completion[share{"a", "B"}].NeedItems != 4 || d.transfers["a"]["x"].Total != 2 || len(d.changes) != 1 {
+		t.Errorf("data = %+v", d)
+	}
+	if !d.apply([]syncthing.Event{event(5, "ConfigSaved", `{"version":52}`)}) {
+		t.Errorf("a new configuration must be loaded")
+	}
+	if !d.apply([]syncthing.Event{event(6, "FolderErrors", `{"folder":"a"}`)}) || !d.status["a"].again {
+		t.Errorf("a folder with new errors must be read again")
+	}
+}
+
+func TestAPausedFolderDoesNotClaimItWasNeverScanned(t *testing.T) {
+	d := newData()
+	// Syncthing gives no time and no content for a paused folder.
+	d.apply([]syncthing.Event{{Type: "FolderSummary", Data: []byte(`{"folder":"a","summary":{}}`)}})
+	if got := d.folder(syncthing.Folder{ID: "a", Paused: true}, time.Now()); got.LastScan != "" || got.Size != "" {
+		t.Errorf("last scan = %q, content = %q", got.LastScan, got.Size)
+	}
+	if got := d.folder(syncthing.Folder{ID: "a"}, time.Now()).LastScan; got != "never" {
+		t.Errorf("last scan = %q", got)
+	}
+}
+
+func TestAFolderPausedThereIsNotSyncing(t *testing.T) {
+	d := newData()
+	d.Config.Devices = []syncthing.Device{{DeviceID: "b"}}
+	d.Connections.Connections = map[string]syncthing.Connection{"b": {Connected: true}}
+	d.completion[share{"a", "b"}] = syncthing.Completion{RemoteState: "paused", NeedItems: 1}
+	if got := d.share(syncthing.Folder{ID: "a"}, "b").Status.Text; got != "Paused" {
+		t.Errorf("status = %q", got)
+	}
+}
+
+func TestARecoveredFolderIsReadAgain(t *testing.T) {
+	d := newData()
+	d.status["a"] = folderState{FolderStatus: syncthing.FolderStatus{State: "error", Error: "gone"}}
+	recovered := syncthing.Event{Type: "StateChanged", Data: []byte(`{"folder":"a","from":"error","to":"idle"}`)}
+	if !d.apply([]syncthing.Event{recovered}) || !d.status["a"].again {
+		t.Error("the old error stays")
+	}
+}

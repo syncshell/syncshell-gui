@@ -1,0 +1,187 @@
+// Copyright (C) 2026 The Syncshell Authors.
+// SPDX-License-Identifier: MPL-2.0
+
+package session_test
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/syncshell/syncshell-gui/core/session"
+)
+
+func TestAllAtOnceAndIgnore(t *testing.T) {
+	world, l := start(t, 18880)
+	server, phone := world.Server.ID, world.Phone.ID
+	l.wait("two requests", func(s session.State) bool { return synced(s) && len(s.Requests) == 2 })
+
+	says := func(text string) func(session.State) bool {
+		return func(s session.State) bool { return s.Connection.Status.Text == text }
+	}
+	l.do("folder.add", session.Args{Name: "Own", Path: filepath.Join(t.TempDir(), "own")})
+	l.wait("two folders", func(s session.State) bool { return len(s.Folders) == 2 })
+	l.do("folder.pause", session.Args{ID: "documents", Paused: true})
+	l.wait("a visible pause", says("1 Folder Paused"))
+	l.do("folders.pause", session.Args{Paused: true})
+	l.wait("a visible pause of all", says("All Folders Paused"))
+	l.do("folders.pause", session.Args{})
+	l.wait("all folders again", says("Up to Date"))
+	l.do("folders.rescan", session.Args{})
+	l.do("devices.pause", session.Args{Paused: true})
+	l.wait("all devices paused", says("All Devices Paused"))
+	var devices []struct {
+		DeviceID string
+		Paused   bool
+	}
+	if err := world.Laptop.API(t.Context(), "GET", "config/devices", nil, &devices); err != nil {
+		t.Fatal(err)
+	}
+	for _, one := range devices {
+		if one.Paused == (one.DeviceID == world.Laptop.ID) {
+			t.Errorf("paused = %v, this device = %v", one.Paused, one.DeviceID == world.Laptop.ID)
+		}
+	}
+	l.do("devices.pause", session.Args{})
+	l.wait("all devices again", says("Up to Date"))
+
+	// Ignored means that they no longer ask, although they keep trying.
+	l.wait("both to ask", func(s session.State) bool { return len(s.Requests) == 2 })
+	l.do("request.ignore", session.Args{DeviceID: phone, Name: "phone"})
+	l.do("request.ignore", session.Args{DeviceID: server, ID: "photos", Name: "Photos"})
+	l.wait("no request", func(s session.State) bool { return len(s.Requests) == 0 })
+	var config struct {
+		RemoteIgnoredDevices []struct{ DeviceID, Name string }
+		Folders              []struct{ ID string }
+		Devices              []struct {
+			DeviceID       string
+			IgnoredFolders []struct{ ID, Label string }
+		}
+	}
+	if err := world.Laptop.API(t.Context(), "GET", "config", nil, &config); err != nil {
+		t.Fatal(err)
+	}
+	if len(config.RemoteIgnoredDevices) != 1 || config.RemoteIgnoredDevices[0].DeviceID != phone ||
+		len(config.Folders) != 2 || len(config.Devices) != 2 {
+		t.Errorf("config = %+v", config)
+	}
+	for _, one := range config.Devices {
+		if one.DeviceID == server && (len(one.IgnoredFolders) != 1 || one.IgnoredFolders[0].ID != "photos") {
+			t.Errorf("ignored folders = %+v", one)
+		}
+	}
+}
+
+func TestOverrideAndRevert(t *testing.T) {
+	world, l := start(t, 18900+20)
+	world.Phone.Stop()
+	l.wait("a quiet world", synced)
+	here, there := world.Laptop.Files(), world.Server.Files()
+	put := func(root, name, text string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(root, name), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	holds := func(root, name, text string) func(session.State) bool {
+		return func(session.State) bool {
+			found, err := os.ReadFile(filepath.Join(root, name))
+			return err == nil && string(found) == text || err != nil && text == ""
+		}
+	}
+	kind := func(value string) {
+		t.Helper()
+		if err := world.Laptop.API(t.Context(), "PATCH", "config/folders/documents", map[string]any{"type": value}, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	settle := func(want string) func(session.State) bool {
+		return func(s session.State) bool { return folder(s, "documents").Settle == want }
+	}
+	put(there, "plan.txt", "one")
+	l.wait("the plan", holds(here, "plan.txt", "one"))
+
+	kind("sendonly")
+	l.wait("send only", func(s session.State) bool { return folder(s, "documents").Type == "Send Only" && synced(s) })
+	put(there, "plan.txt", "changed there")
+	l.wait("override offered", settle("override"))
+	l.do("folder.override", session.Args{ID: "documents"})
+	l.wait("the old plan there", holds(there, "plan.txt", "one"))
+	l.wait("nothing to settle", settle(""))
+
+	kind("receiveonly")
+	l.wait("receive only", func(s session.State) bool { return folder(s, "documents").Type == "Receive Only" && synced(s) })
+	put(here, "plan.txt", "changed here")
+	put(here, "extra.txt", "extra")
+	_ = l.try("folder.rescan", session.Args{ID: "documents"})
+	l.wait("revert offered", settle("revert"))
+	l.do("folder.revert", session.Args{ID: "documents"})
+	l.wait("the plan from there", holds(here, "plan.txt", "one"))
+	l.wait("no extra file", holds(here, "extra.txt", ""))
+}
+
+// A PUT fills in what the versioning of a folder lacks from the defaults, and
+// then old versions could be deleted.
+func TestNothingTouchesTheVersioning(t *testing.T) {
+	world, l := start(t, 18940+20)
+	phone := world.Phone.ID
+	l.wait("two requests", func(s session.State) bool { return synced(s) && len(s.Requests) == 2 })
+	api := func(method, path string, body, result any) {
+		t.Helper()
+		if err := world.Laptop.API(t.Context(), method, path, body, result); err != nil {
+			t.Fatal(err)
+		}
+	}
+	params := func() map[string]string {
+		var folder struct {
+			Versioning struct{ Params map[string]string }
+		}
+		api("GET", "config/folders/documents", nil, &folder)
+		return folder.Versioning.Params
+	}
+	api("PATCH", "config/folders/documents", map[string]any{
+		"versioning": map[string]any{"type": "simple", "params": map[string]string{"keep": "9"}}}, nil)
+	api("PATCH", "config/defaults/folder", map[string]any{ // last, or the folder has it already
+		"versioning": map[string]any{"type": "simple", "params": map[string]string{"keep": "5", "cleanoutDays": "3"}}}, nil)
+	if _, has := params()["cleanoutDays"]; has {
+		t.Fatal("the test needs a folder without this parameter")
+	}
+	l.do("folders.pause", session.Args{Paused: true})
+	l.do("folders.pause", session.Args{})
+	l.do("devices.pause", session.Args{Paused: true})
+	l.do("devices.pause", session.Args{})
+	l.refused("versioning", "request.ignore", session.Args{DeviceID: phone, Name: "phone"})
+	if now := params(); len(now) != 1 || now["keep"] != "9" {
+		t.Errorf("versioning = %v", now)
+	}
+}
+
+// Syncthing lays a new list of devices over the old one, place by place. What an
+// entry does not name, it takes from the one that was there.
+func TestANewMemberGetsNothingFromARemovedOne(t *testing.T) {
+	world, l := start(t, 18980)
+	server, phone := world.Server.ID, world.Phone.ID
+	l.wait("two requests", func(s session.State) bool { return synced(s) && len(s.Requests) == 2 })
+	l.do("device.add", session.Args{ID: phone, Name: "phone"})
+	type member struct{ DeviceID, EncryptionPassword, IntroducedBy string }
+	var folder struct{ Devices []member }
+	api := func(method string, body, result any) {
+		t.Helper()
+		if err := world.Laptop.API(t.Context(), method, "config/folders/documents", body, result); err != nil {
+			t.Fatal(err)
+		}
+	}
+	api("PATCH", map[string]any{"devices": []member{{DeviceID: world.Laptop.ID}, {server, "secret", server}}}, nil)
+	l.do("folder.edit", session.Args{ID: "documents", Share: []string{phone}, Unshare: []string{server}})
+	api("GET", nil, &folder)
+	found := false
+	for _, one := range folder.Devices {
+		found = found || one.DeviceID == phone
+		if one.DeviceID == server || one.EncryptionPassword != "" || one.IntroducedBy != "" {
+			t.Errorf("member = %+v", one)
+		}
+	}
+	if !found {
+		t.Errorf("members = %+v", folder.Devices)
+	}
+}

@@ -1,0 +1,81 @@
+// Copyright (C) 2026 The Syncshell Authors.
+// SPDX-License-Identifier: MPL-2.0
+
+// Command wails is the Wails front end. The core runs in this process.
+package main
+
+import (
+	"context"
+	"embed"
+	"encoding/json"
+	"flag"
+	"log"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+
+	"github.com/syncshell/syncshell-gui/core/session"
+)
+
+//go:embed all:frontend/dist
+var assets embed.FS
+
+// Service is what the page can call.
+type Service struct{ session *session.Session }
+
+// ServiceStartup follows Syncthing for as long as the app runs.
+func (s *Service) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {
+	go s.session.Run(ctx)
+	return nil
+}
+
+// State returns the latest state; later ones arrive as "state" events.
+func (s *Service) State() session.State { return s.session.State() }
+
+// Do runs a named action and returns why it failed, or "".
+func (s *Service) Do(ctx context.Context, action string, args json.RawMessage) string {
+	if err := s.session.Do(ctx, action, args); err != nil {
+		return err.Error()
+	}
+	return ""
+}
+
+// Answer is what Ask returns: an answer, or why there is none.
+type Answer struct {
+	Value any    `json:"value"`
+	Error string `json:"error"`
+}
+
+// Ask answers a question about what is not part of the state.
+func (s *Service) Ask(ctx context.Context, name string, args json.RawMessage) Answer {
+	value, err := s.session.Ask(ctx, name, args)
+	if err != nil {
+		return Answer{Error: err.Error()}
+	}
+	return Answer{Value: value}
+}
+
+func main() {
+	config := flag.String("config", "", "Syncthing config.xml, default: the local Syncthing")
+	readOnly := flag.Bool("read-only", false, "refuse every change")
+	flag.Parse()
+
+	var app *application.App
+	service := &Service{&session.Session{
+		ConfigPath: *config, ReadOnly: *readOnly,
+		OnState: func(state session.State) { app.Event.Emit("state", state) },
+	}}
+	app = application.New(application.Options{
+		Name:     "Syncshell",
+		Services: []application.Service{application.NewService(service)},
+		Assets:   application.AssetOptions{Handler: application.BundledAssetFileServer(assets)},
+		Mac:      application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
+		Linux:    application.LinuxOptions{ApplicationID: "io.syncshell.desktop.wails"},
+	})
+	app.Window.NewWithOptions(application.WebviewWindowOptions{
+		Title: "Syncshell-wails", Width: 1080, Height: 680, MinWidth: 860, MinHeight: 480,
+		URL: "/",
+	})
+	if err := app.Run(); err != nil {
+		log.Fatal(err)
+	}
+}

@@ -1,0 +1,178 @@
+// Copyright (C) 2026 The Syncshell Authors.
+// SPDX-License-Identifier: MPL-2.0
+
+package session
+
+import "github.com/syncshell/syncshell-gui/core/theme"
+
+// Role is the meaning behind a color, see docs/status-colors.md in the plugin.
+type Role string
+
+const (
+	Success Role = "success"
+	Warning Role = "warning"
+	Error   Role = "error"
+	Muted   Role = "muted"
+	Info    Role = "info"
+)
+
+// Status is a state in words plus its color role.
+type Status struct {
+	Text string `json:"text"`
+	Role Role   `json:"role"`
+}
+
+// State is everything a front end draws. All texts are final, so that every
+// front end shows the same words. Lists are never null.
+type State struct {
+	Revision   uint64     `json:"revision"`
+	Connection Connection `json:"connection"`
+	FirstStart FirstStart `json:"firstStart"`
+	Self       Self       `json:"self"`
+	Requests   []Request  `json:"requests"`
+	Notices    []Notice   `json:"notices"`
+	Folders    []Folder   `json:"folders"`
+	Devices    []Device   `json:"devices"`
+	Transfers  []Transfer `json:"transfers"`
+	Changes    []Change   `json:"changes"`
+	// FolderRoot is where new folders go unless the user says otherwise. It
+	// ends with a separator, so that a front end only appends the name.
+	FolderRoot string `json:"folderRoot"`
+	// Theme is the desktop's. Without one, a front end has its own colors.
+	Theme *theme.Theme `json:"theme"`
+	// What "Open TUI" and "Open Web UI" open. Empty: the button is off.
+	TUI   string `json:"tui"`
+	WebUI string `json:"webUI"`
+}
+
+func emptyState() State {
+	return State{
+		Connection: Connection{Status: Status{"Connecting", Muted}}, Requests: []Request{}, Notices: []Notice{},
+		Folders: []Folder{}, Devices: []Device{}, Transfers: []Transfer{}, Changes: []Change{},
+	}
+}
+
+// Connection is the link to Syncthing. While Online is false, the rest is the
+// last known state, and front ends draw its colors as muted.
+type Connection struct {
+	Online bool   `json:"online"`
+	Status Status `json:"status"`
+	Error  string `json:"error"`
+	WebURL string `json:"webURL"`
+	Down   string `json:"down"`
+	Up     string `json:"up"`
+}
+
+// FirstStart replaces everything else while Syncthing has never run here. An
+// empty Text means that it has.
+type FirstStart struct {
+	Text      string `json:"text"`
+	Detail    string `json:"detail"`    // what this is about, or why the start failed
+	Installed bool   `json:"installed"` // whether there is a button to start it
+	Starting  bool   `json:"starting"`  // the button waits
+}
+
+// Self is the device Syncthing runs on.
+type Self struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// Notice is something Syncthing itself wants to say.
+type Notice struct {
+	Key    string `json:"key"`
+	Kind   string `json:"kind"` // error or restart
+	Title  string `json:"title"`
+	Detail string `json:"detail"`
+	When   string `json:"when"`
+}
+
+// Request is a device that wants to connect, or a folder a device offers.
+type Request struct {
+	Key        string `json:"key"`
+	Kind       string `json:"kind"` // device or folder
+	Title      string `json:"title"`
+	Detail     string `json:"detail"`
+	DeviceID   string `json:"deviceID"`
+	DeviceName string `json:"deviceName"`
+	FolderID   string `json:"folderID"`
+	Label      string `json:"label"`
+	// Known means the offered folder exists here. Accepting it is an edit
+	// that shares it with the device.
+	Known     bool `json:"known"`
+	encrypted bool // the device sends a folder that only it can read
+}
+
+// Folder is one row and its details.
+type Folder struct {
+	ID     string `json:"id"`
+	Label  string `json:"label"`
+	Path   string `json:"path"`
+	Type   string `json:"type"`
+	Status Status `json:"status"`
+	Help   string `json:"help"`  // what the status means
+	Local  string `json:"local"` // "yes", or "old" if something differs
+	// Settle is what solves it if this device and the others stay different on
+	// purpose: "override" the others, "revert" this one, or "".
+	Settle   string      `json:"settle"`
+	Percent  int         `json:"percent"`
+	Paused   bool        `json:"paused"`
+	Size     string      `json:"size"`  // files and bytes in words
+	Files    string      `json:"files"` // the same as two columns
+	Bytes    string      `json:"bytes"`
+	Need     string      `json:"need"`
+	Error    string      `json:"error"`
+	Errors   []PathError `json:"errors"`
+	LastScan string      `json:"lastScan"`
+	Shares   []Share     `json:"shares"`
+}
+
+// PathError is one file that could not be synced.
+type PathError struct {
+	Path  string `json:"path"`
+	Error string `json:"error"`
+}
+
+// Share is one device a folder is shared with, or one folder of a device.
+type Share struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Status  Status `json:"status"`
+	Percent int    `json:"percent"`
+}
+
+// Device is one row and its details.
+type Device struct {
+	ID       string  `json:"id"`
+	Name     string  `json:"name"`
+	Status   Status  `json:"status"`
+	Percent  int     `json:"percent"`
+	Paused   bool    `json:"paused"`
+	Need     string  `json:"need"`
+	LastSeen string  `json:"lastSeen"`
+	Address  string  `json:"address"`
+	Version  string  `json:"version"`
+	Down     string  `json:"down"`
+	Up       string  `json:"up"`
+	Shares   []Share `json:"shares"`
+}
+
+// Transfer is one file being downloaded.
+type Transfer struct {
+	Folder  string `json:"folder"`
+	Path    string `json:"path"`
+	Text    string `json:"text"`
+	Percent int    `json:"percent"`
+}
+
+// Change is one finished file change.
+type Change struct {
+	Key      string `json:"key"`
+	Folder   string `json:"folder"`
+	FolderID string `json:"folderID"`
+	Path     string `json:"path"`
+	Gone     bool   `json:"gone"` // nothing is there to open
+	Action   Status `json:"action"`
+	By       string `json:"by"`
+	When     string `json:"when"`
+}

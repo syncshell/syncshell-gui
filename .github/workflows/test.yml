@@ -1,0 +1,61 @@
+name: test
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        with:
+          go-version-file: go.mod
+      - name: Install pinned Syncthing
+        run: |
+          curl --fail --location --silent --show-error \
+            https://github.com/syncthing/syncthing/releases/download/v2.1.7/syncthing-linux-amd64-v2.1.7.tar.gz \
+            --output "$RUNNER_TEMP/syncthing.tar.gz"
+          echo "2edc416e7ed136b7c858ed5f3f02a3b8316589605e54c380228ceea7acbf0142  $RUNNER_TEMP/syncthing.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/syncthing.tar.gz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/syncthing-linux-amd64-v2.1.7" >> "$GITHUB_PATH"
+      - run: go vet ./core/...
+      - name: Core against real daemons
+        run: >-
+          go test -race -parallel 4 -covermode=atomic -coverpkg=./core/...
+          -coverprofile="$RUNNER_TEMP/core-coverage.out" ./core/...
+      # Nothing leaves GitHub while the repository is private.
+      - name: Upload core coverage
+        if: ${{ !github.event.repository.private && github.event_name != 'pull_request' }}
+        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f
+        with:
+          disable_search: true
+          fail_ci_if_error: true
+          files: ${{ runner.temp }}/core-coverage.out
+          flags: core
+          name: core
+          use_oidc: true
+
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev
+      - run: make build-wails

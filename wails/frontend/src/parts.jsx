@@ -1,0 +1,82 @@
+// Small pieces that several pages use.
+import { Check, Copy, Search, X } from 'lucide-preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
+
+import { copy } from './core.js';
+import { enter } from './keys.js';
+
+// The autofocus attribute works only once per page.
+export const focus = (element) => element?.focus();
+
+// Selects as the mouse button goes down, like native lists. The click event
+// is for the keyboard.
+export const onPress = (action) => ({ onMouseDown: (event) => event.button === 0 && action(event), onClick: (event) => event.detail === 0 && action(event) });
+
+// WebKit hides a bare span from screen readers.
+export const State = ({ status, help }) => (
+  <span role="paragraph" class={`state ${status.role}`} aria-label={status.text} title={help || status.text}>{status.text}</span>
+);
+
+export const busy = (one) => !one.paused && one.status.role === 'warning' && one.percent < 100;
+
+export const Progress = ({ of }) => busy(of) && (
+  <progress max="100" value={of.percent} aria-label={`${of.percent}%`} />
+);
+
+export const IconButton = ({ icon: Icon, label, ...rest }) => (
+  <button class="icon" aria-label={label} title={label} {...rest}><Icon size={16} /></button>
+);
+
+// One line, shortened in the middle. The whole ID shows on hover.
+export function ID({ id }) {
+  const [copied, setCopied] = useState(false);
+  const onCopy = async () => {
+    await copy(id);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
+  return (
+    <span class="id">
+      <span class="short" tabIndex={0} aria-label={id}>
+        {id.slice(0, 7)}…{id.slice(-7)}
+        <span class="whole" aria-hidden="true">{id}</span>
+      </span>
+      <IconButton icon={copied ? Check : Copy} label={copied ? 'Copied' : 'Copy the ID'} onClick={onCopy} />
+    </span>
+  );
+}
+
+export function SearchField({ label, value, set, onKeyDown, first }) {
+  // On a page, Return goes to what was found and Escape leaves the search. In a
+  // dialog, both are for the dialog.
+  const leave = (event) => {
+    if (event.key === 'Escape') set('');
+    if (event.key !== 'Escape' && event.key !== 'Enter') return;
+    event.preventDefault();
+    event.target.blur();
+    enter();
+  };
+  return (
+    <label class="search">
+      <Search size={14} />
+      <input type="search" placeholder={label} aria-label={label} value={value} spellcheck={false}
+        autofocus={first} onKeyDown={onKeyDown ?? leave} onInput={(event) => set(event.target.value)} />
+    </label>
+  );
+}
+
+// A window inside the window. Escape closes it.
+export function Dialog({ title, close, wide, field, children, actions }) {
+  const dialog = useRef();
+  useEffect(() => dialog.current.showModal(), []);
+  return (
+    <dialog ref={dialog} class={wide ? 'wide' : ''} aria-label={title} onClose={close}
+      onMouseDown={(event) => event.target === dialog.current && close()}>
+      <header><h2>{title}</h2><IconButton icon={X} label="Close" onClick={close} /></header>
+      <div class="body" tabIndex={-1} autofocus={!field}>{children}</div>
+      {actions && <footer class="actions">{actions}</footer>}
+    </dialog>
+  );
+}
+
+export const problems = (state) => state.folders.filter((folder) => folder.status.role === 'error');

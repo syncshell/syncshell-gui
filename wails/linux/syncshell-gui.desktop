@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Syncshell GUI
+GenericName=File Synchronization
+Comment=Syncthing's folders, devices and files in one window
+Exec=syncshell-gui
+Icon=syncshell-gui
+StartupWMClass=io.syncshell.desktop.wails
+Terminal=false
+Categories=Network;FileTransfer;
+Keywords=syncthing;sync;backup;p2p;

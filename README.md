@@ -111,7 +111,16 @@ sudo dnf install webkitgtk6.0            # Fedora
 sudo zypper install libwebkitgtk-6_0-4   # openSUSE
 ```
 
-Then get the program, for x86_64 or aarch64:
+Then get the program, for x86_64 or aarch64. With [mise](https://mise.jdx.dev),
+which Omarchy brings along, one command installs and one removes it. It offers a
+new release after 24 hours:
+
+```bash
+mise use -g github:syncshell/syncshell-gui
+mise unuse -g github:syncshell/syncshell-gui
+```
+
+Or by hand:
 
 ```bash
 url=https://github.com/syncshell/syncshell-gui/releases/latest/download

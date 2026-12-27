@@ -506,6 +506,35 @@ def inside(app, world, shots):
     keys("-k", "Return")
     wait("Return leads to the files", lambda: App.find("tree item", "Documents"))
 
+    # The lines between the parts can be moved, and stay where they are put.
+    page(2)
+
+    def drag(x, to):
+        App.mouse.move(x, 400)
+        time.sleep(0.2)
+        App.mouse.button(1)
+        for step in range(1, 6):
+            App.mouse.move(x + (to - x) * step // 5, 400)
+            time.sleep(0.04)
+        App.mouse.button(0)
+
+    def left_of(role, name):
+        return App.find(role, name)[0]
+
+    before = left_of("button", "Pause All Folders")
+    drag(511, 611)
+    wait("a wider list", lambda: 95 <= left_of("button", "Pause All Folders") - before <= 105)
+    drag(611, 1190)
+    wait("the details keep their space", lambda: App.find("button", "Pause", DETAILS)[0] < 960)
+    end = App.find("button", "Add")
+    edge = end[0] + end[2] + 14
+    App.mouse.move(edge, 400)
+    time.sleep(0.6)
+    for _ in range(2):
+        App.mouse.button(1)
+        App.mouse.button(0)
+    wait("a double click puts it back", lambda: left_of("button", "Pause All Folders") == before)
+
     # The keys of nvim.
     page(2)
     keys("G")

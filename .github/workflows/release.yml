@@ -57,8 +57,9 @@ jobs:
           gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "$GITHUB_REF_NAME (beta)" --notes-file notes.md
 
-  # Tells the Omarchy plugin, which then opens a pull request with these files.
-  # Off until the repository has the credentials of the Syncshell app.
+  # For later, when releases are rare: tells the Omarchy plugin, which then opens a
+  # pull request with these files. Off until this repository has the variable
+  # SYNCSHELL_APP_ID and the secret SYNCSHELL_APP_PRIVATE_KEY.
   notify-plugin:
     needs: publish
     if: vars.SYNCSHELL_APP_ID != ''

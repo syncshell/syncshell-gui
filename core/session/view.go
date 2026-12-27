@@ -51,35 +51,41 @@ func compareNames(a, b string) int {
 	return cmp.Compare(strings.ToLower(a), strings.ToLower(b))
 }
 
-// overall is the most important state among the folders.
+// overall is the state at the bottom left, the most important one of all
+// folders and devices. It never looks better than any of them.
 func overall(folders []Folder, devices []Device) Status {
-	has := func(texts ...string) bool {
-		return slices.ContainsFunc(folders, func(folder Folder) bool {
-			return slices.Contains(texts, folder.Status.Text)
-		})
+	first := func(texts ...string) (Status, bool) {
+		for _, text := range texts {
+			for _, folder := range folders {
+				if folder.Status.Text == text {
+					return folder.Status, true
+				}
+			}
+		}
+		return Status{}, false
 	}
-	switch {
-	case has("Stopped", "Failed Items"):
+	if _, found := first("Stopped", "Failed Items"); found {
 		return Status{"Needs Attention", Error}
-	case has("Syncing", "Preparing to Sync"):
-		return Status{"Syncing", Warning}
-	case has("Scanning"):
-		return Status{"Scanning", Warning}
-	case has("Unknown"):
-		return Status{"Unknown", Muted}
 	}
-	// Nobody should miss that nothing is synced any more.
-	paused, away := 0, 0
+	if status, found := first("Syncing", "Preparing to Sync", "Scanning", "Waiting to Sync", "Waiting to Scan",
+		"Cleaning Versions", "Waiting to Clean", "Starting", "Unknown"); found {
+		return status
+	}
+	paused, away, connected := 0, 0, 0
 	for _, folder := range folders {
 		if folder.Paused {
 			paused++
 		}
 	}
 	for _, device := range devices {
-		if device.Paused {
+		switch {
+		case device.Paused:
 			away++
+		case device.Status.Text != "Disconnected":
+			connected++
 		}
 	}
+	// Nobody should miss that nothing is synced any more.
 	switch {
 	case paused > 0 && paused == len(folders):
 		return Status{"All Folders Paused", Warning}
@@ -89,6 +95,18 @@ func overall(folders []Folder, devices []Device) Status {
 		return Status{count(paused, "Folder") + " Paused", Warning}
 	case away > 0:
 		return Status{count(away, "Device") + " Paused", Warning}
+	case len(devices) == 0:
+		return Status{"No Other Devices", Muted}
+	case connected == 0:
+		return Status{"No Device Connected", Warning}
+	}
+	if status, found := first("Out of Sync", "Unexpected Items", "Local Additions"); found {
+		return status
+	}
+	for _, folder := range folders { // a state of a newer Syncthing
+		if folder.Status.Text != "Up to Date" && folder.Status.Text != "Unshared" {
+			return folder.Status
+		}
 	}
 	return Status{"Up to Date", Success}
 }
@@ -110,6 +128,7 @@ func (d *data) folder(folder syncthing.Folder, now time.Time) Folder {
 		view.Need = need(state.NeedTotalItems, state.NeedBytes)
 	}
 	view.Help, view.Local = folderHelp(folder, view.Status, state.FolderStatus), folderLocal(state.FolderStatus)
+	view.Sync = folderSync(view.Status, view.Local)
 	switch {
 	case folder.Paused:
 	case folder.Type == "sendonly" && state.NeedTotalItems > 0:

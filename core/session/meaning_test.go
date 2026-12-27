@@ -122,3 +122,61 @@ func TestNowIsOneLine(t *testing.T) {
 		}
 	}
 }
+
+func TestTheDotOfAFolderMeansTheSameAsThatOfAFile(t *testing.T) {
+	two := []syncthing.FolderDevice{{}, {}}
+	for _, one := range []struct {
+		folder syncthing.Folder
+		state  syncthing.FolderStatus
+		want   Role
+	}{
+		{syncthing.Folder{Devices: two}, syncthing.FolderStatus{State: "idle"}, Success},
+		{syncthing.Folder{Devices: two}, syncthing.FolderStatus{State: "scanning"}, Success},
+		{syncthing.Folder{Devices: two}, syncthing.FolderStatus{State: "scanning", NeedTotalItems: 1}, Warning},
+		{syncthing.Folder{Devices: two}, syncthing.FolderStatus{State: "syncing", NeedTotalItems: 1}, Warning},
+		{syncthing.Folder{Devices: two}, syncthing.FolderStatus{State: "cleaning"}, Success},
+		{syncthing.Folder{Devices: two, Type: "receiveonly"}, syncthing.FolderStatus{State: "idle", ReceiveOnlyTotalItems: 1}, Warning},
+		{syncthing.Folder{Devices: two}, syncthing.FolderStatus{State: "idle", Errors: 1}, Error},
+		{syncthing.Folder{Devices: two}, syncthing.FolderStatus{State: "error"}, Error},
+		{syncthing.Folder{Devices: two, Paused: true}, syncthing.FolderStatus{}, Muted},
+		{syncthing.Folder{}, syncthing.FolderStatus{State: "idle"}, Muted},
+		{syncthing.Folder{Devices: two}, syncthing.FolderStatus{}, Muted},
+	} {
+		if got := folderSync(folderStatus(one.folder, one.state), folderLocal(one.state)); got != one.want {
+			t.Errorf("%+v: %s, want %s", one.state, got, one.want)
+		}
+	}
+}
+
+func TestTheStateOfAllIsNeverBetterThanOne(t *testing.T) {
+	is := func(texts ...string) (folders []Folder) {
+		for _, text := range texts {
+			folders = append(folders, Folder{Status: Status{Text: text}, Paused: text == "Paused"})
+		}
+		return folders
+	}
+	device := func(text string) Device { return Device{Status: Status{Text: text}, Paused: text == "Paused"} }
+	near, far := []Device{device("Up to Date"), device("Disconnected")}, []Device{device("Disconnected")}
+	for _, one := range []struct {
+		folders []Folder
+		devices []Device
+		want    string
+	}{
+		{is("Up to Date", "Unshared"), near, "Up to Date"},
+		{is("Up to Date", "Out of Sync"), near, "Out of Sync"},
+		{is("Local Additions", "Unexpected Items"), near, "Unexpected Items"},
+		{is("Out of Sync", "Waiting to Scan"), near, "Waiting to Scan"},
+		{is("Scanning", "Syncing", "Out of Sync"), near, "Syncing"},
+		{is("Syncing", "Failed Items"), near, "Needs Attention"},
+		{is("Up to Date", "Paused"), near, "1 Folder Paused"},
+		{is("Paused", "Paused"), far, "All Folders Paused"},
+		{is("Up to Date"), []Device{device("Paused")}, "All Devices Paused"},
+		{is("Up to Date"), far, "No Device Connected"},
+		{is("Unshared"), nil, "No Other Devices"},
+		{is("Up to Date", "Dreaming"), near, "Dreaming"},
+	} {
+		if got := overall(one.folders, one.devices); got.Text != one.want {
+			t.Errorf("%+v: %q, want %q", one.folders, got.Text, one.want)
+		}
+	}
+}

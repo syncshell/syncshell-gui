@@ -407,6 +407,9 @@ func (s *Session) list(ctx context.Context, client *syncthing.Client, state Stat
 		}
 	}
 	usual := Entry{Local: "yes", Sync: Success, Help: "Up to Date: the same as the latest version in the cluster, as of the last scan."}
+	if text := folder.Status.Text; text == "Scanning" || text == "Waiting to Scan" {
+		usual.Help += "\nSyncthing is looking for newer changes."
+	}
 	if !compared {
 		usual.Sync, usual.Help = Muted, meanings[folder.Status.Text]
 	} else if !special.complete {

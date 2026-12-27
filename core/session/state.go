@@ -113,6 +113,7 @@ type Folder struct {
 	Status Status `json:"status"`
 	Help   string `json:"help"`  // what the status means
 	Local  string `json:"local"` // "yes", or "old" if something differs
+	Sync   Role   `json:"sync"`  // whether its files are in sync, whatever goes on
 	// Settle is what solves it if this device and the others stay different on
 	// purpose: "override" the others, "revert" this one, or "".
 	Settle   string      `json:"settle"`

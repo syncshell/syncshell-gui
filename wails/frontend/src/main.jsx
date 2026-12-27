@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import tokens from '../../../design/tokens.json';
 import { act, follow } from './core.js';
 import { Dialogs } from './dialogs.jsx';
+import { Divider } from './divider.jsx';
 import { FileTree, useTree } from './files.jsx';
 import { arrow, useKeys } from './keys.js';
 import { usePlaces } from './places.js';
@@ -213,16 +214,13 @@ const offlineText = ({ connection, self }) => {
   return `${connection.error}. ${self.id ? 'This is the last known state; trying' : 'Trying'} again.`;
 };
 
-// As tall as the two lines beside it: a short name in one large line, a long one
-// in two small ones.
-const nameSize = (name) => `${Math.max(14, Math.min(28, 118 / Math.max(1, [...name].length)))}px`;
-
 function Sidebar({ state, page, open, run, setDialog, narrow, setNarrow, back, forward }) {
   const { connection, self } = state;
   const waiting = notifications(state).length;
   const attention = problems(state).length > 0;
   return (
     <nav class="sidebar">
+      {!narrow && <Divider name="sidebar" />}
       <div class="tools">
         <Menu setDialog={setDialog} online={connection.online} />
         <IconButton icon={PanelLeft} label={narrow ? 'Show the sidebar (Ctrl+B)' : 'Hide the sidebar (Ctrl+B)'}
@@ -246,12 +244,11 @@ function Sidebar({ state, page, open, run, setDialog, narrow, setNarrow, back, f
             </>
           ))}
           <div class="connection">
-            <div class="self">
-              <strong title={self.name} style={{ fontSize: nameSize(self.name) }}>{self.name}</strong>
-              {connection.online && (
-                <small class="rates"><span>Down</span><span>{connection.down}</span><span>Up</span><span>{connection.up}</span></small>
-              )}
-            </div>
+            <h2 class="name" title={self.name}>{self.name}</h2>
+            <hr />
+            {connection.online && (
+              <small class="rates"><span>Down</span><span>{connection.down}</span><span>Up</span><span>{connection.up}</span></small>
+            )}
             {attention ? (
               <Button kind="attention" title="Show what is wrong" onClick={() => setDialog({ name: 'problems' })}>
                 {connection.status.text}

@@ -4,6 +4,7 @@ import { ChevronRight, File, Folder, FolderOpen } from 'lucide-preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 
 import { ask } from './core.js';
+import { Divider } from './divider.jsx';
 import { Button, onPress, SearchField, State } from './parts.jsx';
 
 const keyOf = (id, path) => `${id}\n${path}`;
@@ -115,7 +116,7 @@ export function FileTree({ state, tree, setNotice, openFolder }) {
     for (const folder of state.folders) {
       const key = keyOf(folder.id, '');
       rows.push({ key, id: folder.id, path: '', depth: 0, name: folder.label, dir: true, top: true,
-        files: folder.files, size: folder.bytes, status: folder.status, help: folder.help, local: folder.local, sync: folder.status.role });
+        files: folder.files, size: folder.bytes, status: folder.status, help: folder.help, local: folder.local, sync: folder.sync });
       if (open.has(key)) add(folder.id, '', 1);
     }
   }
@@ -158,6 +159,7 @@ export function FileTree({ state, tree, setNotice, openFolder }) {
   return (
     <>
       <main class="files">
+        <Divider name="about" right />
         <div class="center"><SearchField label="Search all files" value={query} set={setQuery} /></div>
         {waiting && <p class="empty">{searching}</p>}
         {error && <p class="error">{error}</p>}
@@ -182,7 +184,7 @@ export function FileTree({ state, tree, setNotice, openFolder }) {
                 onDblClick={(event) => event.stopPropagation()}>
                 <ChevronRight size={14} class={open.has(row.key) ? 'down' : ''} />
               </button>
-              {row.dir ? (open.has(row.key) ? <FolderOpen size={15} /> : <Folder size={15} />) : <File size={15} />}
+              {row.dir ? (open.has(row.key) ? <FolderOpen size={16} /> : <Folder size={16} />) : <File size={16} />}
               <span class="name">{row.name}{row.where && <small> {row.where}</small>}</span>
               {row.status?.text && !(row.top && row.status.role === 'success') && <State {...row} />}
               <small class="count">{row.files}</small>
@@ -211,9 +213,8 @@ const Legend = () => (
       <div><dt><Dot local="yes" sync="success" /></dt><dd>Up to date</dd></div>
       <div><dt><Dot local="old" sync="warning" /></dt><dd>Out of sync, another version is here</dd></div>
       <div><dt><Dot local="" sync="warning" /></dt><dd>Out of sync, not here</dd></div>
-      <div><dt><Dot local="yes" sync="warning" /></dt><dd>Paused, or Syncthing is working on it</dd></div>
       <div><dt><Dot local="yes" sync="error" /></dt><dd>Failed or stopped</dd></div>
-      <div><dt><Dot local="yes" sync="muted" /></dt><dd>Not compared, for example ignored</dd></div>
+      <div><dt><Dot local="yes" sync="muted" /></dt><dd>Not compared: ignored, paused, or not shared</dd></div>
     </dl>
     <p class="empty">A folder shows what is wrong inside it. Hover over a dot to see more.</p>
   </>

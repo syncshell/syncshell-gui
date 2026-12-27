@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 
 import { DeviceForm, FolderForm } from './forms.jsx';
 import { ask } from './core.js';
+import { Divider } from './divider.jsx';
 import { Button, IconButton, ID, onPress, Progress, SearchField, State } from './parts.jsx';
 
 export function List({ state, online, run, setForm, setNotice, openTree, page, items, chosen, last, select, query, setQuery }) {
@@ -21,6 +22,7 @@ export function List({ state, online, run, setForm, setNotice, openTree, page, i
   const stop = items.some(({ id }) => id === last) ? last : items[0]?.id; // where Tab stops
   return (
     <section class="list">
+      <Divider name="list" />
       <header>
         <h2>{page}</h2>
         <span class="tools">
@@ -169,7 +171,7 @@ function FolderDetails({ folder, online, run, setForm, openDevice, setDialog, se
       <header>
         <h2><Button kind="link title" title="Open in the file browser"
           onClick={() => ask('files.open', { id, path: '' }).catch((failed) => setNotice(failed.message))}>
-          <Folder size="1.1em" />{folder.label}
+          <Folder size={16} />{folder.label}
         </Button></h2><State {...folder} />
       </header>
       <div class="actions">

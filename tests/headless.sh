@@ -9,6 +9,8 @@ if [ -z "${PRIVATE_DESKTOP:-}" ]; then
   chmod 700 "$1/run"
   unset WAYLAND_DISPLAY DISPLAY HYPRLAND_INSTANCE_SIGNATURE SWAYSOCK
   export PRIVATE_DESKTOP=1 XDG_RUNTIME_DIR=$1/run XDG_SESSION_TYPE=wayland
+  # What the app remembers must not mix with that of the user.
+  export XDG_DATA_HOME=$1/data XDG_CACHE_HOME=$1/cache
   # dbus-broker would start the accessibility registry through systemd, which
   # does not know this private bus.
   export ATSPI_DBUS_IMPLEMENTATION=dbus-daemon

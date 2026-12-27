@@ -354,7 +354,7 @@ function Everywhere({ state, close, openFolder, openDevice, openFile }) {
         {list.map(({ icon: Icon, ...one }, index) => (
           <button key={one.key} class="result" role="option" tabIndex={-1} aria-selected={index === chosen} onClick={() => go(one)}
             ref={index === chosen ? (element) => element?.scrollIntoView({ block: 'nearest' }) : null}>
-            <Icon size={15} /><span class="name">{one.name}</span><small class="name">{one.more}</small>
+            <Icon size={16} /><span class="name">{one.name}</span><small class="name">{one.more}</small>
           </button>
         ))}
         {waiting && <p class="empty">{searching}</p>}

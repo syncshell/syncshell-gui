@@ -16,6 +16,7 @@ export function List({ state, online, run, setForm, setNotice, openTree, page, i
   // files of a folder, and all of them with Ctrl to the file browser.
   const control = (event) => event.ctrlKey || event.metaKey;
   const press = (one, event) => (kind === 'folder' && control(event) ? browse(one.id) : select(one.id, event));
+  const into = ({ label }, how) => `${label}:\n${how}, Return: show the files\nCtrl with click, Return: open in the file browser`;
   const enter = (one, event) => { if (!event.shiftKey && !control(event)) openTree(one.id); };
   const current = useRef();
   useEffect(() => current.current?.scrollIntoView({ block: 'nearest' }), [last]);
@@ -41,7 +42,7 @@ export function List({ state, online, run, setForm, setNotice, openTree, page, i
           <>
             <button key={one.id} class="row" role="option" aria-selected={chosen.includes(one.id)}
               tabIndex={one.id === stop ? 0 : -1} data-id={one.id}
-              title={kind === 'folder' ? `${one.label}:\nDouble click, Return: show the files\nCtrl with click, Return: open in the file browser` : one.name}
+              title={kind === 'folder' ? into(one, 'Double click') : one.name}
               onContextMenu={kind === 'folder' ? (event) => {
                 event.preventDefault();
                 setMenu({ id: one.id, x: event.clientX, y: event.clientY });
@@ -54,7 +55,7 @@ export function List({ state, online, run, setForm, setNotice, openTree, page, i
               onDblClick={kind === 'folder' ? (event) => enter(one, event) : undefined}
               ref={one.id === last ? current : null} {...onPress((event) => press(one, event))}>
               {kind === 'folder'
-                ? <span class="name"><span class="into" onClick={(event) => enter(one, event)}>{one.label}</span></span>
+                ? <span class="name"><span class="into" title={into(one, 'Click')} onClick={(event) => enter(one, event)}>{one.label}</span></span>
                 : <span class="name">{one.name}</span>}
               <State {...one} />
               <small>{one.own ? 'You are here' : one.need ? `${one.need} out of sync` : one.size ?? `Seen ${one.lastSeen}`}</small>

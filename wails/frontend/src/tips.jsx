@@ -53,6 +53,12 @@ export function Tips() {
   useLayoutEffect(() => {
     if (!tip) return;
     box.current.showPopover(); // also above an open dialog
+    // The lines are about equally long, but the box is still as wide as before.
+    const text = document.createRange();
+    text.selectNodeContents(box.current);
+    const lines = [...text.getClientRects()];
+    const widest = Math.max(...lines.map(({ right }) => right)) - Math.min(...lines.map(({ left }) => left));
+    box.current.style.width = `${Math.ceil(widest) + 27}px`; // padding, border and a little air
     const { width, height } = box.current.getBoundingClientRect();
     const below = tip.y + 18 + height < innerHeight;
     box.current.style.left = `${Math.max(6, Math.min(tip.x + 10, innerWidth - width - 6))}px`;

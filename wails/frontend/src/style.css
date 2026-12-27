@@ -264,9 +264,9 @@ button.fold { padding: 0; background: none; color: var(--muted); display: inline
 .keys dt { color: var(--text); }
 .found { display: flex; align-items: center; gap: 8px; color: var(--muted); }
 .tip {
-  position: fixed; inset: auto; margin: 0; padding: 8px 12px; max-width: 440px; pointer-events: none;
+  position: fixed; inset: auto; margin: 0; padding: 8px 12px; max-width: 380px; pointer-events: none;
   background: var(--side); color: var(--text); border: 1px solid var(--line); border-radius: 8px;
-  box-shadow: 0 8px 24px #0006; font-size: var(--small); white-space: pre-line; overflow-wrap: anywhere;
+  box-shadow: 0 8px 24px #0006; font-size: var(--small); white-space: pre-line; overflow-wrap: anywhere; text-wrap: balance;
 }
 .tip strong { text-decoration: underline; text-underline-offset: 3px; }
 .tip p { display: flex; justify-content: space-between; gap: 24px; margin-top: 3px; }

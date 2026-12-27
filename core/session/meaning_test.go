@@ -34,7 +34,7 @@ func TestEachFolderStateHasAMeaning(t *testing.T) {
 	see(syncthing.Folder{Devices: two, Type: "receiveencrypted"}, syncthing.FolderStatus{State: "idle", ReceiveOnlyTotalItems: 1})
 	help := see(syncthing.Folder{Devices: two, Type: "sendonly"},
 		syncthing.FolderStatus{State: "idle", NeedTotalItems: 3, NeedBytes: 2048, Errors: 1})
-	for _, want := range []string{"Out of sync: 3 items, 2.0 KiB.", "send only", "Failed: 1 item."} {
+	for _, want := range []string{"Failed: 1 item\nOut of sync: 3 items, 2.0 KiB\n", "Send only: "} {
 		if !strings.Contains(help, want) {
 			t.Errorf("%q is not in %q", want, help)
 		}
@@ -83,7 +83,7 @@ func TestTroubleShowsUpToTheTop(t *testing.T) {
 	check(top, "c", "old", Warning, "1 item out of sync")
 	check(top, "d", "old", Warning, "1 item changed only here")
 	check(top, "e", "yes", Success, "")
-	if !strings.Contains(top["a"].Help, "Out of sync: 2 items.") {
+	if !strings.Contains(top["a"].Help, "Out of sync: 2 items\n") {
 		t.Errorf("help = %q", top["a"].Help)
 	}
 	inside := see("a", "b", "broken", "fine")

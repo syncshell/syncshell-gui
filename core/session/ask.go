@@ -360,7 +360,7 @@ func (x exceptions) mark(rows map[string]*Entry, directory, folderKind string, n
 		}
 		if one != nil {
 			one.Sync, one.Status = Error, Status{"Failed: " + file.Error, Error}
-			one.Help = "It could not be synchronized. Syncthing reports this error from scanning or pulling:\n" + file.Error
+			one.Help = "It could not be synchronized:\n" + file.Error
 		}
 	}
 	for name, inside := range below {
@@ -406,14 +406,14 @@ func (s *Session) list(ctx context.Context, client *syncthing.Client, state Stat
 			return listing, err
 		}
 	}
-	usual := Entry{Local: "yes", Sync: Success, Help: "Up to Date: the same as the latest version in the cluster, as of the last scan."}
+	usual := Entry{Local: "yes", Sync: Success, Help: "This computer has the latest version,\nas of the last scan."}
 	if text := folder.Status.Text; text == "Scanning" || text == "Waiting to Scan" {
-		usual.Help += "\nSyncthing is looking for newer changes."
+		usual.Help += "\nLooking for newer changes now."
 	}
 	if !compared {
 		usual.Sync, usual.Help = Muted, meanings[folder.Status.Text]
 		if folder.LastScan == notYet {
-			usual.Help = "Syncthing has not scanned this folder yet, so nothing is known about its files."
+			usual.Help = "Not scanned yet: nothing is known about its files."
 		}
 	} else if !special.complete {
 		listing.Note = "Very much is out of sync. Not every file below is marked yet."
@@ -536,15 +536,15 @@ func info(ctx context.Context, client *syncthing.Client, state State, q Question
 	}
 	switch {
 	case result.Same && result.Global.Exists:
-		result.Text = "This computer has the newest version."
+		result.Text = meanings["Up to Date"]
 	case result.Same:
 		result.Text = "It was deleted on all devices."
 	case !result.Global.Exists:
 		result.Text = "It was deleted on another device and will be deleted here."
 	case !result.Local.Exists:
-		result.Text = "It is not on this computer yet."
+		result.Text = meanings["Not Here Yet"]
 	default:
-		result.Text = "Another device has a newer version. This computer still has the old one."
+		result.Text = meanings["Newer Elsewhere"]
 	}
 	return result, nil
 }

@@ -1,6 +1,7 @@
 // Shows every title in our own look, because the system's has no colors and no
 // columns. The attribute stays the source, so screen readers know it, too.
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { Lines } from './parts.jsx';
 
 export function Tips() {
   const [tip, setTip] = useState(null); // { text, x, y }
@@ -71,7 +72,7 @@ export function Tips() {
   const keys = rest.length > 0 && head.endsWith(':') && rest.every((line) => /^[^:]*[Cc]lick[^:]*: /.test(line));
   return (
     <div class="tip" popover="manual" ref={box} aria-hidden="true">
-      {!keys ? tip.text : (
+      {!keys ? <Lines text={tip.text} /> : (
         <>
           <strong>{head}</strong>
           {rest.map((line) => {

@@ -93,3 +93,9 @@ export function Dialog({ title, close, wide, field, children, actions }) {
 }
 
 export const problems = (state) => state.folders.filter((folder) => folder.status.role === 'error');
+
+// An explanation from the core. Its numbers, like "Out of sync: 1 item, 2.1 KiB",
+// are the heading of what follows.
+export const Lines = ({ text = '' }) => text.split('\n').map((line, at) => (
+  <div key={at} class={/^[A-Z][a-z ]+: [\d,]+ items?(,|$)/.test(line) ? 'counted' : ''}>{line || '\u00a0'}</div>
+));

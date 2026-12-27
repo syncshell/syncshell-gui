@@ -10,65 +10,70 @@ import (
 	"github.com/syncshell/syncshell-gui/core/syncthing"
 )
 
-// What a state means, close to the words of Syncthing's documentation: "An
-// Intro to the GUI", "Folder Types", "Understanding Synchronization" and GET
-// /rest/db/status. Failed Items, Unexpected Items and Starting are not in
-// there; their words are from its Web UI and engine.
+// What a state means, in one short line. The facts are from Syncthing's
+// documentation: "An Intro to the GUI", "Folder Types", "Understanding
+// Synchronization" and GET /rest/db/status. Failed Items, Unexpected Items and
+// Starting are not in there, but in its Web UI and engine.
 var meanings = map[string]string{
-	"Unknown":           "Syncthing has not said anything about this folder yet.",
-	"Unshared":          "This folder is not shared with another device yet.",
-	"Paused":            "The folder's activity has been put on hold. Syncthing does not compare its files.",
-	"Stopped":           "The folder has experienced an error. Syncthing does not compare its files until that is solved.",
-	"Up to Date":        "What is on this computer is the same as the latest version in the cluster.",
+	"Unknown":           "Syncthing has said nothing about this folder yet.",
+	"Unshared":          "Not shared with another device yet.",
+	"Paused":            "On hold. Its files are not compared.",
+	"Stopped":           "Stopped by an error. Its files are not compared.",
+	"Up to Date":        "This computer has the latest version.",
 	"Starting":          "Syncthing is starting the folder.",
-	"Waiting to Scan":   "Waiting for other folders to idle before scanning the folder.",
-	"Scanning":          "Syncthing is looking in the folder for local changes.",
-	"Waiting to Sync":   "Waiting for other folders to idle before syncing the folder.",
-	"Preparing to Sync": "Syncthing is gathering file changes to synchronize.",
-	"Syncing":           "This computer is downloading changes from the network.",
-	"Waiting to Clean":  "Waiting for the folder to idle before cleaning versions.",
-	"Cleaning Versions": "Removing obsolete files from the .stversions folder.",
-	"Out of Sync":       "Some items on this computer are not the latest version in the cluster.",
+	"Waiting to Scan":   "Waiting for other folders before scanning.",
+	"Scanning":          "Looking for changes on this computer.",
+	"Waiting to Sync":   "Waiting for other folders before syncing.",
+	"Preparing to Sync": "Gathering the changes to synchronize.",
+	"Syncing":           "Downloading changes from other devices.",
+	"Waiting to Clean":  "Waiting to remove old versions of files.",
+	"Cleaning Versions": "Removing old versions of files.",
+	"Out of Sync":       "Not everything here is the latest version.",
 	"Failed Items":      "Some items could not be synchronized.",
-	"Local Additions":   "Items were added or changed on this computer. This is a receive only folder, so they are not sent to other devices.",
-	"Unexpected Items":  "Unexpected items have been found in this folder. It should only hold encrypted data from other devices.",
+	"Local Additions":   "Receive only: changes made here are not sent.",
+	"Unexpected Items":  "Only encrypted data belongs here.",
 
-	"Ignored":           "The ignore patterns leave it out. It is not synchronized to or from other devices.",
-	"Conflict Copy":     "The file was changed on two devices at the same time, and this is the version that lost. It is synced like any other file.",
-	"Not Here Yet":      "Out of sync: the latest version in the cluster is not on this computer yet.",
-	"Newer Elsewhere":   "Out of sync: the latest version in the cluster is from another device. This computer has another one.",
-	"Deleted Elsewhere": "Out of sync: it was deleted in the cluster, but is still on this computer.",
-	"Locally Changed":   "It was changed on this computer. This is a receive only folder, so that is not sent to other devices.",
-	"Locally Deleted":   "It was deleted on this computer. This is a receive only folder, so that is not sent to other devices.",
-	"Unexpected Item":   "It was not expected in this folder, which should only hold encrypted data from other devices.",
+	"Ignored":           "Left out by the ignore patterns, not synchronized.",
+	"Conflict Copy":     "Changed on two devices, and this copy lost.\nIt is synced like any other file.",
+	"Not Here Yet":      "The latest version is not here yet.",
+	"Newer Elsewhere":   "Another device has the latest version.",
+	"Deleted Elsewhere": "Deleted on another device, still here.",
+	"Locally Changed":   "Changed only here.\nReceive only: this is not sent to others.",
+	"Locally Deleted":   "Deleted only here.\nReceive only: this is not sent to others.",
+	"Unexpected Item":   "Only encrypted data belongs here.",
 }
 
-const notTaken = "This is a send only folder: changes from other devices are received, but not applied."
+const notTaken = "Send only: changes from others are not applied."
 
-// folderHelp explains the state of a folder with its numbers.
+// folderHelp has the numbers first, as headings, and then what they mean.
 func folderHelp(folder syncthing.Folder, status Status, state syncthing.FolderStatus) string {
-	lines := []string{meanings[status.Text]}
-	add := func(line string) { lines = append(lines, line) }
 	if folder.Paused || status.Text == "Unknown" {
-		return lines[0]
+		return meanings[status.Text]
 	}
+	var lines []string
+	add := func(line string) { lines = append(lines, line) }
+	if failed := max(state.Errors, state.PullErrors); failed > 0 {
+		add("Failed: " + count(failed, "item"))
+	}
+	if state.NeedTotalItems > 0 {
+		add("Out of sync: " + need(state.NeedTotalItems, state.NeedBytes))
+	}
+	if state.ReceiveOnlyTotalItems > 0 {
+		name := "Changed only here: "
+		if folder.Type == "receiveencrypted" {
+			name = "Unexpected: "
+		}
+		add(name + count(state.ReceiveOnlyTotalItems, "item"))
+	}
+	add(meanings[status.Text])
 	if state.Error != "" {
 		add(state.Error)
 	}
 	if state.WatchError != "" {
 		add("Changes are only found by a full scan: " + state.WatchError)
 	}
-	if state.NeedTotalItems > 0 {
-		add("Out of sync: " + need(state.NeedTotalItems, state.NeedBytes) + ".")
-		if folder.Type == "sendonly" {
-			add(notTaken)
-		}
-	}
-	if failed := max(state.Errors, state.PullErrors); failed > 0 {
-		add("Failed: " + count(failed, "item") + ".")
-	}
-	if state.ReceiveOnlyTotalItems > 0 {
-		add("Changed only here: " + count(state.ReceiveOnlyTotalItems, "item") + ".")
+	if state.NeedTotalItems > 0 && folder.Type == "sendonly" {
+		add(notTaken)
 	}
 	return strings.Join(lines, "\n")
 }
@@ -113,14 +118,14 @@ func (t trouble) status() Status {
 }
 
 func (t trouble) help() string {
-	lines := []string{"Not everything in this directory is up to date. Open it to see where."}
+	var lines []string
 	for _, one := range []struct {
 		name  string
 		items int
 	}{{"Failed", t.failed}, {"Out of sync", t.behind}, {"Changed only here", t.changed}} {
 		if one.items > 0 {
-			lines = append(lines, one.name+": "+count(one.items, "item")+".")
+			lines = append(lines, one.name+": "+count(one.items, "item"))
 		}
 	}
-	return strings.Join(lines, "\n")
+	return strings.Join(append(lines, "Open this directory to see where."), "\n")
 }

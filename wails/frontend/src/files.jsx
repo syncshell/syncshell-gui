@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 
 import { ask } from './core.js';
 import { Divider } from './divider.jsx';
-import { Button, onPress, SearchField, State } from './parts.jsx';
+import { Button, Lines, onPress, SearchField, State } from './parts.jsx';
 
 const keyOf = (id, path) => `${id}\n${path}`;
 const join = (path, name) => [path, name].filter(Boolean).join('/');
@@ -242,7 +242,7 @@ function About({ chosen, row, state, openFile, openFolder, openDevice, reveal, i
       <p class="empty">{join(folder?.label ?? id, dir ? path : above)}</p>
       {error && <p class="error">{error}</p>}
       {row?.status?.text && <State status={row.status} />}
-      {(dir || row?.status?.text) && <p class="help">{row?.help}</p>}
+      {(dir || row?.status?.text) && <div class="help"><Lines text={row?.help} /></div>}
       {info && (
         <>
           {!row?.status?.text && <p>{info.text}</p>}
@@ -266,6 +266,6 @@ const Version = ({ title, text, of }) => (
   <div class={of.exists ? 'version' : 'version missing'}>
     <span><strong>{title}</strong> <span class="empty">({text})</span></span>
     {of.exists ? <><span>{of.size}</span><span>{of.when}</span></> : <span>Not there</span>}
-    {of.by && <span title="The device where this version of the file was made">changed by {of.by}</span>}
+    {of.by && <span title="The device where this version of the file was made">last changed by: {of.by}</span>}
   </div>
 );

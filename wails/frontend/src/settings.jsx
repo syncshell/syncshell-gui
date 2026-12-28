@@ -87,7 +87,9 @@ export function Settings({ name, state, close, setNotice }) {
     setError('');
     const name = (id) => (advanced ? parts[id].label : places[id]);
     const done = [];
-    for (const [id, values] of Object.entries(changed)) {
+    // The web access comes last, because Syncthing restarts it then.
+    const all = Object.entries(changed).filter(([, values]) => Object.keys(values).length > 0);
+    for (const [id, values] of all.sort(([a], [b]) => (a === 'gui') - (b === 'gui'))) {
       const failed = await (id === 'app' ? act('app.settings', { values }) : act('config.patch', { id, values }));
       if (failed) {
         const text = done.length ? `Saved: ${done.join(', ')}. Not saved: ${name(id)}. ${failed}` : failed;

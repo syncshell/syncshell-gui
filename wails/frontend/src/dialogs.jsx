@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { act, ask, copy } from './core.js';
 import { searching, useFileSearch } from './files.jsx';
 import { help } from './keys.js';
-import { Button, Dialog, Path, problems, SearchField } from './parts.jsx';
+import { above, baseName, Button, Dialog, Path, problems, SearchField } from './parts.jsx';
 import { questions } from './questions.js';
 import { search } from './search.js';
 import { Settings } from './settings.jsx';
@@ -148,7 +148,7 @@ function Question({ name, of, close, run }) {
 }
 
 // Folders, devices and files in one list.
-function Everywhere({ state, close, openFolder, openDevice, openFile }) {
+function Everywhere({ state, close, openFolder, openDevice, showFile }) {
   const [query, setQuery] = useState('');
   const [at, setAt] = useState(0);
   const { hits, waiting } = useFileSearch(query);
@@ -160,8 +160,8 @@ function Everywhere({ state, close, openFolder, openDevice, openFile }) {
     ...search(some ? [state.self, ...state.devices] : [], query, (one) => one.name).slice(0, 5)
       .map((one) => ({ key: `d${one.id}`, icon: Laptop, name: one.name, more: 'Device', go: () => openDevice(one.id) })),
     ...hits.slice(0, 50).map((one) => ({
-      key: `${one.folder}\n${one.path}`, icon: File, name: one.path.slice(one.path.lastIndexOf('/') + 1),
-      more: `${labels[one.folder]}/${one.path.slice(0, Math.max(0, one.path.lastIndexOf('/')))}`, go: () => openFile(one.folder, one.path),
+      key: `${one.folder}\n${one.path}`, icon: File, name: baseName(one.path),
+      more: `${labels[one.folder]}/${above(one.path)}`, go: () => showFile(one.folder, one.path),
     })),
   ];
   const chosen = Math.min(at, list.length - 1);

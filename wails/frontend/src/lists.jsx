@@ -4,7 +4,6 @@ import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 
 import { DeviceForm, FolderForm } from './forms.jsx';
-import { ask } from './core.js';
 import { Divider } from './divider.jsx';
 import { Button, IconButton, ID, Menu, onPress, Path, Progress, SearchField, State } from './parts.jsx';
 
@@ -14,11 +13,11 @@ const Place = ({ path }) => {
   return <small class="place" aria-label={path}><span>{path.slice(0, Math.max(0, at))}</span><span>{path.slice(Math.max(0, at))}</span></small>;
 };
 
-export function List({ state, online, run, setForm, setNotice, openTree, page, items, chosen, last, select, query, setQuery }) {
+export function List({ state, online, run, setForm, openFile, openTree, page, items, chosen, last, select, query, setQuery }) {
   const kind = page === 'Folders' ? 'folder' : 'device';
   const [menu, setMenu] = useState(null); // { id, x, y }
   const all = page === 'Folders' ? state.folders : state.devices;
-  const browse = (id) => ask('files.open', { id, path: '' }).catch((failed) => setNotice(failed.message));
+  const browse = (id) => openFile(id, '');
   // A click shows the details. The name, a double click and Return lead to the
   // files of a folder, and all of them with Ctrl to the file browser.
   const control = (event) => event.ctrlKey || event.metaKey;
@@ -149,13 +148,12 @@ export function Details({ state, page, items, form, ...props }) {
   ));
 }
 
-function FolderDetails({ folder, online, run, setForm, openDevice, setDialog, setNotice, openTree }) {
+function FolderDetails({ folder, online, run, setForm, openDevice, setDialog, openFile, openTree }) {
   const { id, paused } = folder;
   return (
     <>
       <header>
-        <h2><Button kind="link title" title="Open in the file browser"
-          onClick={() => ask('files.open', { id, path: '' }).catch((failed) => setNotice(failed.message))}>
+        <h2><Button kind="link title" title="Open in the file browser" onClick={() => openFile(id, '')}>
           <Folder size={16} />{folder.label}
         </Button></h2><State {...folder} />
       </header>

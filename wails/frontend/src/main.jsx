@@ -2,7 +2,7 @@ import { render } from 'preact';
 import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 
 import tokens from '../../../design/tokens.json';
-import { act, follow } from './core.js';
+import { act, ask, follow } from './core.js';
 import { Dialogs } from './dialogs.jsx';
 import { FileTree, useTree } from './files.jsx';
 import { arrow, useKeys } from './keys.js';
@@ -84,11 +84,13 @@ function App() {
   };
   const openFolder = (id) => go('Folders', id);
   const openDevice = (id) => go('Devices', id);
-  const openFile = (id, path) => {
+  const showFile = (id, path) => {
     open('File Tree', page === 'Folders' ? { ...selected, Folders: { ids: [id], last: id } } : selected);
     tree.setShow({ id, path });
   };
-  const openTree = (id) => openFile(id, '');
+  const openTree = (id) => showFile(id, '');
+  // Opens a file in its app and a directory in the file browser.
+  const openFile = (id, path) => ask('files.open', { id, path }).catch((failed) => setNotice(failed.message));
 
   useKeys({
     back, forward,
@@ -161,7 +163,7 @@ function App() {
     open(request.kind === 'folder' ? 'Folders' : 'Devices');
     setForm({ kind: request.kind, add: true, request, key: request.key });
   };
-  const shared = { state, online, run, setForm, setDialog, setNotice, openFolder, openDevice, openTree, openFile };
+  const shared = { state, online, run, setForm, setDialog, setNotice, openFolder, openDevice, openTree, openFile, showFile };
   const chosen = form?.add ? [] : ids;
 
   return (

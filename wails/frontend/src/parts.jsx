@@ -118,6 +118,8 @@ export function Menu({ at, close, children }) {
   return <div class={at ? 'menu at' : 'menu'} role="menu" ref={box} style={at && { left: at.x, top: at.y }}>{children}</div>;
 }
 
+export const above = (path) => path.slice(0, Math.max(0, path.lastIndexOf('/')));
+export const baseName = (path) => path.slice(path.lastIndexOf('/') + 1);
 export const problems = (state) => state.folders.filter((folder) => folder.status.role === 'error');
 
 // An explanation from the core. Its numbers, like "Out of sync: 1 item, 2.1 KiB",

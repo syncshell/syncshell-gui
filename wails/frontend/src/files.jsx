@@ -5,11 +5,10 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 
 import { ask } from './core.js';
 import { Divider } from './divider.jsx';
-import { Button, Lines, onPress, SearchField, State } from './parts.jsx';
+import { above, baseName, Button, Lines, onPress, SearchField, State } from './parts.jsx';
 
 const keyOf = (id, path) => `${id}\n${path}`;
 const join = (path, name) => [path, name].filter(Boolean).join('/');
-const baseName = (path) => path.slice(path.lastIndexOf('/') + 1);
 
 // The color says whether it is in sync, the shape what is on this computer.
 const Dot = ({ local, sync, help }) => (
@@ -44,7 +43,7 @@ export const useTree = () => {
   return { open, setOpen, chosen, setChosen, show, setShow };
 };
 
-export function FileTree({ state, tree, setNotice, openFolder, openDevice }) {
+export function FileTree({ state, tree, openFile, openFolder, openDevice }) {
   const { open, setOpen, chosen, setChosen, show, setShow } = tree;
   const [listings, setListings] = useState({}); // key -> what the core said
   const [query, setQuery] = useState('');
@@ -76,7 +75,7 @@ export function FileTree({ state, tree, setNotice, openFolder, openDevice }) {
   useEffect(() => { for (const key of open) load(...key.split('\n')); }, []);
 
   // A folder whose totals change has other files now.
-  const totals = state.folders.map((one) => `${one.id}|${state.transfers.filter(({ folder }) => folder === one.label).length}|${one.size}|${one.need}|${one.status.text}`);
+  const totals = state.folders.map((one) => `${one.id}|${state.transfers.filter(({ folderID }) => folderID === one.id).length}|${one.size}|${one.need}|${one.status.text}`);
   const before = useRef(totals);
   useEffect(() => {
     const changed = state.folders.filter((one, index) => before.current[index] !== totals[index]).map(({ id }) => id);
@@ -90,13 +89,12 @@ export function FileTree({ state, tree, setNotice, openFolder, openDevice }) {
 
   const rows = [];
   const add = (id, path, depth) => {
-    const { label } = state.folders.find((one) => one.id === id);
     const listing = listings[keyOf(id, path)];
     if (!listing) return rows.push({ key: `${id} ${path} wait`, depth, note: 'Reading' });
     if (listing.note) rows.push({ key: `${id} ${path} note`, depth, note: listing.note });
     for (const entry of listing.entries) {
       const file = join(path, entry.name);
-      const moving = state.transfers.find((one) => one.path === file && one.folder === label);
+      const moving = state.transfers.find((one) => one.path === file && one.folderID === id);
       const status = moving && entry.sync === 'warning' ? { text: `Syncing ${moving.percent}%`, role: 'warning' } : entry.status;
       const row = { ...entry, status, key: keyOf(id, join(path, entry.name)), id, path: join(path, entry.name), depth };
       rows.push(row);
@@ -127,8 +125,7 @@ export function FileTree({ state, tree, setNotice, openFolder, openDevice }) {
     latest.current = { id: row.id, path: row.path, dir: !!row.dir };
     setChosen(latest.current);
   };
-  const openFile = (row) => ask('files.open', { id: row.id, path: row.path }).catch((failed) => setNotice(failed.message));
-  const browse = ({ id, path, dir }) => openFile({ id, path: dir ? path : path.slice(0, Math.max(0, path.lastIndexOf('/'))) });
+  const browse = ({ id, path, dir }) => openFile(id, dir ? path : above(path));
   const onKeyDown = (event) => {
     const real = rows.filter((row) => !row.note);
     const at = latest.current;
@@ -146,10 +143,10 @@ export function FileTree({ state, tree, setNotice, openFolder, openDevice }) {
     } else if (event.key === 'ArrowLeft') {
       if (row.dir && open.has(row.key)) fold(row.id, row.path);
       else if (!row.path || row.where !== undefined) return; // on to the sidebar
-      else setChosen({ id: row.id, path: row.path.slice(0, Math.max(0, row.path.lastIndexOf('/'))), dir: true });
+      else setChosen({ id: row.id, path: above(row.path), dir: true });
     } else if (event.key === 'Enter') {
       if (event.ctrlKey || event.metaKey) browse(row);
-      else row.dir ? toggle(row) : openFile(row);
+      else row.dir ? toggle(row) : openFile(row.id, row.path);
     }
     else return;
     event.preventDefault();
@@ -178,7 +175,7 @@ export function FileTree({ state, tree, setNotice, openFolder, openDevice }) {
               aria-selected={!!chosen && row.key === keyOf(chosen.id, chosen.path)}
               ref={chosen && row.key === keyOf(chosen.id, chosen.path) ? current : null}
               style={{ paddingLeft: 8 + row.depth * 18 }}
-              onMouseDown={(event) => { choose(row); if (event.ctrlKey || event.metaKey) browse(row); }} onDblClick={() => (row.dir ? toggle(row) : openFile(row))}>
+              onMouseDown={(event) => { choose(row); if (event.ctrlKey || event.metaKey) browse(row); }} onDblClick={() => (row.dir ? toggle(row) : openFile(row.id, row.path))}>
               <button class="fold" tabIndex={-1} aria-hidden={!row.dir} aria-label={`Unfold ${row.name}`}
                 style={{ visibility: row.dir ? 'visible' : 'hidden' }} onClick={() => toggle(row)}
                 onDblClick={(event) => event.stopPropagation()}>
@@ -196,7 +193,7 @@ export function FileTree({ state, tree, setNotice, openFolder, openDevice }) {
         </div>
       </main>
       <aside class="about">
-        {chosen ? <About key={keyOf(chosen.id, chosen.path)} {...{ chosen, state, openFile, openFolder, openDevice, reveal }}
+        {chosen ? <FileDetails key={keyOf(chosen.id, chosen.path)} {...{ chosen, state, openFile, openFolder, openDevice, reveal }}
           row={rows.find((row) => row.key === keyOf(chosen.id, chosen.path))} inSearch={query.trim().length >= 2} />
           : <Legend />}
       </aside>
@@ -220,7 +217,7 @@ const Legend = () => (
   </>
 );
 
-function About({ chosen, row, state, openFile, openFolder, openDevice, reveal, inSearch }) {
+function FileDetails({ chosen, row, state, openFile, openFolder, openDevice, reveal, inSearch }) {
   const { id, path, dir } = chosen;
   const folder = state.folders.find((one) => one.id === id);
   const [info, setInfo] = useState(null);
@@ -228,18 +225,17 @@ function About({ chosen, row, state, openFile, openFolder, openDevice, reveal, i
   useEffect(() => {
     if (!dir) ask('files.info', { id, path }).then(setInfo, (failed) => setError(failed.message));
   }, [folder?.size, folder?.need, folder?.status.text]);
-  const above = path.slice(0, Math.max(0, path.lastIndexOf('/')));
   const title = path ? baseName(path) : folder?.label;
   return (
     <>
       <header class={inSearch ? 'wraps' : ''}>
         <h2 class="name" title={title}>{title}</h2>
-        {!dir && <Button onClick={() => openFile(chosen)}>Open</Button>}
-        <Button onClick={() => openFile({ id, path: dir ? path : above })}>Open Folder</Button>
+        {!dir && <Button onClick={() => openFile(id, path)}>Open</Button>}
+        <Button onClick={() => openFile(id, dir ? path : above(path))}>Open Folder</Button>
         {inSearch && <Button onClick={() => reveal(id, path)}>Show in Tree</Button>}
         {!path && <Button onClick={() => openFolder(id)}>Details</Button>}
       </header>
-      <p class="empty">{join(folder?.label ?? id, dir ? path : above)}</p>
+      <p class="empty">{join(folder?.label ?? id, dir ? path : above(path))}</p>
       {error && <p class="error">{error}</p>}
       {row?.status?.text && <State status={row.status} />}
       {(dir || row?.status?.text) && <div class="help"><Lines text={row?.help} /></div>}

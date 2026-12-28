@@ -166,10 +166,11 @@ type Device struct {
 
 // Transfer is one file being downloaded.
 type Transfer struct {
-	Folder  string `json:"folder"`
-	Path    string `json:"path"`
-	Text    string `json:"text"`
-	Percent int    `json:"percent"`
+	Folder   string `json:"folder"`
+	FolderID string `json:"folderID"`
+	Path     string `json:"path"`
+	Text     string `json:"text"`
+	Percent  int    `json:"percent"`
 }
 
 // Change is one finished file change.

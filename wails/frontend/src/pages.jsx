@@ -3,10 +3,10 @@ import { X } from 'lucide-preact';
 import { useEffect, useState } from 'preact/hooks';
 
 import { ask } from './core.js';
-import { Button, IconButton, Path, problems, SearchField, State } from './parts.jsx';
+import { above, Button, IconButton, Path, problems, SearchField, State } from './parts.jsx';
 import { search } from './search.js';
 
-export function Activity({ state, setNotice }) {
+export function Activity({ state, openFile }) {
   const [query, setQuery] = useState('');
   const [stored, setStored] = useState([]); // all that Syncthing still knows
   const [more, setMore] = useState(false);
@@ -15,9 +15,7 @@ export function Activity({ state, setNotice }) {
     if (searching || more) ask('changes').then(setStored, () => {});
   }, [searching || more, state.changes[0]?.key]);
   // A click opens the file, with Ctrl its folder. A directory opens itself.
-  const openChange = (one, event) => ask('files.open', {
-    id: one.folderID, path: event.ctrlKey || event.metaKey ? one.path.slice(0, Math.max(0, one.path.lastIndexOf('/'))) : one.path,
-  }).catch((failed) => setNotice(failed.message));
+  const openChange = (one, event) => openFile(one.folderID, event.ctrlKey || event.metaKey ? above(one.path) : one.path);
   const changes = searching
     ? search(stored, query, (one) => `${one.path} ${one.folder} ${one.by} ${one.action.text}`).slice(0, 200)
     : more && stored.length ? stored : state.changes;
@@ -32,7 +30,7 @@ export function Activity({ state, setNotice }) {
             {state.connection.online ? state.now.text : 'Not connected'}
           </p>
           {state.transfers.map((one) => (
-            <div class="transfer" key={one.folder + one.path}>
+            <div class="transfer" key={`${one.folderID}\n${one.path}`}>
               <Path path={one.path} /><small>{one.folder}</small><small>{one.text}</small>
               <progress max="100" value={one.percent} aria-label={`${one.percent}%`} />
             </div>
@@ -61,7 +59,7 @@ export function Activity({ state, setNotice }) {
   );
 }
 
-export function Conflicts({ setDialog, setNotice }) {
+export function Conflicts({ setDialog, setNotice, openFile }) {
   const [list, setList] = useState(null);
   const [query, setQuery] = useState('');
   const load = (question) => {
@@ -69,9 +67,7 @@ export function Conflicts({ setDialog, setNotice }) {
     ask(question).then(setList, (failed) => { setList([]); setNotice(failed.message); });
   };
   useEffect(() => load('conflicts'), []);
-  const openFile = (id, path) => ask('files.open', { id, path }).catch((failed) => setNotice(failed.message));
   const shown = search(list ?? [], query, (one) => `${one.label} ${one.path}`);
-  const above = (path) => path.slice(0, Math.max(0, path.lastIndexOf('/')));
   return (
     <main class="activity">
       <header>

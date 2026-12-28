@@ -5,6 +5,7 @@ package session
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -162,5 +163,18 @@ func TestTheLogoMovesWithDownAndUp(t *testing.T) {
 	d.Connections = read(5, 305, at.Add(3*time.Second))
 	if now := d.view(at).Connection; !now.Moving || now.Up != "100 B/s" {
 		t.Errorf("with something going up: %+v", now)
+	}
+}
+
+func TestTransfersOfTwoFoldersWithOneName(t *testing.T) {
+	d := newData()
+	d.Config.Folders = []syncthing.Folder{{ID: "a", Label: "Photos"}, {ID: "b", Label: "Photos"}}
+	d.transfers = map[string]map[string]transfer{"a": {"x": {1, 2}}, "b": {"x": {1, 4}}}
+	want := []Transfer{
+		{Folder: "Photos", FolderID: "a", Path: "x", Text: "1 B of 2 B", Percent: 50},
+		{Folder: "Photos", FolderID: "b", Path: "x", Text: "1 B of 4 B", Percent: 25},
+	}
+	if got := d.transferList(); !slices.Equal(got, want) {
+		t.Errorf("got %+v", got)
 	}
 }

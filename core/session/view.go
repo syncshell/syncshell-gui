@@ -389,7 +389,7 @@ func (d *data) transferList() []Transfer {
 		for _, path := range slices.Sorted(maps.Keys(files)) {
 			file := files[path]
 			list = append(list, Transfer{
-				Folder: d.folderLabel(folderID), Path: path,
+				Folder: d.folderLabel(folderID), FolderID: folderID, Path: path,
 				Text:    size(file.Done) + " of " + size(file.Total),
 				Percent: percent(file.Total, file.Total-file.Done, 1),
 			})

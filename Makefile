@@ -10,7 +10,7 @@ EXE = $(if $(filter Windows_NT,$(OS)),.exe)
 GO_BUILD = go build -trimpath -ldflags '-s -w'
 
 .PHONY: wails rune frontend build-wails build-rune build-core build-fixture fixture test test-gui
-.PHONY: shots cross cross-wails cross-rune-windows check-rune-macos
+.PHONY: shots test-gui-wails pictures build-standin budget cross cross-wails cross-rune-windows check-rune-macos
 
 wails: build-wails
 	$(BIN)/syncshell-wails $(FLAGS)
@@ -53,6 +53,23 @@ test:
 test-gui: build-wails build-rune build-fixture
 	python3 -I tests/gui.py $(BIN)/syncshell-wails
 	python3 -I tests/gui.py $(BIN)/syncshell-rune
+
+# Only the Wails app.
+test-gui-wails: build-wails build-fixture
+	python3 -I tests/gui.py $(BIN)/syncshell-wails
+
+# Every page, dialog and form with recorded data, to compare two versions:
+# make pictures WORLD=world.json TO=new-directory
+pictures: frontend build-fixture
+	CGO_CFLAGS="$(CGO_CFLAGS) -w" go build -tags production -o $(BIN)/replay ./tests/replay
+	python3 -I tests/pictures.py take $(BIN)/replay $(WORLD) $(TO)
+
+build-standin:
+	go build -o $(BIN)/standin ./tests/standin
+
+# What a start costs, compared with another build: make budget BEFORE=directory
+budget: build-wails build-core build-standin
+	python3 -I tests/budget.py $(BEFORE) $(BIN)
 
 # The pictures of the README.
 shots: build-wails build-fixture

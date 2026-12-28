@@ -687,7 +687,7 @@ def main():
     shots = Path(sys.argv[2] if len(sys.argv) > 2 else temporary / "shots").resolve()
     shots.mkdir(parents=True, exist_ok=True)
     world = temporary / "world"
-    port = "18700" if app.name == "syncshell-rune" else "18710"  # so that both can run at once
+    port = os.environ.get("PORT") or ("18700" if app.name == "syncshell-rune" else "18710")  # so that several can run at once
     fixture = subprocess.Popen(
         [app.with_name("fixture"), "-root", world, "-port", port], stdout=subprocess.PIPE, text=True)
     try:
@@ -698,8 +698,10 @@ def main():
     finally:
         fixture.terminate()
         fixture.wait(20)
-    if code == 0 and temporary not in shots.parents:
-        shutil.rmtree(temporary)  # about 36 MB
+    for one in (world, temporary / "desktop"):  # about 36 MB, and the pictures stay
+        shutil.rmtree(one, ignore_errors=True)
+    if not any(temporary.iterdir()):
+        temporary.rmdir()
     print("screenshots:", shots)
     sys.exit(code)
 

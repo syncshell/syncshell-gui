@@ -221,7 +221,8 @@ const Legend = () => (
 );
 
 function FileDetails({ chosen, row, state, openFile, openFolder, openDevice, reveal, inSearch }) {
-  const { id, path, dir } = chosen;
+  const { id, path } = chosen;
+  const dir = row?.dir ?? chosen.dir;
   const folder = state.folders.find((one) => one.id === id);
   const [info, setInfo] = useState(null);
   const [error, setError] = useState('');

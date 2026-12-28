@@ -128,7 +128,7 @@ func main() {
 		Linux:    application.LinuxOptions{ApplicationID: "io.syncshell.desktop.replay"},
 	})
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title: "Syncshell", Width: 1080, Height: 680, MinWidth: 860, MinHeight: 480, URL: "/", CSS: still,
+		Title: "Syncshell", Width: 1080, Height: 680, MinWidth: 860, MinHeight: 480, URL: "/", CSS: still, Linux: application.LinuxWindow{WebviewGpuPolicy: application.WebviewGpuPolicyNever},
 	})
 	if service.real != nil {
 		go func() {

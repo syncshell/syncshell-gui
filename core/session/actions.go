@@ -239,7 +239,7 @@ func addFolder(ctx context.Context, client *syncthing.Client, state State, args 
 			delete(folder, "versioning")
 		}
 	}
-	if err := needsPassword(state, args, folder["type"] == "receiveencrypted"); err != nil {
+	if err := needsPassword(state, args, folder); err != nil {
 		return err
 	}
 	return client.Add(ctx, syncthing.Folders, folder)
@@ -261,11 +261,12 @@ func editFolder(ctx context.Context, client *syncthing.Client, state State, args
 	if err != nil {
 		return err
 	}
-	if err := needsPassword(state, args, folder["type"] == "receiveencrypted"); err != nil {
+	current, _ := folder["devices"].([]any)
+	folder["devices"] = members(current, args.Share, args.Unshare)
+	if err := needsPassword(state, args, folder); err != nil {
 		return err
 	}
-	current, _ := folder["devices"].([]any)
-	changes := map[string]any{"devices": members(current, args.Share, args.Unshare)}
+	changes := map[string]any{"devices": folder["devices"]}
 	if args.Name != "" {
 		changes["label"] = args.Name
 	}
@@ -275,8 +276,15 @@ func editFolder(ctx context.Context, client *syncthing.Client, state State, args
 // needsPassword refuses to share where only encrypted data may go, or arrives.
 // Syncthing would take it, and then drop the connection to that device again and
 // again, or quietly not share the folder.
-func needsPassword(state State, args Args, encrypted bool) error {
-	for _, id := range args.Share {
+func needsPassword(state State, args Args, folder map[string]any) error {
+	encrypted := folder["type"] == "receiveencrypted"
+	devices, _ := folder["devices"].([]any)
+	for _, entry := range devices {
+		member, _ := entry.(map[string]any)
+		id, _ := member["deviceID"].(string)
+		if member["encryptionPassword"] != "" || !slices.Contains(args.Share, id) {
+			continue // it has one, or nobody asked for it now
+		}
 		for _, request := range state.Requests {
 			if request.FolderID != args.ID || request.DeviceID != id {
 				continue

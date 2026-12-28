@@ -26,7 +26,7 @@ const (
 	pulseInterval = 3 * time.Second
 	pulseTimeout  = 5 * time.Second
 	reloadDelay   = 250 * time.Millisecond
-	eventPause    = 100 * time.Millisecond // events come in bursts
+	eventPause    = 250 * time.Millisecond // events come in bursts, and each state costs the page some work
 	loadPause     = 250 * time.Millisecond // until a slow load shows what it has, then twice as long
 	retryDelay    = time.Second
 )

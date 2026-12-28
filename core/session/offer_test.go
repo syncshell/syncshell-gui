@@ -75,6 +75,14 @@ func TestNothingIsSharedWithoutThePasswordItNeeds(t *testing.T) {
 			s := &session.Session{ConfigPath: fakes.serve(t, fake)}
 			go s.Run(t.Context())
 			time.Sleep(2 * time.Second)
+			for id := range fake.folders { // it still counts when it is dismissed
+				gone, _ := json.Marshal(session.Args{ID: id, DeviceID: phone})
+				if err := s.Do(t.Context(), "request.dismiss", gone); err != nil {
+					t.Fatal(err)
+				}
+			}
+			time.Sleep(2 * time.Second)
+			fake.writes = nil
 			args, _ := json.Marshal(one.args)
 			err := s.Do(t.Context(), one.action, args)
 			if (err == nil) != (one.want == "") || err != nil && !strings.Contains(err.Error(), one.want) {

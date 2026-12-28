@@ -230,8 +230,8 @@ func addFolder(ctx context.Context, client *syncthing.Client, state State, args 
 	}
 	folder["id"], folder["label"], folder["path"] = args.ID, args.Name, args.Path
 	folder["devices"] = members(nil, append([]string{state.Self.ID}, args.Share...), nil)
-	for _, request := range state.Requests {
-		if request.encrypted && request.FolderID == args.ID && slices.Contains(args.Share, request.DeviceID) {
+	for _, id := range args.Share {
+		if state.offers[share{args.ID, id}].ReceiveEncrypted {
 			// The same as in the Web UI. As a plain folder, it would break the
 			// connection to that device for all other folders, too.
 			folder["type"], folder["ignorePerms"], folder["fsWatcherEnabled"] = "receiveencrypted", true, false
@@ -288,22 +288,17 @@ func needsPassword(state State, args Args, folder map[string]any) error {
 		if member["encryptionPassword"] != "" || !slices.Contains(args.Share, id) {
 			continue // it has one, or nobody asked for it now
 		}
-		for _, request := range state.Requests {
-			if request.FolderID != args.ID || request.DeviceID != id {
-				continue
-			}
-			if request.expects && !encrypted {
-				return errors.New(request.DeviceName + " may only have this folder encrypted. Share it in the Web UI, which asks for the password")
-			}
-			if request.encrypted && !encrypted {
-				return errors.New(request.DeviceName + " sends this folder encrypted, but yours is not")
-			}
-			if encrypted && !request.encrypted && !request.expects {
-				return errors.New(request.DeviceName + " sends this folder as it is, but yours is encrypted")
-			}
-		}
+		offer, offered := state.offers[share{args.ID, id}]
 		for _, device := range state.Devices {
-			if device.ID == id && device.untrusted && !encrypted {
+			switch {
+			case device.ID != id:
+			case offer.RemoteEncrypted && !encrypted:
+				return errors.New(device.Name + " may only have this folder encrypted. Share it in the Web UI, which asks for the password")
+			case offer.ReceiveEncrypted && !encrypted:
+				return errors.New(device.Name + " sends this folder encrypted, but yours is not")
+			case offered && encrypted && !offer.ReceiveEncrypted && !offer.RemoteEncrypted:
+				return errors.New(device.Name + " sends this folder as it is, but yours is encrypted")
+			case device.untrusted && !encrypted:
 				return errors.New(device.Name + " is marked as untrusted. Share it in the Web UI, which asks for the password")
 			}
 		}

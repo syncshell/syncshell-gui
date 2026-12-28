@@ -30,6 +30,7 @@ func (d *data) view(now time.Time) State {
 		Self:       Self{ID: d.System.MyID, Name: d.deviceName(d.System.MyID)},
 		FolderRoot: d.folderRoot(),
 		Requests:   d.requests(now),
+		offers:     d.remember(),
 		Notices:    d.notices(now),
 		Transfers:  d.transferList(),
 		Changes:    d.changeList(now),
@@ -307,6 +308,20 @@ func (d *data) notices(now time.Time) []Notice {
 	return notices
 }
 
+// remember keeps what an offer said after it is gone: the folder can still be
+// shared with that device in a form.
+func (d *data) remember() map[share]syncthing.FolderOffer {
+	offers := map[share]syncthing.FolderOffer{}
+	maps.Copy(offers, d.offers)
+	for folder, pending := range d.PendingFolders {
+		for device, offer := range pending.OfferedBy {
+			offers[share{folder, device}] = offer
+		}
+	}
+	d.offers = offers
+	return offers
+}
+
 func (d *data) requests(now time.Time) []Request {
 	requests := []Request{}
 	for id, offer := range d.PendingDevices {
@@ -330,7 +345,7 @@ func (d *data) requests(now time.Time) []Request {
 			requests = append(requests, Request{
 				Key: "folder:" + deviceID + ":" + folderID, Kind: "folder",
 				DeviceID: deviceID, DeviceName: d.deviceName(deviceID),
-				FolderID: folderID, Label: label, Known: known, encrypted: offer.ReceiveEncrypted, expects: offer.RemoteEncrypted,
+				FolderID: folderID, Label: label, Known: known,
 				Title:  d.deviceName(deviceID) + " wants to share \"" + label + "\"",
 				Detail: detail,
 			})

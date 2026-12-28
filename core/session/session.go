@@ -252,9 +252,10 @@ type data struct {
 	previous   syncthing.Connections // for the transfer rates
 	status     map[string]folderState
 	completion map[share]syncthing.Completion
-	transfers  map[string]map[string]transfer // folder, path
-	changes    []syncthing.Event              // oldest first
-	early      bool                           // only the names are there yet
+	transfers  map[string]map[string]transfer  // folder, path
+	changes    []syncthing.Event               // oldest first
+	offers     map[share]syncthing.FolderOffer // the last ones, also if they are gone
+	early      bool                            // only the names are there yet
 }
 
 type folderState struct {

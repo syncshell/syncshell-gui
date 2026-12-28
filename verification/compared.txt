@@ -16,8 +16,8 @@ b00f8a71cda3 Link data.load
 7419562e5f7f Link data.forget
 ac7bef0ad919 Link Session.publish
 e505332906a7 Link Session.update
-3279b9d421c8 Offer data.requests
-34de5178b39d Offer addFolder
+99d49ba9a7a0 Offer data.requests
+4fb5ae06f383 Offer addFolder
 d119f370b1ba Offer editFolder
 533febe0228e Offer members
 8baad5fecb7a Offer ignore

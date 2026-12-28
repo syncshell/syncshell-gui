@@ -84,6 +84,7 @@ progress::-webkit-progress-value { background: var(--info); transition: width 0.
 .menu.at { position: fixed; margin: 0; }
 .menu.at button { display: flex; justify-content: space-between; align-items: baseline; gap: 24px; }
 .nav { display: flex; justify-content: space-between; background: none; padding: 7px 10px; text-align: left; }
+@media (max-height: 539px) { .nav { padding-block: 5px; } }
 .nav:hover, .nav[aria-current='true'] { background: var(--raised); }
 .badge { background: var(--accent); color: var(--onAccent); border-radius: 9px; padding: 0 7px; font-size: var(--small); }
 .connection { margin-top: auto; padding: 0 6px; display: grid; gap: 6px; }
@@ -92,6 +93,8 @@ button.attention { background: var(--error); color: var(--bg); font-weight: 600;
 .stale button.attention { background: var(--muted); }
 .connection hr { margin: 0; }
 .rates { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 2px 6px; padding: 0 10px; }
+.rates.gone { visibility: hidden; } /* the pages below keep their place */
+@media (max-height: 539px) { .rates.gone, .rates.gone + hr { display: none; } } /* the error needs it */
 .rates svg { color: var(--accent); }
 .rates > :nth-child(3n) { text-align: right; }
 /* In step with the logo: there and back in half of its round, also with 10 pictures a second. */

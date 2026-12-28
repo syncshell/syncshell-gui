@@ -239,7 +239,7 @@ function Sidebar({ state, page, open, run, setDialog, narrow, setNarrow, back, f
       {!narrow && (
         <>
           <Logo moving={connection.online && (connection.receiving || connection.sending)} />
-          <small class="rates" style={{ visibility: connection.online ? 'visible' : 'hidden' }}>
+          <small class={connection.online ? 'rates' : 'rates gone'}>
             <Rate icon={ArrowDown} label="Down" value={connection.down} moving={connection.receiving} />
             <Rate icon={ArrowUp} label="Up" value={connection.up} moving={connection.sending} />
           </small>

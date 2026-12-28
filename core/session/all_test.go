@@ -175,13 +175,22 @@ func TestANewMemberGetsNothingFromARemovedOne(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	api("PATCH", map[string]any{"devices": []member{{DeviceID: world.Laptop.ID}, {server, "secret", server}}}, nil)
+	// Syncthing sorts the members by ID and gives a new one what was in its place.
+	// IDs are random here, so both of the old ones have something to take over.
+	api("PATCH", map[string]any{"devices": []member{{world.Laptop.ID, "own", server}, {server, "secret", server}}}, nil)
+	api("GET", nil, &folder)
+	for _, one := range folder.Devices {
+		if one.EncryptionPassword == "" || one.IntroducedBy == "" {
+			t.Fatalf("nothing to take over: %+v", folder.Devices)
+		}
+	}
+	folder.Devices = nil
 	l.do("folder.edit", session.Args{ID: "documents", Share: []string{phone}, Unshare: []string{server}})
 	api("GET", nil, &folder)
 	found := false
 	for _, one := range folder.Devices {
 		found = found || one.DeviceID == phone
-		if one.DeviceID == server || one.EncryptionPassword != "" || one.IntroducedBy != "" {
+		if one.DeviceID == server || one.DeviceID == phone && (one.EncryptionPassword != "" || one.IntroducedBy != "") {
 			t.Errorf("member = %+v", one)
 		}
 	}

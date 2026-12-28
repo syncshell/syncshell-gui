@@ -115,6 +115,10 @@ export function Menu({ at, close, children }) {
       removeEventListener('keydown', onKeyDown, true);
     };
   }, []);
+  useLayoutEffect(() => { // near an edge it moves into the window
+    const { right, bottom } = box.current.getBoundingClientRect();
+    if (at) box.current.style.translate = `${Math.min(0, innerWidth - right - 8)}px ${Math.min(0, innerHeight - bottom - 8)}px`;
+  }, []);
   return <div class={at ? 'menu at' : 'menu'} role="menu" ref={box} style={at && { left: at.x, top: at.y }}>{children}</div>;
 }
 

@@ -64,7 +64,8 @@ type Connection struct {
 	WebURL string `json:"webURL"`
 	Down   string `json:"down"`
 	Up     string `json:"up"`
-	// Whether Down and Up are more than nothing.
+	// Where data goes. Every transfer has a little traffic the other way, which
+	// does not count.
 	Receiving bool `json:"receiving"`
 	Sending   bool `json:"sending"`
 }

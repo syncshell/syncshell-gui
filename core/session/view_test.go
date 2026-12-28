@@ -163,4 +163,12 @@ func TestTheLogoMovesWithDownAndUp(t *testing.T) {
 	if now := d.view(at).Connection; now.Receiving || !now.Sending || now.Up != "100 B/s" {
 		t.Errorf("with something going up: %+v", now)
 	}
+	d.Connections = read(35, 3005, at.Add(3*time.Second))
+	if now := d.view(at).Connection; now.Receiving || !now.Sending || now.Down != "10 B/s" {
+		t.Errorf("an upload with its answers: %+v", now)
+	}
+	d.Connections = read(605, 3005, at.Add(3*time.Second))
+	if now := d.view(at).Connection; !now.Receiving || !now.Sending {
+		t.Errorf("both ways: %+v", now)
+	}
 }

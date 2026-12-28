@@ -20,11 +20,12 @@ import (
 
 // view puts everything the session knows into final words.
 func (d *data) view(now time.Time) State {
+	in, out := d.speed(down, ""), d.speed(up, "")
 	state := State{
 		Connection: Connection{
 			Online: true, WebURL: d.webURL,
 			Down: d.rate(down, ""), Up: d.rate(up, ""),
-			Receiving: d.speed(down, "") >= 1, Sending: d.speed(up, "") >= 1,
+			Receiving: in >= max(1, out/20), Sending: out >= max(1, in/20),
 		},
 		Self:       Self{ID: d.System.MyID, Name: d.deviceName(d.System.MyID)},
 		FolderRoot: d.folderRoot(),

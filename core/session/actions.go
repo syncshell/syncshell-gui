@@ -4,7 +4,6 @@
 package session
 
 import (
-	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/json"
@@ -344,7 +343,7 @@ func addDevice(ctx context.Context, client *syncthing.Client, state State, args 
 	if err != nil {
 		return err
 	}
-	device["deviceID"], device["name"] = id, cmp.Or(args.Name, shortID(id))
+	device["deviceID"], device["name"] = id, args.Name // without one, it gets its own name when it connects
 	return client.Add(ctx, syncthing.Devices, device)
 }
 

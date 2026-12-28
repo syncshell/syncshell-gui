@@ -725,7 +725,8 @@ def inside(app, world, shots):
     App.click("entry", "Search all files")
     keys("nothing like it")
     wait("nothing found", lambda: App.says("No file has a name like this"))
-    assert opens(), "it still is one while the search hides it"
+    App.click("button", "Open Folder")
+    wait("no file is opened as a folder", lambda: (world / "opened").read_text().rstrip().endswith("laptop/Documents"))
     keys("-k", "Escape")
 
     page(5)
@@ -913,11 +914,21 @@ def inside(app, world, shots):
     wait("a wrong number stays, and cannot be saved", lambda: App.holds("3.5") and App.find("button", "Save", enabled=False), 3)
     laptop.request("PATCH", "config/options", {"maxSendKbps": 4242})  # somebody else, meanwhile
     App.click("page tab", "General")
-    App.click("check box", "Open the Web UI when Syncthing starts")
+    time.sleep(0.5)
+    assert App.holds("3.5"), "it would be lost with its tab"
+    App.click("check box", "Limit in the local network, too")  # nothing moves under the mouse
     old = laptop.get("config/options")
     App.click("button", "Save")
+    time.sleep(0.5)
+    assert laptop.get("config/options") == old, "saved beside a wrong number"
+    App.click("entry", "Outgoing limit")
+    replace("77")
+    App.click("page tab", "General")
+    App.click("check box", "Open the Web UI when Syncthing starts")
+    App.click("button", "Save")
     wait("the other setting saved, too", lambda: laptop.get("config/options")["startBrowser"] != old["startBrowser"])
-    assert laptop.get("config/options")["maxSendKbps"] == 4242, "what cannot be saved undid the change of somebody else"
+    now = laptop.get("config/options")
+    assert now["maxSendKbps"] == 77 and now["limitBandwidthInLan"] != old["limitBandwidthInLan"], "the rest"
 
     # Syncthing takes the first part and refuses the second one: a password has at most 72 letters.
     App.click(menu, "Menu")

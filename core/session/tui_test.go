@@ -155,7 +155,7 @@ func TestOpenAFile(t *testing.T) {
 	for name, script := range map[string]string{
 		"bin/gio":      `case "$2" in *.txt) echo "gio $*" >> "$SEEN";; *) exit 2;; esac`,
 		"bin/xdg-open": `echo "xdg-open $*" >> "$SEEN"`,
-		"f/note.txt":   "", "f/index": "", "f/app.desktop": "",
+		"f/note.txt":   "", "f/index": "", "f/app.desktop": "", "f/sub/x": "",
 	} {
 		path := filepath.Join(root, name)
 		_ = os.MkdirAll(filepath.Dir(path), 0o700)
@@ -170,6 +170,8 @@ func TestOpenAFile(t *testing.T) {
 		{"note.txt", "gio open " + folder + "/note.txt", ""},
 		{"index", "xdg-open " + folder, "No program is set"}, // never to a browser
 		{"app.desktop", "xdg-open " + folder, ""},            // never as a program
+		{"note.txt/", "xdg-open " + folder, ""},              // a directory was meant, and it was one
+		{"sub/", "xdg-open " + folder + "/sub", ""},
 	} {
 		err := open(state, Question{ID: "f", Path: one.path})
 		if (err == nil) != (one.says == "") || err != nil && !strings.Contains(err.Error(), one.says) {

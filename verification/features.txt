@@ -102,7 +102,7 @@ A start a Syncthing that never ran | G1 G5 G9
 
 B open files | G2
   files.jsx openFile(id, path) = TestOpenAFile
-  files.jsx openFile(id, dir ? path : above(path)) = TestOpenAFile
+  files.jsx openFile(id, folderOf(path, dir)) = TestOpenAFile
   lists.jsx openFile(id, '') = TestOpenAFile
   pages.jsx openChange(one, event) = TestOpenAFile
   pages.jsx openFile(one.folder, one.current.path) = TestOpenAFile
@@ -166,8 +166,8 @@ C move and look | G8 G11
   pages.jsx setShown((old) => old.filter((one) => one !== card)) = closed
   parts.jsx close
   settings.jsx close
-  settings.jsx setTab(one) = another tab
-  settings.jsx Change setTab(target.value)
+  settings.jsx leave(one) = another tab
+  settings.jsx Change leave(target.value, target)
   divider.jsx PointerDown onPointerDown = a wider list
   divider.jsx DblClick reset = a double click puts it back
   files.jsx DblClick (row.dir ? toggle(row) : openFile(row.id, row.path))

@@ -5,11 +5,15 @@ package session_test
 
 import (
 	"encoding/json"
+	"fmt"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
 
+	"github.com/syncshell/syncshell-gui/core/fixture"
 	"github.com/syncshell/syncshell-gui/core/session"
 )
 
@@ -109,4 +113,31 @@ func TestANewDeviceKeepsTheNameItHas(t *testing.T) {
 			t.Errorf("name = %q", name)
 		}
 	})
+}
+
+// The same with real Syncthings: a server that stores a folder encrypted offers
+// it to somebody who has it as it is.
+func TestARealServerExpectsThePassword(t *testing.T) {
+	const port = 19080
+	world, l := start(t, port)
+	post := func(d *fixture.Daemon, path string, body object) {
+		if err := d.API(t.Context(), "POST", path, body, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	laptop, server, phone := world.Laptop, world.Server, world.Phone
+	mine := func(d *fixture.Daemon, kind string, members ...any) object {
+		return object{"id": "mine", "label": "Mine", "path": filepath.Join(d.Root, "Mine"), "type": kind, "devices": members}
+	}
+	id := func(d *fixture.Daemon) object { return object{"deviceID": d.ID} }
+	at := func(port int) []string { return []string{fmt.Sprintf("tcp://127.0.0.1:%d", port)} }
+	post(server, "config/devices", object{"deviceID": phone.ID, "name": "phone", "addresses": at(port + 5)})
+	post(phone, "config/devices", object{"deviceID": server.ID, "name": "server", "addresses": at(port + 4)})
+	post(phone, "config/folders", mine(phone, "sendreceive", id(phone), object{"deviceID": server.ID, "encryptionPassword": "secret"}))
+	post(server, "config/folders", mine(server, "receiveencrypted", id(server), id(phone), id(laptop)))
+	post(laptop, "config/folders", mine(laptop, "sendreceive", id(laptop)))
+	l.wait("the server's offer", func(s session.State) bool {
+		return slices.ContainsFunc(s.Requests, func(one session.Request) bool { return one.FolderID == "mine" && one.Known })
+	})
+	l.refused("may only have this folder encrypted", "folder.edit", session.Args{ID: "mine", Share: []string{server.ID}})
 }

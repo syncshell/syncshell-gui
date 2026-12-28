@@ -22,7 +22,7 @@ d119f370b1ba Offer editFolder
 533febe0228e Offer members
 8baad5fecb7a Offer ignore
 bd8989fbcfd1 Offer main.jsx:accept
-600734cc1599 Offer forms.jsx:FolderForm
+282ae460e521 Offer forms.jsx:FolderForm
 6f17bc5f8487 FirstStart Session.firstStart
 ba32f3df66c0 FirstStart Session.startFirst
 66c914f89974 FirstStart startSyncthing

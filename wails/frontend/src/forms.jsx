@@ -82,8 +82,9 @@ export function DeviceForm({ form, state, online, save, close }) {
   const offer = form.request;
   const [id, setID] = useState(offer?.deviceID ?? '');
   const [name, setName] = useState(device?.name ?? offer?.deviceName ?? '');
+  const [was] = useState(name); // somebody else may rename it meanwhile
   const submit = () => (device
-    ? save('device.rename', { id: device.id, name })
+    ? name === was ? close() : save('device.rename', { id: device.id, name })
     : save('device.add', { id, name }));
   return (
     <Frame title={device ? `Rename ${device.name}` : 'Add Device'}

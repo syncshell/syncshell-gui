@@ -200,7 +200,8 @@ func addFolder(ctx context.Context, client *syncthing.Client, state State, args 
 		random := strings.ToLower(rand.Text()) // letters and digits, as in the Web UI
 		args.ID = random[:5] + "-" + random[5:10]
 	}
-	if !filepath.IsAbs(args.Path) && !strings.HasPrefix(args.Path, "~") {
+	home := args.Path == "~" || strings.HasPrefix(args.Path, "~/") || strings.HasPrefix(args.Path, `~\`)
+	if !filepath.IsAbs(args.Path) && !home {
 		return errors.New("Enter the full path of the directory") // Syncthing would take it and fail
 	}
 	// The form proposes a location by name. An offer named "." must not share the

@@ -149,6 +149,25 @@ func TestConflictGetsItsNameBack(t *testing.T) {
 	}
 }
 
+// A space at the start makes it another file, not a typing mistake.
+func TestTheRightCopyGetsItsNameBack(t *testing.T) {
+	world, l := start(t, 19060)
+	world.Phone.Stop()
+	l.wait("a quiet world", synced)
+	here, copy := world.Laptop.Files(), "plan.sync-conflict-20261226-101112-ABCDEFG.txt"
+	for name, text := range map[string]string{copy: "without", " " + copy: "with"} {
+		if err := os.WriteFile(filepath.Join(here, name), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	l.do("conflict.restore", session.Args{ID: "documents", Path: " " + copy})
+	for name, want := range map[string]string{" plan.txt": "with", copy: "without"} {
+		if text, _ := os.ReadFile(filepath.Join(here, name)); string(text) != want {
+			t.Errorf("%q has %q", name, text)
+		}
+	}
+}
+
 func TestSettingsAndLogs(t *testing.T) {
 	world, l := start(t, 18850+20)
 	world.Phone.Stop()

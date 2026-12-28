@@ -51,7 +51,7 @@ func (s *Session) Do(ctx context.Context, action string, raw json.RawMessage) er
 			return err
 		}
 	}
-	args.ID, args.Name, args.Path = strings.TrimSpace(args.ID), strings.TrimSpace(args.Name), strings.TrimSpace(args.Path)
+	args.Name = strings.TrimSpace(args.Name) // but no ID and no path: with a space it is another one
 	s.mu.Lock()
 	client, state := s.client, s.state
 	s.mu.Unlock()
@@ -196,6 +196,7 @@ func ignore(ctx context.Context, client *syncthing.Client, state State, args Arg
 
 // addFolder adds a new folder or, with an ID, accepts an offered one.
 func addFolder(ctx context.Context, client *syncthing.Client, state State, args Args) error {
+	args.Path = strings.TrimSpace(args.Path) // typed
 	if args.ID == "" {
 		random := strings.ToLower(rand.Text()) // letters and digits, as in the Web UI
 		args.ID = random[:5] + "-" + random[5:10]
@@ -295,7 +296,7 @@ func rescan(ctx context.Context, client *syncthing.Client, id string) error {
 }
 
 func addDevice(ctx context.Context, client *syncthing.Client, state State, args Args) error {
-	id, err := client.NormalizeDeviceID(ctx, args.ID)
+	id, err := client.NormalizeDeviceID(ctx, strings.TrimSpace(args.ID))
 	if err != nil {
 		return err
 	}

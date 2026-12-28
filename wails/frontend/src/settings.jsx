@@ -210,11 +210,19 @@ A Web UI that something else serves is opened by its address.`} /></div>
 }
 
 // Typed text is no value yet: "0." is not a number, and a list ends with a comma
-// while it grows. So the field shows the text until it is left.
+// while it grows. So the field shows the text until it is left, and if it is
+// wrong, longer.
 function Typed({ value, take, ...rest }) {
   const [text, setText] = useState(null);
-  return <input {...rest} value={text ?? value} onBlur={() => setText(null)}
-    onInput={({ target }) => { setText(target.value); take(target.value, target.validity.valid); }} />;
+  const [wrong, setWrong] = useState('');
+  return (
+    <>
+      <input {...rest} value={text ?? value}
+        onBlur={({ target }) => { setWrong(target.validationMessage); if (target.validity.valid) setText(null); }}
+        onInput={({ target }) => { setText(target.value); setWrong(''); take(target.value, target.validity.valid); }} />
+      {wrong && <span class="error" role="alert">{wrong}</span>}
+    </>
+  );
 }
 
 // The kind of field follows from the value. was is the saved one.
@@ -231,7 +239,7 @@ function Setting({ of, value, was, set, edited }) {
           {of.type.map((one) => <option key={one}>{one}</option>)}
         </select>
       ) : typeof value === 'number' ? (
-        <Typed type="number" step={of.path && !of.inner ? 1 : 'any'} min={of.path && 0} required value={value}
+        <Typed type="number" step={of.inner ? 'any' : 1} min={of.path && 0} required value={value}
           take={(text, valid) => set(valid ? Number(text) : undefined)} />
       ) : Array.isArray(value) ? (
         <Typed value={value.join(', ')} spellcheck={false} take={(text) => {

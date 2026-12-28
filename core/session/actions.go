@@ -225,7 +225,7 @@ func addFolder(ctx context.Context, client *syncthing.Client, state State, args 
 	folder["id"], folder["label"], folder["path"] = args.ID, args.Name, args.Path
 	folder["devices"] = members(nil, append([]string{state.Self.ID}, args.Share...), nil)
 	for _, request := range state.Requests {
-		if request.encrypted && request.FolderID == args.ID {
+		if request.encrypted && request.FolderID == args.ID && slices.Contains(args.Share, request.DeviceID) {
 			// The same as in the Web UI. As a plain folder, it would break the
 			// connection to that device for all other folders, too.
 			folder["type"], folder["ignorePerms"], folder["fsWatcherEnabled"] = "receiveencrypted", true, false

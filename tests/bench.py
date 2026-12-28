@@ -7,7 +7,10 @@ usage: headless.sh <new directory> python3 bench.py <results.jsonl> <app> <comma
 
 The clock runs from the click of a virtual mouse to the picture on the screen,
 as the compositor shows it. So it includes everything the app does, and nothing
-inside the app has to be changed or trusted. Method: rex/notes.
+inside the app has to be changed or trusted.
+
+SIZE=1920x1200 is a larger window. Look at it, too: scrolling that is smooth in
+a small one can stutter there. Only for our own app.
 """
 
 import itertools
@@ -239,8 +242,14 @@ def memory(pid):
 
 
 def main():
+    global SCREEN
     out, name, *command = sys.argv[1:]
     app, busy = APPS[name], os.environ.get("BUSY")  # the fixture's directory
+    if size := os.environ.get("SIZE"):
+        subprocess.run(["swaymsg", f"output {OUTPUT} resolution {size}"], check=True, stdout=subprocess.DEVNULL)
+        SCREEN = width, height = tuple(map(int, size.split("x")))
+        app = {**app, "area": (190, 0, width - 190, height)}
+        time.sleep(0.5)
     result = {"app": name, "busy": bool(busy), "load": os.getloadavg()[0], "start": []}
     for _ in range(int(os.environ.get("STARTS", 4))):
         process, times = starting(command, app)

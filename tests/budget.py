@@ -27,6 +27,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+from bench import cpu, family, memory  # noqa: E402
+
 FOLDERS, STARTS = int(os.environ.get("FOLDERS", 100)), int(os.environ.get("STARTS", 10))
 LATE, IDLE = os.environ.get("LATE", "0ms"), float(os.environ.get("IDLE", 30))
 SCREEN = (1200, 760)
@@ -95,24 +97,6 @@ def requests(directory):
     return [(float(line.split()[1]) - offset, line.split(" ", 2)[2]) for line in lines]
 
 
-def family(pid):
-    found = [pid]
-    for one in found:
-        for task in Path(f"/proc/{one}/task").glob("*/children"):
-            found += map(int, task.read_text().split())
-    return found
-
-
-def cpu(pid):
-    fields = [Path(f"/proc/{one}/stat").read_text().rsplit(")", 1)[1].split() for one in family(pid)]
-    return sum(int(one[11]) + int(one[12]) for one in fields) / os.sysconf("SC_CLK_TCK")
-
-
-def memory(pid):
-    lines = "".join(Path(f"/proc/{one}/smaps_rollup").read_text() for one in family(pid))
-    return sum(int(line.split()[1]) for line in lines.splitlines() if line.startswith("Pss:")) / 1024
-
-
 def standin(program, directory):
     directory.mkdir(parents=True)
     process = subprocess.Popen([program, "-folders", str(FOLDERS), "-late", LATE, "-dir", directory], stdout=subprocess.PIPE, text=True)
@@ -142,7 +126,7 @@ def one_start(build, program, directory, idle):
         "requests to first name": sum(stamp < result["first name ms"] for stamp, name in asked if "system/connections" not in name),
         "requests to complete": len([1 for stamp, name in asked if "system/connections" not in name]),
         "pictures to complete": sum(stamp <= done for stamp, _ in frames), "CPU s to complete": round(used, 2),
-        "processes": len(family(app.pid)), "memory MB": round(memory(app.pid)),
+        "processes": len(family(app.pid)), "memory MB": memory(app.pid)[0],
     }
     if idle:
         recorder.sleep(5)  # the scroll bar fades out, once

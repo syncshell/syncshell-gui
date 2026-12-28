@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -229,7 +230,7 @@ func (s *Session) exceptions(ctx context.Context, client *syncthing.Client, id, 
 	if err != nil {
 		return found, err
 	}
-	page := url.Values{"folder": {id}, "page": {"1"}, "perpage": {"2000"}}
+	page := url.Values{"folder": {id}, "page": {"1"}, "perpage": {strconv.Itoa(listLimit)}}
 	if status.NeedTotalItems > 0 {
 		var need syncthing.Need
 		if err := client.Get(ctx, "db/need", page, &need); err != nil {

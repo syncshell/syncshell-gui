@@ -58,11 +58,9 @@ func Follow(done <-chan struct{}, changed func(*Theme)) {
 	var last time.Time
 	for {
 		if about, err := os.Stat(path()); err == nil && !about.ModTime().Equal(last) {
-			if source, err := os.ReadFile(path()); err == nil {
-				if theme := parse(string(source)); theme != nil {
-					last = about.ModTime()
-					changed(theme)
-				}
+			if theme := Now(); theme != nil {
+				last = about.ModTime()
+				changed(theme)
 			}
 		}
 		select {

@@ -271,7 +271,7 @@ def inside(app, world, shots):
     wait("folder up to date", lambda: App.find("list item", "Documents Up to Date"))
     for role, name, left in (("state of all", "Up to Date", 0), ("state", "Up to Date", DETAILS), ("member", "server", DETAILS)):
         wait(f"readable: {role}", lambda: any(
-            one[2] == name and one[1] != "list item" and one[3][0] >= left and (left or one[3][0] < 190)
+            one[2] == name and one[1] != "list item" and one[3][0] >= left and (left or one[3][0] < 170)
             for one in App.nodes()))
     shot(shots, "1-folders")
 
@@ -529,9 +529,9 @@ def inside(app, world, shots):
         return App.find(role, name)[0]
 
     before = left_of("button", "Pause All Folders")
-    drag(511, 611)
+    drag(491, 591)
     wait("a wider list", lambda: 95 <= left_of("button", "Pause All Folders") - before <= 105)
-    drag(611, 1190)
+    drag(591, 1190)
     wait("the details keep their space", lambda: App.find("button", "Pause", DETAILS)[0] < 960)
     end = App.find("button", "Add")
     edge = end[0] + end[2] + 14

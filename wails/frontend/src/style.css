@@ -2,7 +2,7 @@
 /* All sizes of letters there are: for titles, for text and for what is beside it. */
 :root {
   --large: 16px; --normal: 14px; --small: 12px;
-  --sidebar-width: 190px; --list-width: 320px; --about-width: clamp(300px, 35vw, 480px);
+  --sidebar-width: 170px; --list-width: 320px; --about-width: clamp(300px, 35vw, 480px);
   font: var(--normal)/1.45 system-ui, sans-serif; color: var(--text); background: var(--bg);
 }
 body { margin: 0; user-select: none; cursor: default; }

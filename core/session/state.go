@@ -130,6 +130,7 @@ type Folder struct {
 	Bytes    string      `json:"bytes"`
 	Need     string      `json:"need"`
 	Error    string      `json:"error"`
+	Failed   int         `json:"failed"` // files; Errors has the first ones
 	Errors   []PathError `json:"errors"`
 	LastScan string      `json:"lastScan"`
 	Shares   []Share     `json:"shares"`

@@ -40,6 +40,7 @@ function Problems({ state, close, openFolder }) {
                 <ul>{files.map(({ path }) => <li key={path}>{path}</li>)}</ul>
               </div>
             ))}
+            {folder.failed > folder.errors.length && <p>And {folder.failed - folder.errors.length} more.</p>}
           </section>
         );
       })}

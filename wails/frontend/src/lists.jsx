@@ -175,7 +175,7 @@ function FolderDetails({ folder, online, run, setForm, openDevice, setDialog, op
       {folder.error && <p class="error">{folder.error}</p>}
       {folder.errors.length > 0 && (
         <Button kind="link error" onClick={() => setDialog({ name: 'problems' })}>
-          {folder.errors.length === 1 ? '1 file' : `${folder.errors.length} files`} failed: {folder.errors[0].error}
+          {folder.failed === 1 ? '1 file' : `${folder.failed} files`} failed: {folder.errors[0].error}
         </Button>
       )}
       <Facts rows={[

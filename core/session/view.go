@@ -129,7 +129,7 @@ func (d *data) folder(folder syncthing.Folder, now time.Time) Folder {
 		Type: folderType(folder.Type), Paused: folder.Paused,
 		Status: folderStatus(folder, state.FolderStatus),
 		Error:  cmp.Or(state.Error, state.WatchError),
-		Errors: []PathError{}, Shares: []Share{},
+		Failed: max(state.Errors, state.PullErrors), Errors: []PathError{}, Shares: []Share{},
 	}
 	if !known && !folder.Paused {
 		view.Status = loading

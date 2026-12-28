@@ -104,29 +104,3 @@ func folderSync(status Status, local string, scanned bool) Role {
 	}
 	return Success
 }
-
-// trouble counts what is wrong below a directory.
-type trouble struct{ failed, behind, changed int }
-
-func (t trouble) status() Status {
-	switch {
-	case t.failed > 0:
-		return Status{count(t.failed, "item") + " failed", Error}
-	case t.behind > 0:
-		return Status{count(t.behind, "item") + " out of sync", Warning}
-	}
-	return Status{count(t.changed, "item") + " changed only here", Warning}
-}
-
-func (t trouble) help() string {
-	var lines []string
-	for _, one := range []struct {
-		name  string
-		items int
-	}{{"Failed", t.failed}, {"Out of sync", t.behind}, {"Changed only here", t.changed}} {
-		if one.items > 0 {
-			lines = append(lines, one.name+": "+count(one.items, "item"))
-		}
-	}
-	return strings.Join(append(lines, "Open this directory to see where."), "\n")
-}

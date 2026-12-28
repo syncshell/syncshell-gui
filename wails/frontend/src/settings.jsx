@@ -87,9 +87,11 @@ export function Settings({ name, state, close, setNotice }) {
     setError('');
     const name = (id) => (advanced ? parts[id].label : places[id]);
     const done = [];
-    // The web access comes last, because Syncthing restarts it then.
+    // Those of this app come first, because they can be refused, and the web
+    // access last, because Syncthing restarts it then.
+    const order = { app: -1, gui: 1 };
     const all = Object.entries(changed).filter(([, values]) => Object.keys(values).length > 0);
-    for (const [id, values] of all.sort(([a], [b]) => (a === 'gui') - (b === 'gui'))) {
+    for (const [id, values] of all.sort(([a], [b]) => (order[a] ?? 0) - (order[b] ?? 0))) {
       const failed = await (id === 'app' ? act('app.settings', { values }) : act('config.patch', { id, values }));
       if (failed) {
         const text = done.length ? `Saved: ${done.join(', ')}. Not saved: ${name(id)}. ${failed}` : failed;

@@ -203,9 +203,13 @@ func others(ctx context.Context, world *fixture.World) {
 	number, freezes := 0, 0
 	added := []string{}
 	do := func(method, path string, body any) { _ = world.Laptop.API(ctx, method, path, body, nil) }
+	var server map[string]any
+	_ = world.Laptop.API(ctx, "GET", "config/devices/"+world.Server.ID, nil, &server)
 	for ctx.Err() == nil {
 		time.Sleep(time.Duration(1000+rand.IntN(4000)) * time.Millisecond)
-		number++
+		if number++; number%4 == 0 { // or there is nothing left to do with devices
+			do("POST", "config/devices", server)
+		}
 		switch rand.IntN(11) {
 		case 0:
 			do("PATCH", "config/folders/documents", map[string]any{"label": fmt.Sprint("Theirs ", number)})

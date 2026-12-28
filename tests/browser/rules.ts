@@ -91,11 +91,14 @@ const lively = clicks.filter((one: any) => {
     && middle(at.y) >= box.y && middle(at.y) <= box.y + box.height);
 });
 // An open form or question is finished more often than chance would.
-const finish = extract((s) => Array.from(s.document.querySelectorAll('form button[type=submit]:not(:disabled), dialog footer button:not(:disabled), .list header button:not(:disabled), .details .actions button:not(:disabled), .card .actions button:not(:disabled)'))
+const finish = extract((s) => Array.from(s.document.querySelectorAll('.holder > button, .menu button:not(:disabled), dialog input, dialog select, form button[type=submit]:not(:disabled), dialog footer button:not(:disabled), .list header button:not(:disabled), .details .actions button:not(:disabled), .card .actions button:not(:disabled)'))
   .map((one) => ({ box: one.getBoundingClientRect(), fingerprint: getFingerprint(one) }))
   .filter(({ box }) => box.width > 0 && box.x >= 0 && box.y >= 0 && box.right <= s.window.innerWidth && box.bottom <= s.window.innerHeight)
   .map(({ box, fingerprint }) => ({ fingerprint, point: { x: box.x + box.width / 2, y: box.y + box.height / 2 } })));
-const decide = actions(() => finish.current.map((Click) => ({ Click } as any)));
+const save = extract((s) => Array.from(s.document.querySelectorAll('button[type=submit]:not(:disabled)')).slice(0, 1)
+  .map((one) => ({ box: one.getBoundingClientRect(), fingerprint: getFingerprint(one) })).filter(({ box }) => box.width > 0 && box.bottom <= s.window.innerHeight)
+  .map(({ box, fingerprint }) => ({ fingerprint, point: { x: box.x + box.width / 2, y: box.y + box.height / 2 } })));
+const decide = actions(() => [...finish.current, ...save.current, ...save.current].map((Click) => ({ Click } as any)));
 
 // The keys that keys.js knows, by their code.
 const plain = [13, 27, 32, 9, 37, 38, 39, 40, 33, 34, 35, 36, 71, 72, 74, 75, 76, 191];

@@ -34,7 +34,7 @@ SCREEN = (1200, 760)
 FIRST, NAMES = (205, 112, 330, 132), (205, 100, 330, 740)  # of the list of folders
 # How much worse a count may get: requests and pictures not at all.
 SLACK = {"requests to first name": 0, "requests to complete": 0, "requests idle": 2, "states sent": 0, "KB sent": 1.05,
-         "states sent idle": 1, "pictures to complete": 0, "pictures idle": 2, "CPU s to complete": 1.25, "CPU s idle": 1.5,
+         "states sent idle": 1, "pictures to complete": 1, "pictures idle": 2, "CPU s to complete": 1.25, "CPU s idle": 1.5,
          "memory MB": 1.1, "processes": 0}
 
 

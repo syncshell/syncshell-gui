@@ -40,7 +40,8 @@ export function FolderForm({ form, state, online, save, close }) {
   const before = folder?.shares.map(({ id }) => id) ?? (offer ? [offer.deviceID] : []);
   // Only what the user set, so it holds even if the sharing changes meanwhile.
   const [choices, setChoices] = useState({}); // device -> shared
-  const location = path ?? state.folderRoot + name.trim().replace(/[/\\]/g, '_');
+  // A name comes from another device. ".." would share what is above.
+  const location = path ?? state.folderRoot + name.trim().replace(/[/\\]/g, '_').replace(/^\.+$/, '_');
   const isShared = (id) => choices[id] ?? before.includes(id);
   const chosen = (shared) => Object.keys(choices).filter((id) => choices[id] === shared);
 

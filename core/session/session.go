@@ -6,6 +6,7 @@
 package session
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"reflect"
@@ -137,8 +138,8 @@ type eventBatch struct {
 
 // follow keeps the state current over one connection, until that fails.
 func (s *Session) follow(ctx context.Context) error {
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
+	ctx, stop := context.WithCancelCause(ctx)
+	defer stop(nil)
 	client, err := syncthing.NewClient(s.ConfigPath)
 	if err != nil {
 		return err
@@ -151,21 +152,20 @@ func (s *Session) follow(ctx context.Context) error {
 	d := newData()
 	d.webURL = client.URL
 	publish := func() { s.publish(d.view(time.Now()), client) }
-	if err := d.load(ctx, client, publish); err != nil {
-		return err
-	}
-
-	failed := make(chan error, 2)
 	batches := make(chan eventBatch)
 	pulses := make(chan syncthing.Connections)
-	go func() { failed <- pollEvents(ctx, client, cursor, batches) }()
-	go func() { failed <- pollConnections(ctx, client, pulses) }()
+	// Beside the load, or a frozen Syncthing would hold up each of its requests.
+	go func() { stop(pollConnections(ctx, client, pulses)) }()
+	if err := d.load(ctx, client, publish); err != nil {
+		return cmp.Or(context.Cause(ctx), err)
+	}
+	go func() { stop(pollEvents(ctx, client, cursor, batches)) }()
 
 	var reload <-chan time.Time
 	for {
 		select {
-		case err := <-failed:
-			return err
+		case <-ctx.Done():
+			return context.Cause(ctx)
 		case batch := <-batches:
 			if batch.gap {
 				d.forget()
@@ -185,7 +185,7 @@ func (s *Session) follow(ctx context.Context) error {
 		case <-reload:
 			reload = nil
 			if err := d.load(ctx, client, publish); err != nil {
-				return err
+				return cmp.Or(context.Cause(ctx), err)
 			}
 		case connections := <-pulses:
 			d.previous, d.Connections = d.Connections, connections
@@ -233,8 +233,7 @@ func pollConnections(ctx context.Context, client *syncthing.Client, out chan<- s
 		}
 		select {
 		case out <- connections:
-		case <-ctx.Done():
-			return ctx.Err()
+		default: // it is loading; the next one will do
 		}
 	}
 }

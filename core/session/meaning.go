@@ -61,7 +61,7 @@ func overallHelp(text string) string {
 	if help := cmp.Or(allMeanings[text], meanings[text]); help != "" || !strings.HasSuffix(text, "Paused") {
 		return help
 	}
-	return "The others are still synced."
+	return "What is paused is not synced until you resume it."
 }
 
 const notTaken = "Send only: changes from others are not applied."

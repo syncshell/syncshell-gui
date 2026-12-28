@@ -102,12 +102,12 @@ A start a Syncthing that never ran | G1 G5 G9
 
 B open files | G2
   files.jsx openFile(id, path) = TestOpenAFile
-  files.jsx openFile(id, folderOf(path, dir)) = TestOpenAFile
-  lists.jsx openFile(id, '') = TestOpenAFile
+  files.jsx openFile(id, dir ? path : above(path), true) = TestOpenAFile
+  lists.jsx openFile(id, '', true) = TestOpenAFile
   pages.jsx openChange(one, event) = TestOpenAFile
   pages.jsx openFile(one.folder, one.current.path) = TestOpenAFile
   pages.jsx openFile(one.folder, copy.path) = TestOpenAFile
-  pages.jsx openFile(one.folder, above(one.path)) = TestOpenAFile
+  pages.jsx openFile(one.folder, above(one.path), true) = TestOpenAFile
   key Ctrl+Return = ctrl with Return opens the file browser
   call files.open = TestOpenAFile; ctrl with Return opens the file browser
 

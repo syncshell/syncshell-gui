@@ -27,6 +27,7 @@ type Question struct {
 	ID   string `json:"id"`   // folder
 	Path string `json:"path"` // inside the folder, "" is the folder itself
 	Text string `json:"text"` // what to search for, or the time of the last log line
+	Dir  bool   `json:"dir"`  // the path was a directory for the user, so no file is opened
 }
 
 const (
@@ -156,8 +157,7 @@ func inside(state State, q Question) (Folder, string, error) {
 	return folder, filepath.Join(place(folder.Path), within), nil
 }
 
-// open shows a file or a directory in the program that is meant for it. A path
-// that ends with a slash was a directory for the user, so no file is opened.
+// open shows a file or a directory in the program that is meant for it.
 func open(state State, q Question) error {
 	_, path, err := inside(state, q)
 	if err != nil {
@@ -167,7 +167,7 @@ func open(state State, q Question) error {
 	if err != nil {
 		return errors.New("This is not on this device")
 	}
-	if strings.HasSuffix(path, ".desktop") || strings.HasSuffix(q.Path, "/") && !about.IsDir() { // it could start a program
+	if strings.HasSuffix(path, ".desktop") || q.Dir && !about.IsDir() { // it could start a program
 		path = filepath.Dir(path)
 	} else if !about.IsDir() && runtime.GOOS == "linux" {
 		// xdg-open gives a file that no program is set for to the browser, which

@@ -229,7 +229,7 @@ func TestTheSizeOfAllFolders(t *testing.T) {
 
 func TestTheStateOfAllSaysWhatItMeans(t *testing.T) {
 	for text, want := range map[string]string{
-		"Up to Date": "all files", "Syncing": "Downloading", "1 Folder Paused": "The others", "All Folders Paused": "Nothing", "Something New": "",
+		"Up to Date": "all files", "Syncing": "Downloading", "1 Folder Paused": "until you resume it", "All Folders Paused": "Nothing", "Something New": "",
 	} {
 		if help := overallHelp(text); !strings.Contains(help, want) || (help == "") != (want == "") {
 			t.Errorf("%s: %q", text, help)

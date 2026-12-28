@@ -16,7 +16,7 @@ export function Activity({ state, openFile }) {
     if (searching || more) ask('changes').then(setStored, () => {});
   }, [searching || more, state.changes[0]?.key]);
   // A click opens the file, with Ctrl its folder. A directory opens itself.
-  const openChange = (one, event) => openFile(one.folderID, event.ctrlKey || event.metaKey ? above(one.path) : one.path);
+  const openChange = (one, event) => (event.ctrlKey || event.metaKey ? openFile(one.folderID, above(one.path), true) : openFile(one.folderID, one.path));
   const changes = searching
     ? search(stored, query, (one) => `${one.path} ${one.folder} ${one.by} ${one.action.text}`).slice(0, 200)
     : more && stored.length ? stored : state.changes;
@@ -104,7 +104,7 @@ export function Conflicts({ state, setDialog, openFile }) {
             ))}
           </div>
           <div class="actions">
-            <Button onClick={() => openFile(one.folder, above(one.path))}>Open Folder</Button>
+            <Button onClick={() => openFile(one.folder, above(one.path), true)}>Open Folder</Button>
           </div>
         </article>
       ))}

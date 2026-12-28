@@ -17,7 +17,7 @@ export function List({ state, online, run, setForm, openFile, openTree, page, it
   const kind = page === 'Folders' ? 'folder' : 'device';
   const [menu, setMenu] = useState(null); // { id, x, y }
   const all = page === 'Folders' ? state.folders : state.devices;
-  const browse = (id) => openFile(id, '');
+  const browse = (id) => openFile(id, '', true);
   // A click shows the details. The name, a double click and Return lead to the
   // files of a folder, and all of them with Ctrl to the file browser.
   const control = (event) => event.ctrlKey || event.metaKey;
@@ -153,7 +153,7 @@ function FolderDetails({ folder, online, run, setForm, openDevice, setDialog, op
   return (
     <>
       <header>
-        <h2><Button kind="link title" title="Open in the file browser" onClick={() => openFile(id, '')}>
+        <h2><Button kind="link title" title="Open in the file browser" onClick={() => openFile(id, '', true)}>
           <Folder size={16} />{folder.label}
         </Button></h2><State {...folder} />
       </header>

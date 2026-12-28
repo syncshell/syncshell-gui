@@ -32,7 +32,7 @@ func TestAnOlderReadDoesNotReplaceANewerOne(t *testing.T) {
 	if err := syscall.Mkfifo(pipe, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	state.Folders = []Folder{{ID: "first", Path: first, Size: "1 B"}, {ID: "second", Path: second, Size: "1 B"}}
+	state.Folders = []Folder{{ID: "first", Path: first, Sequence: 1}, {ID: "second", Path: second, Sequence: 1}}
 	s.indexed = time.Time{}
 	s.names(t.Context(), state)
 	var held *os.File

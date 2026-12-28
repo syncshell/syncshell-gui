@@ -21,6 +21,7 @@ func TestOnlyTheOffersOwnDeviceMakesItEncrypted(t *testing.T) {
 			fake := newFake()
 			fake.folders = object{"photos": object{"offeredBy": object{
 				attic: object{"label": "Photos", "receiveEncrypted": true}, phone: object{"label": "Photos"}}}}
+			fake.config["defaults"].(object)["folder"].(object)["rescanIntervalS"] = 7200.0
 			s := &session.Session{ConfigPath: fakes.serve(t, fake)}
 			go s.Run(t.Context())
 			time.Sleep(2 * time.Second)
@@ -30,6 +31,9 @@ func TestOnlyTheOffersOwnDeviceMakesItEncrypted(t *testing.T) {
 			}
 			if got := fake.find("folders", "photos")["type"]; got != want {
 				t.Errorf("the offer of %s became %v", device, got)
+			}
+			if every := fake.find("folders", "photos")["rescanIntervalS"]; every != 7200.0 {
+				t.Errorf("a chosen interval became %v", every)
 			}
 		})
 	}
@@ -44,12 +48,14 @@ func TestNothingIsSharedWithoutThePasswordItNeeds(t *testing.T) {
 		offer        object
 		untrusted    bool
 		want         string
+		password     string // that it has already
 	}{
-		{"the device expects it", "folder.edit", session.Args{ID: "docs", Share: []string{phone}}, object{"remoteEncrypted": true}, false, "may only have this folder encrypted"},
-		{"the same as a new folder", "folder.add", session.Args{ID: "new", Name: "New", Path: "/data/new", Share: []string{phone}}, object{"remoteEncrypted": true}, false, "may only have this folder encrypted"},
-		{"it sends it so", "folder.edit", session.Args{ID: "docs", Share: []string{phone}}, object{"receiveEncrypted": true}, false, "but yours is not"},
-		{"it is not trusted", "folder.edit", session.Args{ID: "docs", Share: []string{phone}}, nil, true, "marked as untrusted"},
-		{"none of it", "folder.edit", session.Args{ID: "docs", Share: []string{phone}}, object{}, false, ""},
+		{"the device expects it", "folder.edit", session.Args{ID: "docs", Share: []string{phone}}, object{"remoteEncrypted": true}, false, "may only have this folder encrypted", ""},
+		{"the same as a new folder", "folder.add", session.Args{ID: "new", Name: "New", Path: "/data/new", Share: []string{phone}}, object{"remoteEncrypted": true}, false, "may only have this folder encrypted", ""},
+		{"it sends it so", "folder.edit", session.Args{ID: "docs", Share: []string{phone}}, object{"receiveEncrypted": true}, false, "but yours is not", ""},
+		{"it is not trusted", "folder.edit", session.Args{ID: "docs", Share: []string{phone}}, nil, true, "marked as untrusted", ""},
+		{"it is not trusted, but has the password", "folder.edit", session.Args{ID: "docs", Share: []string{phone}}, nil, true, "", "secret"},
+		{"none of it", "folder.edit", session.Args{ID: "docs", Share: []string{phone}}, object{}, false, "", ""},
 	} {
 		synctest.Test(t, func(t *testing.T) {
 			fake := newFake()
@@ -58,6 +64,10 @@ func TestNothingIsSharedWithoutThePasswordItNeeds(t *testing.T) {
 				fake.folders[one.args.ID] = object{"offeredBy": object{phone: one.offer}}
 			}
 			fake.find("devices", phone)["untrusted"] = one.untrusted
+			if one.password != "" {
+				docs := fake.find("folders", "docs")
+				docs["devices"] = append(docs["devices"].([]any), object{"deviceID": phone, "encryptionPassword": one.password})
+			}
 			s := &session.Session{ConfigPath: fakes.serve(t, fake)}
 			go s.Run(t.Context())
 			time.Sleep(2 * time.Second)

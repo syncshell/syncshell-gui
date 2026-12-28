@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -207,6 +208,9 @@ func TestEveryActionAgainstRealDaemons(t *testing.T) {
 	l.refused("New folders go into", "folder.add", session.Args{Name: ".", Path: l.State().FolderRoot + "."})
 	l.refused("full path", "folder.add", session.Args{Name: "Music", Path: "Music"})
 	l.refused("full path", "folder.add", session.Args{Name: "Music", Path: "~music"})
+	if runtime.GOOS != "windows" {
+		l.refused("full path", "folder.add", session.Args{Name: "Music", Path: `~\music`})
+	}
 	l.refused("already", "folder.add", session.Args{ID: "documents", Name: "x", Path: own})
 	l.refused("refused", "folder.pause", session.Args{ID: "missing"})
 	l.refused("Unknown", "folder.destroy", session.Args{})

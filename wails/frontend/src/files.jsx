@@ -122,6 +122,10 @@ export function FileTree({ state, tree, openFile, openFolder, openDevice }) {
     }
   }
 
+  // A directory can become a file, and then the search can hide its row.
+  const shown = chosen && rows.find((row) => row.key === keyOf(chosen.id, chosen.path));
+  useEffect(() => { if (shown && !!shown.dir !== !!chosen.dir) setChosen({ ...chosen, dir: !!shown.dir }); });
+
   const latest = useRef(); // a held key is faster than the state
   latest.current = chosen;
   const choose = (row) => {
@@ -197,7 +201,7 @@ export function FileTree({ state, tree, openFile, openFolder, openDevice }) {
       </main>
       <aside class="about">
         {chosen ? <FileDetails key={keyOf(chosen.id, chosen.path)} {...{ chosen, state, openFile, openFolder, openDevice, reveal }}
-          row={rows.find((row) => row.key === keyOf(chosen.id, chosen.path))} inSearch={query.trim().length >= 2} />
+          row={shown} inSearch={query.trim().length >= 2} />
           : <Legend />}
       </aside>
     </>
@@ -221,14 +225,13 @@ const Legend = () => (
 );
 
 function FileDetails({ chosen, row, state, openFile, openFolder, openDevice, reveal, inSearch }) {
-  const { id, path } = chosen;
-  const dir = row?.dir ?? chosen.dir;
+  const { id, path, dir } = chosen;
   const folder = state.folders.find((one) => one.id === id);
   const [info, setInfo] = useState(null);
   const [error, setError] = useState('');
   useEffect(() => {
     if (!dir) ask('files.info', { id, path }).then(setInfo, (failed) => setError(failed.message));
-  }, [folder?.sequence, folder?.need, folder?.status.text]);
+  }, [folder?.sequence, folder?.need, folder?.status.text, dir]);
   const title = path ? baseName(path) : folder?.label;
   return (
     <>

@@ -164,16 +164,22 @@ func TestOpenAFile(t *testing.T) {
 		}
 	}
 	folder := filepath.Join(root, "f")
-	state := State{Folders: []Folder{{ID: "f", Path: folder}}}
+	state := State{Folders: []Folder{{ID: "f", Path: folder}, {ID: "file", Path: folder + "/index"}}}
 	for _, one := range []struct{ path, opened, says string }{
 		{"", "xdg-open " + folder, ""},
 		{"note.txt", "gio open " + folder + "/note.txt", ""},
 		{"index", "xdg-open " + folder, "No program is set"}, // never to a browser
 		{"app.desktop", "xdg-open " + folder, ""},            // never as a program
-		{"note.txt/", "xdg-open " + folder, ""},              // a directory was meant, and it was one
-		{"sub/", "xdg-open " + folder + "/sub", ""},
+		{"dir note.txt", "xdg-open " + folder, ""},           // a directory was meant, and it was one
+		{"dir sub", "xdg-open " + folder + "/sub", ""},
+		{"dir file", "xdg-open " + folder, ""}, // the folder itself is a file now
 	} {
-		err := open(state, Question{ID: "f", Path: one.path})
+		path, dir := strings.CutPrefix(one.path, "dir ")
+		q := Question{ID: "f", Path: path, Dir: dir}
+		if path == "file" {
+			q.ID, q.Path = "file", ""
+		}
+		err := open(state, q)
 		if (err == nil) != (one.says == "") || err != nil && !strings.Contains(err.Error(), one.says) {
 			t.Errorf("%q: %v", one.path, err)
 		}

@@ -90,7 +90,7 @@ function App() {
   };
   const openTree = (id) => showFile(id, '');
   // Opens a file in its app and a directory in the file browser.
-  const openFile = (id, path) => ask('files.open', { id, path }).catch((failed) => setNotice(failed.message));
+  const openFile = (id, path, dir = false) => ask('files.open', { id, path, dir }).catch((failed) => setNotice(failed.message));
 
   useKeys({
     back: () => !dialog && back?.(),

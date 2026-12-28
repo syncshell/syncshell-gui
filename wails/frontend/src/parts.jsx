@@ -123,9 +123,6 @@ export function Menu({ at, close, children }) {
 }
 
 export const above = (path) => path.slice(0, Math.max(0, path.lastIndexOf('/')));
-// The directory itself, or the one a file is in. The slash says that no file is
-// meant, whatever is there by now.
-export const folderOf = (path, dir) => (dir ? path : above(path)).replace(/.$/, '$&/');
 export const baseName = (path) => path.slice(path.lastIndexOf('/') + 1);
 export const problems = (state) => state.folders.filter((folder) => folder.status.role === 'error');
 

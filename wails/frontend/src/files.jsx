@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 
 import { ask } from './core.js';
 import { Divider } from './divider.jsx';
-import { above, baseName, Button, folderOf, Lines, onPress, SearchField, State } from './parts.jsx';
+import { above, baseName, Button, Lines, onPress, SearchField, State } from './parts.jsx';
 
 const keyOf = (id, path) => `${id}\n${path}`;
 const join = (path, name) => [path, name].filter(Boolean).join('/');
@@ -128,7 +128,7 @@ export function FileTree({ state, tree, openFile, openFolder, openDevice }) {
     latest.current = { id: row.id, path: row.path, dir: !!row.dir };
     setChosen(latest.current);
   };
-  const browse = ({ id, path, dir }) => openFile(id, folderOf(path, dir));
+  const browse = ({ id, path, dir }) => openFile(id, dir ? path : above(path), true);
   const onKeyDown = (event) => {
     const real = rows.filter((row) => !row.note);
     const at = latest.current;
@@ -236,7 +236,7 @@ function FileDetails({ chosen, row, state, openFile, openFolder, openDevice, rev
       <header class={inSearch ? 'wraps' : ''}>
         <h2 class="name" title={title}>{title}</h2>
         {!dir && <Button onClick={() => openFile(id, path)}>Open</Button>}
-        <Button onClick={() => openFile(id, folderOf(path, dir))}>Open Folder</Button>
+        <Button onClick={() => openFile(id, dir ? path : above(path), true)}>Open Folder</Button>
         {inSearch && <Button onClick={() => reveal(id, path, dir)}>Show in Tree</Button>}
         {!path && <Button onClick={() => openFolder(id)}>Details</Button>}
       </header>

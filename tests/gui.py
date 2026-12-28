@@ -252,7 +252,7 @@ def first_start(app, world, shots):
     keys("-k", "space")
     shot(shots, "0-starting")
     wait("connected by itself", lambda: App.find("list item", "Documents Up to Date"))
-    assert calls.read_text().count(" start ") == 1, calls.read_text()
+    wait("syncthing asked to start once", lambda: calls.read_text().count(" start ") == 1, 1)
     process.terminate()
     process.wait(5)
 
@@ -678,7 +678,54 @@ def inside(app, world, shots):
     laptop.request("PATCH", "config/folders/documents", {"type": "sendreceive"})
     wait("nothing left to settle", lambda: App.find("list item", "Documents Up to Date"))
 
+    page(2)
+    folder("Documents")
+    App.click("button", "Files", DETAILS)
+    wait("the files behind the button", lambda: App.find("tree item", "Documents"))
+    App.click("button", "Open Web UI")
+    wait("the web ui opens", lambda: (world / "opened").read_text().splitlines()[-1] == laptop.url.removesuffix("/rest/"))
+
+    # All at once.
+    def all_of(kind):  # without this device
+        return [one["paused"] for one in laptop.get(f"config/{kind}") if one.get("deviceID") != laptop.id]
+
+    page(2)
+    App.click("button", "Pause All Folders")
+    wait("all folders paused", lambda: all(all_of("folders")))
+    App.click("button", "Resume All Folders")
+    wait("all folders resumed", lambda: not any(all_of("folders")))
+    wait("folders are ready", lambda: App.find("list item", "Documents Up to Date"))
+    before = laptop.get("stats/folder")["documents"]["lastScan"]
+    time.sleep(1.1)  # it counts in seconds
+    App.click("button", "Rescan All Folders")
+    wait("all folders scanned", lambda: laptop.get("stats/folder")["documents"]["lastScan"] != before)
+    page(3)
+    App.click("button", "Pause All Devices")
+    wait("all devices paused", lambda: all(all_of("devices")))
+    App.click("button", "Resume All Devices")
+    wait("all devices resumed", lambda: not any(all_of("devices")))
+
+    # A question for good, and errors of Syncthing.
+    page(6)
+    App.click("button", "Ignore")
+    wait("asked again before it is for good", lambda: App.find("heading", "Ignore phone?"))
+    App.click("button", "Ignore Device")
+    wait("device ignored", lambda: [one["deviceID"] for one in laptop.get("config")["remoteIgnoredDevices"]] == [phone.id])
+    laptop.request("POST", "system/error", "the disk is on fire")
+    laptop.request("PATCH", "config/options", {"maxSendKbps": 1})  # an error is no event, this is one
+    wait("an error of Syncthing", lambda: App.says("the disk is on fire"))
+    App.click("button", "Dismiss All Errors")
+    wait("errors dismissed", lambda: not laptop.get("system/error")["errors"])
+    wait("and gone", lambda: not App.says("the disk is on fire"), 3)
+
     menu = "toggle button" if App.find("toggle button", "Menu") else "button"
+    App.click(menu, "Menu")
+    App.click("menu item", "Advanced")
+    wait("advanced", lambda: App.find("heading", "Advanced") and App.says("Wrong values here can stop syncing."))
+    App.click("entry", "Connection limit max")
+    replace("77")
+    App.click("button", "Save")
+    wait("advanced setting saved", lambda: laptop.get("config/options")["connectionLimitMax"] == 77)
     App.click(menu, "Menu")
     App.click("menu item", "Settings")
     wait("settings", lambda: App.find("heading", "Settings"))
@@ -686,6 +733,43 @@ def inside(app, world, shots):
     App.click("check box", "Relaying")
     App.click("button", "Save")
     wait("setting saved", lambda: laptop.get("config/options")["relaysEnabled"])
+    # Syncthing takes the first part and refuses the second one: a password has at most 72 letters.
+    App.click(menu, "Menu")
+    App.click("menu item", "Settings")
+    App.click("page tab", "Connections")
+    App.click("entry", "Incoming limit")
+    replace("1234")
+    App.click("page tab", "Access")
+    App.click("password text", "Password")
+    keys("-d", "5", "x" * 80)
+    App.click("button", "Save")
+    wait("a partly saved change says what was saved", lambda: App.says("Saved: General, Connections. Not saved: Access."))
+    assert laptop.get("config/options")["maxRecvKbps"] == 1234
+    keys("-k", "Escape")
+    wait("settings left", lambda: not App.find("heading", "Settings"))
+
+    # A slow answer comes when something else is open already.
+    def freeze(signal):
+        subprocess.run(["pkill", signal, "-f", f"serve --home {world}/laptop/home"], check=True)
+
+    App.click(menu, "Menu")
+    App.click("menu item", "Settings")
+    App.click("page tab", "Connections")
+    App.click("entry", "Incoming limit")
+    replace("4321")
+    freeze("-STOP")
+    App.click("button", "Save")
+    keys("-k", "Escape")
+    App.click(menu, "Menu")
+    App.click("menu item", "Restart")
+    wait("another question", lambda: App.find("heading", "Restart Syncthing?"))
+    freeze("-CONT")
+    wait("saved behind it", lambda: laptop.get("config/options")["maxRecvKbps"] == 4321)
+    time.sleep(1)
+    wait("the question stays until it is answered", lambda: App.find("heading", "Restart Syncthing?"), 1)
+    keys("-k", "Return")
+    wait("answered", lambda: not App.find("heading", "Restart Syncthing?"))
+
     App.click(menu, "Menu")
     App.click("menu item", "Settings")
     App.click("page tab", "Web UI")
@@ -724,6 +808,14 @@ def inside(app, world, shots):
     App.click("menu item", "Shut Down")
     wait("asked before it stops", lambda: App.focus() == "Cancel")
     App.click("button", "Shut Down")
+
+    def stopped(daemon):
+        try:
+            return not daemon.get("system/ping")
+        except OSError:
+            return True
+
+    wait("Syncthing stopped", lambda: stopped(laptop))
     wait("loss shown", lambda: App.says("This is the last known state"))
     folder("Documents")
     wait("actions disabled", lambda: App.find("button", "Pause", DETAILS, enabled=False))

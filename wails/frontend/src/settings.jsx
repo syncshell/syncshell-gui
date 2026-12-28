@@ -1,6 +1,6 @@
 // Settings and Advanced: values of Syncthing's configuration, and what the
 // buttons of this app open.
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 
 import { act, ask } from './core.js';
 import { Button, Dialog, InfoTip } from './parts.jsx';
@@ -29,6 +29,9 @@ const settings = {
     other: 'a path to a custom binary', empty: 'Type path to TUI' }],
 };
 
+// Where the settings of one part are, for the user.
+const places = { options: 'General, Connections', gui: 'Access', app: 'Web UI, TUI' };
+
 // Every part of the configuration that can be changed on its own.
 const partsOf = (config) => ({
   options: { label: 'Options', at: config.options },
@@ -43,7 +46,7 @@ const partsOf = (config) => ({
 const spaced = (key) => key.replace(/([a-z])([A-Z])|([A-Z])([A-Z][a-z])/g, '$1$3 $2$4').toLowerCase().replace(/^./, (letter) => letter.toUpperCase());
 const simple = (value) => typeof value !== 'object' || (Array.isArray(value) && value.every((one) => typeof one !== 'object'));
 
-export function Settings({ name, state, close }) {
+export function Settings({ name, state, close, setNotice }) {
   const advanced = name === 'advanced';
   const [config, setConfig] = useState(null);
   const [changed, setChanged] = useState({}); // part -> key -> value
@@ -67,13 +70,28 @@ export function Settings({ name, state, close }) {
     const next = inner ? { ...(changed[part]?.[key] ?? parts[part].at[key]), [inner]: value } : value;
     setChanged({ ...changed, [part]: { ...changed[part], [key]: next } });
   };
+  // The dialog can be closed while it saves. Then an error shows below the page,
+  // and what was opened after it stays open.
+  const phase = useRef('open'); // 'saving', 'left'
+  useEffect(() => () => { phase.current = 'left'; }, []);
   const save = async (event) => {
     event.preventDefault();
+    if (phase.current !== 'open') return;
+    phase.current = 'saving';
+    setError('');
+    const name = (id) => (advanced ? parts[id].label : places[id]);
+    const saved = [];
     for (const [id, values] of Object.entries(changed)) {
       const failed = await (id === 'app' ? act('app.settings', { values }) : act('config.patch', { id, values }));
-      if (failed) return setError(failed);
+      if (failed) {
+        const text = saved.length ? `Saved: ${saved.join(', ')}. Not saved: ${name(id)}. ${failed}` : failed;
+        if (phase.current === 'left') return setNotice(text);
+        phase.current = 'open';
+        return setError(text);
+      }
+      saved.push(name(id));
     }
-    close();
+    if (phase.current !== 'left') close();
   };
   const count = Object.values(changed).reduce((sum, values) => sum + Object.keys(values).length, 0);
 

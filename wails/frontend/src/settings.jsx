@@ -56,7 +56,7 @@ export function Settings({ name, state, close, setNotice }) {
   useEffect(() => { ask('config').then(setConfig, (failed) => setError(failed.message)); }, []);
   const parts = config ? { ...partsOf(config), ...(!advanced && { app: { at: { tui: state.tui, webUI: state.webUI } } }) } : {};
   const fields = !config ? [] : advanced
-    ? Object.keys(parts[tab].at).filter((key) => simple(parts[tab].at[key])).sort().map((key) => ({ part: tab, key, label: spaced(key) }))
+    ? Object.keys(parts[tab].at).filter((key) => simple(parts[tab].at[key]) && key !== 'id' && key !== 'deviceID').sort().map((key) => ({ part: tab, key, label: spaced(key) }))
     : settings[tab].map((one) => {
       const [part, key, inner] = one.path.split('.');
       return { ...one, part, key, inner };

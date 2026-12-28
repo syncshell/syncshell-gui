@@ -131,8 +131,7 @@ def other_states(world):
 
 
 def start(app, world, home):
-    environment = {**os.environ, "HOME": str(home), "XDG_CONFIG_HOME": str(home / "config"), "LC_ALL": "C.UTF-8", "TZ": "UTC",
-                   "GSETTINGS_BACKEND": "keyfile"}
+    environment = {**os.environ, "HOME": str(home), "XDG_CONFIG_HOME": str(home / "config"), "LC_ALL": "C.UTF-8", "TZ": "UTC"}
     process = subprocess.Popen([app, "-dist", DIST, "-world", world], env=environment)
     App.pid = process.pid
     return process
@@ -141,10 +140,7 @@ def start(app, world, home):
 def take(app, file, target, theme, size):
     world = json.loads(file.read_text())
     home = Path(os.environ["XDG_RUNTIME_DIR"]).parent / "home"
-    # A blinking cursor would make each picture a matter of luck.
-    settings = home / "config/glib-2.0/settings/keyfile"
-    settings.parent.mkdir(parents=True)
-    settings.write_text("[org/gnome/desktop/interface]\ncursor-blink=false\nenable-animations=false\n")
+    home.mkdir()
     if theme != "nord":  # without a theme, the page follows the desktop, which is light here
         tokens = json.loads((HERE.parent / "design/tokens.json").read_text())
         world["state"]["theme"] = {**tokens["dark"], "dark": True} if theme == "dark" else None
@@ -154,11 +150,12 @@ def take(app, file, target, theme, size):
 
     def shot(name):
         App.mouse.move(SIZES[size][0] - 2, SIZES[size][1] - 2)
-        last = None
-        for _ in range(40):  # until the picture stays
+        last, same = None, 0
+        for _ in range(60):  # until the picture stays
             time.sleep(0.12)
             now = subprocess.run(["grim", "-t", "ppm", "-"], check=True, capture_output=True).stdout
-            if now == last:
+            same = same + 1 if now == last else 0
+            if same == 3:
                 break
             last = now
         subprocess.run(["grim", str(target / f"{name}-{theme}-{size}.png")], check=True)

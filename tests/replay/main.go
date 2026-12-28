@@ -20,6 +20,10 @@ import (
 	"github.com/syncshell/syncshell-gui/core/session"
 )
 
+// What moves by itself would make each picture a matter of luck.
+const still = "*, *::before, *::after, ::backdrop { animation: none !important; transition: none !important; " +
+	"caret-color: transparent !important; scrollbar-width: none !important; }"
+
 // World is everything the page can learn. Asks has the answers by question.
 type World struct {
 	State json.RawMessage            `json:"state"`
@@ -124,7 +128,7 @@ func main() {
 		Linux:    application.LinuxOptions{ApplicationID: "io.syncshell.desktop.replay"},
 	})
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title: "Syncshell", Width: 1080, Height: 680, MinWidth: 860, MinHeight: 480, URL: "/",
+		Title: "Syncshell", Width: 1080, Height: 680, MinWidth: 860, MinHeight: 480, URL: "/", CSS: still,
 	})
 	if service.real != nil {
 		go func() {

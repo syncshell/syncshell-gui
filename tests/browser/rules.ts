@@ -92,7 +92,8 @@ const lively = clicks.filter((one: any) => {
 });
 // An open form or question is finished more often than chance would.
 const finish = extract((s) => Array.from(s.document.querySelectorAll('form button[type=submit]:not(:disabled), dialog footer button:not(:disabled), .list header button:not(:disabled), .details .actions button:not(:disabled), .card .actions button:not(:disabled)'))
-  .map((one) => ({ box: one.getBoundingClientRect(), fingerprint: getFingerprint(one) })).filter(({ box }) => box.width > 0)
+  .map((one) => ({ box: one.getBoundingClientRect(), fingerprint: getFingerprint(one) }))
+  .filter(({ box }) => box.width > 0 && box.x >= 0 && box.y >= 0 && box.right <= s.window.innerWidth && box.bottom <= s.window.innerHeight)
   .map(({ box, fingerprint }) => ({ fingerprint, point: { x: box.x + box.width / 2, y: box.y + box.height / 2 } })));
 const decide = actions(() => finish.current.map((Click) => ({ Click } as any)));
 

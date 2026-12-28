@@ -200,7 +200,7 @@ func opens(args json.RawMessage) bool {
 // others renames, pauses, adds and removes folders, writes files, and lets
 // Syncthing freeze for a moment.
 func others(ctx context.Context, world *fixture.World) {
-	number := 0
+	number, freezes := 0, 0
 	added := []string{}
 	do := func(method, path string, body any) { _ = world.Laptop.API(ctx, method, path, body, nil) }
 	for ctx.Err() == nil {
@@ -233,7 +233,9 @@ func others(ctx context.Context, world *fixture.World) {
 			do("POST", "system/error", fmt.Sprint("trouble ", number))
 		case 8:
 			if world.Laptop.Freeze() == nil {
-				time.Sleep(time.Duration(rand.IntN(2500)) * time.Millisecond)
+				// Every third one is long enough to lose the connection.
+				time.Sleep(time.Duration(rand.IntN(2500)+max(0, 1-freezes%3)*9000) * time.Millisecond)
+				freezes++
 				_ = world.Laptop.Thaw()
 			}
 		}

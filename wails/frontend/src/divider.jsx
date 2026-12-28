@@ -1,12 +1,12 @@
 // The lines between the parts of the window can be moved. A double click puts
 // one back. The widths are CSS variables, and stay for the next start.
-const least = { sidebar: 150, list: 220, about: 240, rest: 280 };
+const least = { sidebar: 170, list: 220, about: 300, rest: 280 };
 const variable = (name) => `--${name}-width`;
 const root = document.documentElement.style;
 
 for (const name of ['sidebar', 'list', 'about']) {
   const width = localStorage.getItem(name);
-  if (width) root.setProperty(variable(name), `${width}px`);
+  if (width) root.setProperty(variable(name), `${Math.max(least[name], width)}px`);
 }
 
 // name is the part that gets wider or narrower. It is on the left of the line,

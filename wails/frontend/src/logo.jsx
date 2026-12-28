@@ -6,7 +6,7 @@ import word from './logo/word.svg?raw';
 
 const pictures = {
   scanner: { __html: scanner }, still: { __html: still },
-  word: { __html: word.replaceAll('#f2eded', 'var(--text)').replaceAll('#0891d1', 'var(--accent)') },
+  word: { __html: word.replaceAll('fill="#f2eded"', 'class="sync"').replaceAll('fill="#0891d1"', 'class="shell"') },
 };
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');

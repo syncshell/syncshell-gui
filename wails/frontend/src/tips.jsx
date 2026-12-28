@@ -13,13 +13,19 @@ export function Tips() {
     let over = [], timer;
     const leave = () => {
       clearTimeout(timer);
+      changed.disconnect();
       for (const one of over) {
-        one.title ||= one.dataset.tip;
+        if (one.dataset.tip) one.title ||= one.dataset.tip;
         delete one.dataset.tip;
       }
       over = [];
       setTip(null);
     };
+    // The page has given one of them another title, or none: the old one is over.
+    const changed = new MutationObserver((all) => {
+      for (const { target } of all) delete target.dataset.tip;
+      leave();
+    });
     const enter = (event, delay = 500) => {
       const all = [];
       for (let one = event.target; one instanceof Element; one = one.parentElement) {
@@ -33,6 +39,7 @@ export function Tips() {
       for (const one of over) {
         one.dataset.tip = one.title;
         one.removeAttribute('title');
+        changed.observe(one, { attributeFilter: ['title'] });
       }
       const text = next.dataset.tip;
       const at = { x: event.clientX, y: event.clientY };

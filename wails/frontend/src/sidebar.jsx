@@ -59,7 +59,7 @@ export function Sidebar({ state, page, open, run, setDialog, narrow, setNarrow, 
               <Button kind="status error" title="Show what is wrong" onClick={() => setDialog({ name: 'problems' })}>
                 {connection.status.text}
               </Button>
-            ) : <Button kind={`status ${connection.status.role}`} title={connection.help}>{connection.status.text}</Button>}
+            ) : <Button kind={`status ${connection.status.role}`} title={connection.help || connection.error}>{connection.status.text}</Button>}
             <Button disabled={!state.webUI} title={state.webUI || 'Set an address in Settings, Web UI'}
               onClick={() => run('open-webui')}>Open Web UI</Button>
             <Button disabled={!state.tui} title={state.tui || 'Set a path in Settings, TUI'}

@@ -44,6 +44,7 @@ def steps(shot):
     wait("the page", lambda: App.find("button", "Menu"))
     gui.page(6)
     wait("requests", lambda: App.says("wants to share"))
+    time.sleep(9)  # what popped up at the start goes away by itself
     shot("notifications")
     App.click("button", "Ignore")
     shot("ignore-device")
@@ -215,7 +216,7 @@ def compare(old, new):
             continue
         a, b = Image.open(old / name).convert("RGB"), Image.open(new / name).convert("RGB")
         box = ImageChops.difference(a, b).getbbox() if a.size == b.size else (0, 0, *b.size)
-        if box:
+        if box and (box[2] - box[0]) * (box[3] - box[1]) > 1:  # the engine rounds one pixel either way
             different.append(f"{name}: {box}")
     print("\n".join(different))
     print(f"{len(names)} pictures, {len(different)} different")

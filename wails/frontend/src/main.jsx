@@ -115,7 +115,7 @@ function App() {
         if (step) event.preventDefault();
         return step?.();
       }
-      if (event.key === 'Escape') return setForm(null);
+      if (event.key === 'Escape') return event.defaultPrevented || setForm(null); // a search has used it
       const inRows = event.target.closest('.rows');
       const turn = { PageDown: 1, PageUp: -1 }[event.key];
       if (turn && !inRows) { // the file tree has its own

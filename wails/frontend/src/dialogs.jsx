@@ -170,6 +170,7 @@ function Everywhere({ state, close, openFolder, openDevice, showFile }) {
   const onKeyDown = (event) => {
     const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
     if (step) setAt(Math.max(0, Math.min(list.length - 1, chosen + step)));
+    else if (event.key === 'Escape') close(); // WebKit keeps it for the field
     else if (event.key === 'Enter' && list[chosen]) go(list[chosen]);
     else return;
     event.preventDefault();

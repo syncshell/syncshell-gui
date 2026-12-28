@@ -104,8 +104,8 @@ type Request struct {
 	Label      string `json:"label"`
 	// Known means the offered folder exists here. Accepting it is an edit
 	// that shares it with the device.
-	Known     bool `json:"known"`
-	encrypted bool // the device sends a folder that only it can read
+	Known     bool   `json:"known"`
+	encrypted bool   // the device sends a folder that only it can read
 	address   string // of a device
 }
 

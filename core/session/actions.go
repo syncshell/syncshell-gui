@@ -235,7 +235,10 @@ func addFolder(ctx context.Context, client *syncthing.Client, state State, args 
 			// The same as in the Web UI. As a plain folder, it would break the
 			// connection to that device for all other folders, too.
 			folder["type"], folder["ignorePerms"], folder["fsWatcherEnabled"] = "receiveencrypted", true, false
-			folder["blockIndexing"], folder["rescanIntervalS"] = false, 24*60*60
+			folder["blockIndexing"] = false
+			if every := folder["rescanIntervalS"]; every == 60.0 || every == 3600.0 { // not a chosen one
+				folder["rescanIntervalS"] = 24 * 60 * 60
+			}
 			delete(folder, "versioning")
 		}
 	}

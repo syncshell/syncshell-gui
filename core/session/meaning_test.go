@@ -16,8 +16,12 @@ import (
 func TestEachFolderStateHasAMeaning(t *testing.T) {
 	two := []syncthing.FolderDevice{{}, {}}
 	texts := map[string]bool{}
-	see := func(folder syncthing.Folder, state syncthing.FolderStatus) string {
+	see := func(folder syncthing.Folder, answer syncthing.FolderStatus) string {
 		t.Helper()
+		state := folderState{FolderStatus: answer}
+		if answer.Errors+answer.PullErrors > 0 {
+			state.failed = []syncthing.FileError{{Path: "x", Error: "permission denied"}}
+		}
 		status := folderStatus(folder, state)
 		texts[status.Text] = true
 		if meanings[status.Text] == "" {
@@ -144,14 +148,14 @@ func TestTheDotOfAFolderMeansTheSameAsThatOfAFile(t *testing.T) {
 		{syncthing.Folder{}, syncthing.FolderStatus{State: "idle"}, Muted},
 		{syncthing.Folder{Devices: two}, syncthing.FolderStatus{}, Muted},
 	} {
-		if got := folderSync(folderStatus(one.folder, one.state), folderLocal(one.state), true); got != one.want {
+		if got := folderSync(folderStatus(one.folder, folderState{FolderStatus: one.state}), folderLocal(one.state), true, false); got != one.want {
 			t.Errorf("%+v: %s, want %s", one.state, got, one.want)
 		}
 	}
 }
 
 func TestNobodyKnowsAFolderBeforeItsFirstScan(t *testing.T) {
-	if got := folderSync(Status{"Scanning", Warning}, "yes", false); got != Muted {
+	if got := folderSync(Status{"Scanning", Warning}, "yes", false, false); got != Muted {
 		t.Errorf("dot = %s", got)
 	}
 }

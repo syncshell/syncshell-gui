@@ -29,7 +29,7 @@ func TestFolderStatusWordsAndColors(t *testing.T) {
 		{syncthing.Folder{Devices: shared, Type: "receiveonly"}, syncthing.FolderStatus{State: "idle", ReceiveOnlyTotalItems: 2}, Status{"Local Additions", Warning}},
 		{syncthing.Folder{}, syncthing.FolderStatus{State: "idle"}, Status{"Unshared", Muted}},
 	} {
-		if got := folderStatus(test.folder, test.status); got != test.want {
+		if got := folderStatus(test.folder, folderState{FolderStatus: test.status}); got != test.want {
 			t.Errorf("folderStatus(%+v, %+v) = %v, want %v", test.folder, test.status, got, test.want)
 		}
 	}
@@ -202,6 +202,39 @@ func TestTheStateOfAllSaysWhatItMeans(t *testing.T) {
 	} {
 		if help := overallHelp(text); !strings.Contains(help, want) || (help == "") != (want == "") {
 			t.Errorf("%s: %q", text, help)
+		}
+	}
+}
+
+// Syncthing counts a file that no connected device can send as an error, too.
+func TestAFileThatWaitsForADeviceHasNotFailed(t *testing.T) {
+	broken := []syncthing.FileError{{Path: "x", Error: "permission denied"}}
+	folder := syncthing.Folder{Devices: []syncthing.FolderDevice{{}, {}}}
+	for _, one := range []struct {
+		what  string
+		state folderState
+		want  string
+		dot   Role
+	}{
+		{"waits", folderState{FolderStatus: syncthing.FolderStatus{State: "idle", NeedTotalItems: 1, Errors: 1}, waits: true}, "Waiting for a Device", Warning},
+		{"fails", folderState{FolderStatus: syncthing.FolderStatus{State: "idle", NeedTotalItems: 1, Errors: 1}, failed: broken}, "Failed Items", Error},
+		{"not known yet", folderState{FolderStatus: syncthing.FolderStatus{State: "idle", NeedTotalItems: 1, Errors: 1}}, "Out of Sync", Warning},
+		{"a scan fails", folderState{FolderStatus: syncthing.FolderStatus{State: "idle", Errors: 1}}, "Failed Items", Error},
+		{"fails while data moves", folderState{FolderStatus: syncthing.FolderStatus{State: "syncing", NeedTotalItems: 2, Errors: 1}, failed: broken}, "Syncing", Error},
+		{"fails while it scans", folderState{FolderStatus: syncthing.FolderStatus{State: "scanning", Errors: 1}, failed: broken}, "Failed Items", Error},
+	} {
+		status := folderStatus(folder, one.state)
+		if dot := folderSync(status, folderLocal(one.state.FolderStatus), true, one.state.fails()); status.Text != one.want || dot != one.dot {
+			t.Errorf("%s: %s with a dot in %s", one.what, status.Text, dot)
+		}
+	}
+	for text, waits := range map[string]bool{
+		"syncing: no connected device has the required version of this file": true,
+		"syncing: finishing: pull: connection closed":                        true,
+		"syncing: insufficient space in folder":                              false,
+	} {
+		if waitsForDevice(syncthing.FileError{Error: text}) != waits {
+			t.Errorf("%s: %v", text, !waits)
 		}
 	}
 }

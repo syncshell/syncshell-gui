@@ -4,6 +4,7 @@
 package session_test
 
 import (
+	"crypto/rand"
 	"os"
 	"path/filepath"
 	"slices"
@@ -92,4 +93,40 @@ func TestAnEncryptedOfferIsAcceptedAsOne(t *testing.T) {
 		f := folder(s, "vault")
 		return f != nil && f.Type == "Receive Encrypted" && f.Status.Text == "Up to Date" && f.Shares[0].Status.Text == "Up to Date"
 	})
+}
+
+// The other computer is switched off in the middle of a download. Nobody has to
+// repair that, and it goes on by itself.
+func TestADeviceGoesAwayDuringADownload(t *testing.T) {
+	world, l := start(t, 19140)
+	l.wait("a quiet world", synced)
+	if err := world.Server.API(t.Context(), "PATCH", "config/options",
+		map[string]any{"maxSendKbps": 2000, "limitBandwidthInLan": true}, nil); err != nil {
+		t.Fatal(err)
+	}
+	big := make([]byte, 60<<20)
+	_, _ = rand.Read(big)
+	if err := os.WriteFile(filepath.Join(world.Server.Files(), "big.bin"), big, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := world.Server.API(t.Context(), "POST", "db/scan?folder=documents", nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	l.wait("the download", func(s session.State) bool {
+		return len(s.Transfers) == 1 && folder(s, "documents").Status.Text == "Syncing"
+	})
+	world.Server.Stop()
+	red := false
+	l.wait("that it waits", func(s session.State) bool {
+		one := folder(s, "documents")
+		red = red || one.Status.Text == "Failed Items"
+		return one.Status.Text == "Waiting for a Device" && one.Sync == session.Warning && len(one.Errors) == 0
+	})
+	if red {
+		t.Error("it said Failed Items on the way")
+	}
+	if err := world.Server.Serve(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	l.wait("that it goes on", func(s session.State) bool { return folder(s, "documents").Status.Text == "Syncing" })
 }

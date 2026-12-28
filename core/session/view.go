@@ -111,7 +111,7 @@ func overall(folders []Folder, devices []Device) Status {
 	case connected == 0:
 		return Status{"No Device Connected", Warning}
 	}
-	if status, found := first("Out of Sync", "Unexpected Items", "Local Additions"); found {
+	if status, found := first("Waiting for a Device", "Out of Sync", "Unexpected Items", "Local Additions"); found {
 		return status
 	}
 	for _, folder := range folders { // a state of a newer Syncthing
@@ -127,7 +127,7 @@ func (d *data) folder(folder syncthing.Folder, now time.Time) Folder {
 	view := Folder{
 		ID: folder.ID, Label: folderName(folder), Path: folder.Path, Short: shortPath(folder.Path),
 		Type: folderType(folder.Type), Paused: folder.Paused,
-		Status:   folderStatus(folder, state.FolderStatus),
+		Status:   folderStatus(folder, state),
 		LastScan: ago(d.FolderStats[folder.ID].LastScan, now),
 		Error:    cmp.Or(state.Error, state.WatchError),
 		Errors:   []PathError{}, Shares: []Share{},
@@ -138,8 +138,8 @@ func (d *data) folder(folder syncthing.Folder, now time.Time) Folder {
 		view.Size = count(state.LocalFiles, "file") + ", " + view.Bytes
 		view.Need = need(state.NeedTotalItems, state.NeedBytes)
 	}
-	view.Help, view.Local = folderHelp(folder, view.Status, state.FolderStatus), folderLocal(state.FolderStatus)
-	view.Sync = folderSync(view.Status, view.Local, view.LastScan != notYet)
+	view.Help, view.Local = folderHelp(folder, view.Status, state), folderLocal(state.FolderStatus)
+	view.Sync = folderSync(view.Status, view.Local, view.LastScan != notYet, state.fails())
 	switch {
 	case folder.Paused:
 	case folder.Type == "sendonly" && state.NeedTotalItems > 0:
@@ -239,8 +239,26 @@ func (d *data) share(folder syncthing.Folder, deviceID string) Share {
 	return one
 }
 
+// waitsForDevice tells what nobody has to repair from what failed. Syncthing
+// lists both, and only the text says which it is.
+func waitsForDevice(file syncthing.FileError) bool {
+	return slices.ContainsFunc([]string{
+		"no connected device has the required version of this file", "peers who had this file went away",
+		"no connection to device", "connection closed", "read timeout",
+	}, func(text string) bool { return strings.Contains(file.Error, text) })
+}
+
+// fails is about more than files that wait for a device. Before the texts are
+// read, only a scan can have failed for sure: nothing is missing then.
+func (f folderState) fails() bool {
+	if f.Errors == 0 && f.PullErrors == 0 || f.waits {
+		return false
+	}
+	return len(f.failed) > 0 || f.NeedTotalItems == 0
+}
+
 // folderStatus uses the words of Syncthing's own Web UI, as the TUI does.
-func folderStatus(folder syncthing.Folder, status syncthing.FolderStatus) Status {
+func folderStatus(folder syncthing.Folder, status folderState) Status {
 	switch {
 	case folder.Paused:
 		return Status{"Paused", Warning}
@@ -248,8 +266,12 @@ func folderStatus(folder syncthing.Folder, status syncthing.FolderStatus) Status
 		return Status{"Stopped", Error}
 	case status.State == "":
 		return Status{"Unknown", Muted}
-	case status.Errors > 0 || status.PullErrors > 0:
+	case status.State == "syncing": // one unreadable file would hide a whole download
+		return Status{"Syncing", Warning}
+	case status.fails():
 		return Status{"Failed Items", Error}
+	case status.waits:
+		return Status{"Waiting for a Device", Warning}
 	case status.State == "sync-waiting":
 		return Status{"Waiting to Sync", Warning}
 	case status.State == "sync-preparing":

@@ -69,8 +69,9 @@ export function Settings({ name, state, close, setNotice }) {
     return (one.inner ? value?.[one.inner] : value) ?? saved(one);
   };
   const write = ({ part, key, inner }, value) => {
-    const next = inner ? { ...changed[part]?.[key], [inner]: value } : value;
-    setChanged({ ...changed, [part]: { ...changed[part], [key]: next } });
+    setChanged((old) => ({ // two can come at once
+      ...old, [part]: { ...old[part], [key]: inner ? { ...old[part]?.[key], [inner]: value } : value },
+    }));
   };
   // The dialog can be closed while it saves. Then an error shows below the page,
   // and what was opened after it stays open.

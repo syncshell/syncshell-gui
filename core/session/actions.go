@@ -78,8 +78,14 @@ func (s *Session) Do(ctx context.Context, action string, raw json.RawMessage) er
 	ctx, cancel := context.WithTimeout(ctx, actionTimeout)
 	defer cancel()
 	err := run(ctx, client, state, action, args)
-	if action == "conflict.restore" {
+	switch action {
+	case "conflict.restore":
 		s.forgetNames()
+	case "errors.clear":
+		select {
+		case s.again <- struct{}{}:
+		default: // it will, anyway
+		}
 	}
 
 	// Without an answer, the change may have happened, unless there was not

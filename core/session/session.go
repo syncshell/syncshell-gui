@@ -50,7 +50,8 @@ type Session struct {
 	// OnState receives every new state, one at a time.
 	OnState func(State)
 
-	publishing sync.Mutex // keeps OnState in order
+	publishing sync.Mutex    // keeps OnState in order
+	again      chan struct{} // read again after a change that has no event
 
 	mu       sync.Mutex
 	state    State
@@ -77,7 +78,7 @@ func (s *Session) State() State {
 
 // Run connects, follows and reconnects until ctx ends.
 func (s *Session) Run(ctx context.Context) {
-	s.settings = readSettings()
+	s.settings, s.again = readSettings(), make(chan struct{}, 1)
 	s.update(func(state *State) { *state = emptyState() })
 	go theme.Follow(ctx.Done(), s.paint)
 	for ctx.Err() == nil {
@@ -179,6 +180,8 @@ func (s *Session) follow(ctx context.Context) error {
 				reload = time.After(reloadDelay)
 			}
 			publish()
+		case <-s.again:
+			reload = time.After(0)
 		case <-reload:
 			reload = nil
 			if err := d.load(ctx, client, publish); err != nil {

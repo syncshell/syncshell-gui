@@ -144,7 +144,7 @@ button.attention { background: var(--error); color: var(--bg); font-weight: 600;
 button.title { font-weight: inherit; display: inline-flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
 button.title svg { color: var(--accent); }
 .one > header + dl { margin-top: 14px; }
-.one > button.link.error { margin-bottom: 12px; }
+.one > button.link.error { margin-bottom: 12px; overflow-wrap: anywhere; }
 .one + .one { margin-top: 26px; padding-top: 22px; border-top: 1px solid var(--line); }
 .details .actions { margin: 14px 0; }
 .details form .actions { margin: 0; }

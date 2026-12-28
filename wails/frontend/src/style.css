@@ -8,19 +8,21 @@
 body { margin: 0; user-select: none; cursor: default; }
 h1, h2, h3, p, dl, dd { margin: 0; }
 .logo { display: flex; align-items: center; gap: 8px; padding: 2px 0 6px 10px; container-type: inline-size; --sync-accent: var(--accent); --syncshell-accent: var(--accent); }
-.logo span { display: flex; }
-.logo svg { width: 48px; height: 48px; } /* what the moving one is drawn for */
+.logo > span { display: flex; }
+.logo > span > svg { width: 48px; height: 48px; } /* what the moving one is drawn for */
 .logo .sync-scanner-medium > * { animation-timing-function: step-end; } /* 10 pictures a second, not 60 */
-.logo .word { flex: 0 1 104px; min-width: 0; }
+.logo .words { flex: 0 1 104px; min-width: 0; height: 48px; flex-direction: column; justify-content: space-between; }
+.logo .word { height: 34px; padding-top: 6px; }
 .logo .word svg { width: 104px; height: 27px; overflow: visible; }
+.logo .backend { width: 100%; height: auto; overflow: visible; fill: var(--muted); font: 700 8px system-ui, sans-serif; } /* it ends where the drawing does */
 .word path { transition: transform 0.25s ease; }
 .word .sync { fill: var(--text); }
 .word .shell { fill: var(--accent); }
 @media (max-height: 539px) { .logo { display: none; } } /* or the buttons at the bottom left have no room */
 /* With little room, "shell" goes below "Sync", with its s under the n. */
 @container (max-width: 159px) {
-  .word .sync { transform: translate(0, -20px) scale(0.88); }
-  .word .shell { transform: translate(-51.2px, 28px) scale(0.88); }
+  .word .sync { transform: translate(0, -28px) scale(0.88); }
+  .word .shell { transform: translate(-51.2px, 12px) scale(0.88); }
 }
 @media (prefers-reduced-motion: reduce) { .word path { transition: none; } }
 h2 { font-size: var(--large); overflow-wrap: anywhere; }

@@ -151,8 +151,8 @@ function Question({ name, of, close, run }) {
 // Folders, devices and files in one list.
 function Everywhere({ state, close, openFolder, openDevice, showFile }) {
   const [query, setQuery] = useState('');
-  const [at, setAt] = useState(0);
-  const { hits, waiting } = useFileSearch(query, state);
+  const [at, setAt] = useState(''); // its key, because new files move the others
+  const { hits, waiting, error } = useFileSearch(query, state);
   const labels = Object.fromEntries(state.folders.map((one) => [one.id, one.label]));
   const some = query.trim() !== '';
   const list = [
@@ -165,11 +165,11 @@ function Everywhere({ state, close, openFolder, openDevice, showFile }) {
       more: `${labels[one.folder]}/${above(one.path)}`, go: () => showFile(one.folder, one.path),
     })),
   ];
-  const chosen = Math.min(at, list.length - 1);
+  const chosen = Math.max(0, list.findIndex(({ key }) => key === at));
   const go = (one) => { close(); one.go(); };
   const onKeyDown = (event) => {
     const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-    if (step) setAt(Math.max(0, Math.min(list.length - 1, chosen + step)));
+    if (step) setAt((list[chosen + step] ?? list[chosen])?.key);
     else if (event.key === 'Escape') close(); // WebKit keeps it for the field
     else if (event.key === 'Enter' && list[chosen]) go(list[chosen]);
     else return;
@@ -178,7 +178,7 @@ function Everywhere({ state, close, openFolder, openDevice, showFile }) {
   return (
     <Dialog title="Search" close={close} wide field>
       <SearchField label="Files, folders and devices" value={query} first onKeyDown={onKeyDown}
-        set={(text) => { setQuery(text); setAt(0); }} />
+        set={(text) => { setQuery(text); setAt(''); }} />
       <div class="results" role="listbox" aria-label="Results">
         {list.map(({ icon: Icon, ...one }, index) => (
           <button key={one.key} class="result" role="option" tabIndex={-1} aria-selected={index === chosen} onClick={() => go(one)}

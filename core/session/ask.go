@@ -164,7 +164,7 @@ func open(state State, q Question) error {
 	}
 	about, err := os.Stat(path)
 	if err != nil {
-		return errors.New("This is not on this computer")
+		return errors.New("This is not on this device")
 	}
 	if strings.HasSuffix(path, ".desktop") { // it could start a program
 		path = filepath.Dir(path)
@@ -184,7 +184,7 @@ func open(state State, q Question) error {
 	return openBrowser(path)
 }
 
-// Entry is one row of the file tree. Local is what this computer has: "" for
+// Entry is one row of the file tree. Local is what this device has: "" for
 // nothing, "yes" for the latest version in the cluster, "old" for another one.
 type Entry struct {
 	Name   string `json:"name"`
@@ -265,7 +265,7 @@ func (s *Session) exceptions(ctx context.Context, client *syncthing.Client, id, 
 func (e *Entry) say(text string, role Role) { e.Status, e.Help = Status{text, role}, meanings[text] }
 
 // mark puts the exceptions into the rows of one directory, and adds rows for
-// what is not on this computer. What is further down counts for its directory.
+// what is not on this device. What is further down counts for its directory.
 func (x exceptions) mark(rows map[string]*Entry, directory, folderKind string, now time.Time) {
 	failed := map[string]bool{}
 	for _, one := range x.failed {
@@ -391,9 +391,9 @@ func (s *Session) list(ctx context.Context, client *syncthing.Client, state Stat
 	compared := false
 	switch folder.Status.Text {
 	case "Paused":
-		listing.Note = "This folder is paused. Only what is on this computer is shown."
+		listing.Note = "This folder is paused. Only what is on this device is shown."
 	case "Stopped":
-		listing.Note = "This folder has stopped. Only what is on this computer is shown."
+		listing.Note = "This folder has stopped. Only what is on this device is shown."
 	case "Unshared":
 		listing.Note = "This folder is not shared with another device."
 	case "Unknown":
@@ -406,7 +406,7 @@ func (s *Session) list(ctx context.Context, client *syncthing.Client, state Stat
 			return listing, err
 		}
 	}
-	usual := Entry{Local: "yes", Sync: Success, Help: "This computer has the latest version,\nas of the last scan."}
+	usual := Entry{Local: "yes", Sync: Success, Help: "This device has the latest version,\nas of the last scan."}
 	if text := folder.Status.Text; text == "Scanning" || text == "Waiting to Scan" {
 		usual.Help += "\nLooking for newer changes now."
 	}
@@ -459,7 +459,7 @@ func (s *Session) list(ctx context.Context, client *syncthing.Client, state Stat
 	return listing, nil
 }
 
-// Version is a file as this computer has it, or as all devices agree on.
+// Version is a file as this device has it, or as all devices agree on.
 type Version struct {
 	Exists bool   `json:"exists"`
 	Size   string `json:"size"`
@@ -501,7 +501,7 @@ func info(ctx context.Context, client *syncthing.Client, state State, q Question
 		result.Text = "Syncthing does not know this file yet. It appears after the next scan."
 		switch {
 		case files.ReadPatterns(place(folder.Path)).Ignore(q.Path):
-			result.Text = "The ignore patterns of this folder leave it out. It stays on this computer."
+			result.Text = "The ignore patterns of this folder leave it out. It stays on this device."
 		case folder.Paused:
 			result.Text = "This folder is paused, so Syncthing says nothing about its files."
 		}

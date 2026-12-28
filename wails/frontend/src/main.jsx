@@ -262,10 +262,10 @@ function Sidebar({ state, page, open, run, setDialog, narrow, setNarrow, back, f
               <small class="this uptime" title="How long Syncthing has been running"><span>Uptime</span><span>{self.uptime}</span></small>
             )}
             {attention ? (
-              <Button kind="attention" title="Show what is wrong" onClick={() => setDialog({ name: 'problems' })}>
+              <Button kind="status error" title="Show what is wrong" onClick={() => setDialog({ name: 'problems' })}>
                 {connection.status.text}
               </Button>
-            ) : <State status={connection.status} />}
+            ) : <Button kind={`status ${connection.status.role}`} title={connection.help}>{connection.status.text}</Button>}
             <Button disabled={!state.webUI} title={state.webUI || 'Set an address in Settings, Web UI'}
               onClick={() => run('open-webui')}>Open Web UI</Button>
             <Button disabled={!state.tui} title={state.tui || 'Set a path in Settings, TUI'}

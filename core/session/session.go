@@ -83,7 +83,7 @@ func (s *Session) Run(ctx context.Context) {
 		err := s.follow(ctx)
 		state := s.State() // the last known one
 		state.Connection.Online = false
-		state.Connection.Status = Status{"Not Connected", Error}
+		state.Connection.Status, state.Connection.Help = Status{"Not Connected", Error}, ""
 		state.Connection.Error = err.Error()
 		state.Transfers = []Transfer{}
 		state.FirstStart = s.firstStart(err)

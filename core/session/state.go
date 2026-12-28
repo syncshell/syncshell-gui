@@ -60,6 +60,7 @@ func emptyState() State {
 type Connection struct {
 	Online bool   `json:"online"`
 	Status Status `json:"status"`
+	Help   string `json:"help"` // what the status means
 	Error  string `json:"error"`
 	WebURL string `json:"webURL"`
 	Down   string `json:"down"`

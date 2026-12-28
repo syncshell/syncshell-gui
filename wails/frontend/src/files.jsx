@@ -1,5 +1,5 @@
 // The file tree. Syncthing compares two versions of each file: the local one, on
-// this computer, and the global one, the latest in the cluster.
+// this device, and the global one, the latest in the cluster.
 import { ChevronRight, Equal, EqualNot, File, Folder, FolderOpen } from 'lucide-preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 
@@ -11,7 +11,7 @@ const keyOf = (id, path) => `${id}\n${path}`;
 const join = (path, name) => [path, name].filter(Boolean).join('/');
 const baseName = (path) => path.slice(path.lastIndexOf('/') + 1);
 
-// The color says whether it is in sync, the shape what is on this computer.
+// The color says whether it is in sync, the shape what is on this device.
 const Dot = ({ local, sync, help }) => (
   <span class="local" title={help}>
     <i class={`dot ${sync} ${local === 'yes' ? 'full' : local === 'old' ? 'half' : ''}`} />
@@ -207,7 +207,7 @@ export function FileTree({ state, tree, setNotice, openFolder, openDevice }) {
 const Legend = () => (
   <>
     <h2>Local and global</h2>
-    <p><b>Local</b> is what this computer has. <b>Global</b> is the latest version in the cluster, of all devices.
+    <p><b>Local</b> is what this device has. <b>Global</b> is the latest version in the cluster, of all devices.
       Syncthing compares the two and gets what differs.</p>
     <dl class="legend">
       <div><dt><Dot local="yes" sync="success" /></dt><dd>Up to date</dd></div>
@@ -247,7 +247,7 @@ function About({ chosen, row, state, openFile, openFolder, openDevice, reveal, i
         <>
           {!row?.status?.text && <p>{info.text}</p>}
           <div class="compare">
-            <Version title="Local" text="this computer" of={info.local} />
+            <Version title="Local" text="this device" of={info.local} />
             {info.same ? <Equal class="success" size={26} aria-label="the same" /> : <EqualNot class="warning" size={26} aria-label="different" />}
             <Version title="Global" text="all devices" of={info.global} />
           </div>

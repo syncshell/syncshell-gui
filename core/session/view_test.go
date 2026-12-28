@@ -171,6 +171,11 @@ func TestTheLogoMovesWithDownAndUp(t *testing.T) {
 	if now := d.view(at).Connection; !now.Receiving || !now.Sending {
 		t.Errorf("both ways: %+v", now)
 	}
+	d.Connections = read(20, 65, at.Add(3*time.Second))
+	d.Connections.Connections = map[string]syncthing.Connection{"a": {Connected: true}, "b": {}}
+	if now := d.view(at).Connection; now.Receiving || now.Sending || now.Up != "20 B/s" {
+		t.Errorf("a greeting: %+v", now)
+	}
 }
 
 // The sum only shows when nothing is missing from it.
@@ -186,7 +191,17 @@ func TestTheSizeOfAllFolders(t *testing.T) {
 	d.started = now.Add(-(2*24 + 23) * time.Hour)
 	self := d.self(now)
 	if self.Size != "2.0 GiB" || self.Uptime != "2 d 23 h" ||
-		self.Help != "1,200 files in 2 folders on this computer. Ignored files and old versions are not in it, nor 1 paused folder." {
+		self.Help != "1,200 files in 2 folders on this device. Ignored files and old versions are not in it, nor 1 paused folder." {
 		t.Errorf("got %+v", self)
+	}
+}
+
+func TestTheStateOfAllSaysWhatItMeans(t *testing.T) {
+	for text, want := range map[string]string{
+		"Up to Date": "all files", "Syncing": "Downloading", "1 Folder Paused": "The others", "All Folders Paused": "Nothing", "Something New": "",
+	} {
+		if help := overallHelp(text); !strings.Contains(help, want) || (help == "") != (want == "") {
+			t.Errorf("%s: %q", text, help)
+		}
 	}
 }

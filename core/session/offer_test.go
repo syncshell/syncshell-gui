@@ -29,6 +29,10 @@ func TestOnlyTheOffersOwnDeviceMakesItEncrypted(t *testing.T) {
 			if err := s.Do(t.Context(), "folder.add", args); err != nil {
 				t.Fatal(err)
 			}
+			both, _ := json.Marshal(session.Args{ID: "photos", Share: []string{attic, phone}})
+			if err := s.Do(t.Context(), "folder.edit", both); err == nil || !strings.Contains(err.Error(), "sends this folder") {
+				t.Errorf("a plain and an encrypted one at once: %v", err)
+			}
 			if got := fake.find("folders", "photos")["type"]; got != want {
 				t.Errorf("the offer of %s became %v", device, got)
 			}

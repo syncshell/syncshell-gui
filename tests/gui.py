@@ -391,6 +391,10 @@ def inside(app, world, shots):
     time.sleep(0.4)
     replace("Pictures")
     App.click("check box", "attic")
+    App.click("entry", "Search folders")
+    keys("pho")
+    keys("-k", "Escape")
+    wait("Escape leaves the search and not the form", lambda: App.holds("Pictures") and not App.holds("pho"), 3)
     # Meanwhile somebody else shares it with the phone, which this form knows nothing about.
     laptop.request("PATCH", "config/folders/photos", {"devices": [*photos["devices"], {"deviceID": phone.id}]})
     time.sleep(1)
@@ -650,6 +654,12 @@ def inside(app, world, shots):
     keys("-k", "Return")
     wait("shown in the tree", lambda: App.find("tree item", "deep-inside.txt") and App.find("heading", "deep-inside.txt"))
 
+    keys("-M", "ctrl", "k", "-m", "ctrl")
+    time.sleep(0.4)
+    keys("-d", "20", "deep")
+    keys("-k", "Escape")
+    wait("Escape closes the search for everything", lambda: not App.find("heading", "Search"), 3)
+
     page(5)
     App.click("button", "Rename Back")
     wait("asked first", lambda: App.find("heading", "Rename the copy back?"))
@@ -665,7 +675,19 @@ def inside(app, world, shots):
     wait("the reason", lambda: App.find("heading", "Needs Attention") and App.says("permission denied") and App.says("locked.txt"))
     shot(shots, "8-problems")
     keys("-k", "Escape")
-    (here / "locked.txt").chmod(0o600)
+    many = [here / f"locked-{number}.txt" for number in range(24)]
+    for one in many:  # more than the app reads
+        one.write_text("x")
+        one.chmod(0)
+    laptop.request("POST", "db/scan?folder=documents")
+    page(2)
+    folder("Documents")
+    wait("all of them are counted", lambda: App.find("button", "25 files failed", DETAILS))
+    for one in (here / "locked.txt", *many):
+        one.chmod(0o600)
+        one.unlink()
+    laptop.request("POST", "db/scan?folder=documents")
+    wait("all is well again", lambda: App.find("list item", "Documents Up to Date"))
 
     # The two buttons that overwrite files, here and on the other devices.
     def settle(button):
@@ -819,6 +841,24 @@ def inside(app, world, shots):
     App.click("menu item", "Settings")
     App.click("page tab", "Web UI")
     wait("a choice of web uis", lambda: App.find("combo box", "Web UI to open"))
+    # To an address of one's own, and back.
+    kept = world / "settings/syncshell-gui/settings.json"
+    App.click("combo box", "Web UI to open")
+    keys("-k", "End", "-k", "Return")
+    App.click("entry", "Address of the Web UI")
+    replace(laptop.url)
+    App.click("button", "Save")
+    wait("address of the web ui saved", lambda: "/rest" in kept.read_text())
+    App.click(menu, "Menu")
+    App.click("menu item", "Settings")
+    App.click("page tab", "Web UI")
+    App.click("combo box", "Web UI to open")
+    keys("-k", "Home", "-k", "Return")
+    App.click("button", "Save")
+    wait("back to the web ui of Syncthing", lambda: "/rest" not in kept.read_text())
+    App.click(menu, "Menu")
+    App.click("menu item", "Settings")
+
     App.click("page tab", "TUI")
     App.click("entry", "Command to open a TUI")
     replace("/nowhere/tui")

@@ -66,13 +66,16 @@ def inside(app, world, seconds, seed):
             used[role, name[:20]] += 1
             App.mouse.move(min(1195, x + width // 2), min(755, y + height // 2))
             time.sleep(0.05)
-            App.mouse.button(1)
-            App.mouse.button(0)
+            button = 0x111 if role == "list item" and chance.random() < 0.3 else 0x110  # its menu
+            App.mouse.button(1, button)
+            App.mouse.button(0, button)
             time.sleep(0.1)
         if process.poll() is not None:
             print("\n".join(steps[-12:]))
             raise SystemExit(f"FAIL the app ended with {process.returncode}")
-        for _, _, name, _, _ in App.nodes():
+        for _, role, name, (_, y, _, height), _ in App.nodes():
+            if role == "menu item" and y + height > 760:
+                broken(f"the menu ends below the window: {name!r}")
             if found := re.search(r"\bundefined\b|\bNaN\b|\[object ", name):
                 broken(f"{found[0]!r} is on the screen: {name[:100]!r}")
 

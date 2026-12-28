@@ -13,7 +13,6 @@ import (
 	"encoding/pem"
 	"encoding/xml"
 	"errors"
-	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -127,7 +126,8 @@ func defaultConfig() string {
 	return ""
 }
 
-func (c *Client) get(ctx context.Context, path string, query url.Values, result any) error {
+// Get reads something below /rest/.
+func (c *Client) Get(ctx context.Context, path string, query url.Values, result any) error {
 	return c.request(ctx, http.MethodGet, path, query, nil, result)
 }
 
@@ -141,34 +141,57 @@ func (c *Client) request(ctx context.Context, method, path string, query url.Val
 		}
 		payload = bytes.NewReader(encoded)
 	}
+	contents, err := c.send(ctx, method, "rest/"+path, query, payload)
+	if err != nil || result == nil {
+		return err
+	}
+	return decode(path, contents, result)
+}
+
+// GetPage reads JSON that is not below /rest/.
+func (c *Client) GetPage(ctx context.Context, path string, result any) error {
+	contents, err := c.send(ctx, http.MethodGet, path, nil, nil)
+	if err != nil {
+		return err
+	}
+	return decode(path, contents, result)
+}
+
+// QR returns a picture of a text.
+func (c *Client) QR(ctx context.Context, text string) ([]byte, error) {
+	return c.send(ctx, http.MethodGet, "qr/", url.Values{"text": {text}}, nil)
+}
+
+func decode(path string, contents []byte, result any) error {
+	if err := json.Unmarshal(contents, result); err != nil {
+		return &Error{Message: "Unexpected answer to " + path, Status: http.StatusOK, Err: err}
+	}
+	return nil
+}
+
+func (c *Client) send(ctx context.Context, method, path string, query url.Values, payload io.Reader) ([]byte, error) {
 	if _, limited := ctx.Deadline(); !limited {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, requestTimeout)
 		defer cancel()
 	}
-	request, err := http.NewRequestWithContext(ctx, method, c.URL+"/rest/"+path+"?"+query.Encode(), payload)
+	request, err := http.NewRequestWithContext(ctx, method, c.URL+"/"+path+"?"+query.Encode(), payload)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	request.Header.Set("X-API-Key", c.key)
 	response, err := c.http.Do(request)
 	if err != nil {
-		return &Error{Message: "Syncthing does not answer", Err: err}
+		return nil, &Error{Message: "Syncthing does not answer", Err: err}
 	}
 	defer response.Body.Close()
 	contents, err := io.ReadAll(response.Body)
 	if err != nil {
-		return &Error{Message: "Syncthing stopped answering", Err: err}
+		return nil, &Error{Message: "Syncthing stopped answering", Err: err}
 	}
 	if response.StatusCode != http.StatusOK {
 		detail := cmp.Or(strings.TrimSpace(string(contents)), response.Status)
-		return &Error{Message: "Syncthing refused: " + detail, Status: response.StatusCode}
+		return nil, &Error{Message: "Syncthing refused: " + detail, Status: response.StatusCode}
 	}
-	if result == nil {
-		return nil
-	}
-	if err := json.Unmarshal(contents, result); err != nil {
-		return &Error{Message: fmt.Sprintf("Unexpected answer to %s", path), Status: response.StatusCode, Err: err}
-	}
-	return nil
+	return contents, nil
 }

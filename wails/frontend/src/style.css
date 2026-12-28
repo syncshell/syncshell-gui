@@ -186,7 +186,8 @@ dd { overflow-wrap: anywhere; user-select: text; cursor: text; }
 .change small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 form { display: grid; gap: 14px; max-width: 460px; }
-.field { display: grid; gap: 4px; }
+.field { display: grid; gap: 4px; position: relative; }
+.wrong { position: absolute; top: 0; right: 0; color: var(--error); } /* beside the label, so that nothing moves */
 input:not([type='checkbox']) {
   font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line);
   border-radius: 6px; padding: 7px 9px; width: 100%;

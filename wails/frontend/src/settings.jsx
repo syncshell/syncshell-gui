@@ -78,6 +78,11 @@ export function Settings({ name, state, close, setNotice }) {
       return { ...old, [part]: others };
     });
   };
+  // What is not allowed would be lost with its field.
+  const leave = (to, list) => {
+    if (document.getElementById('settings').reportValidity()) setTab(to);
+    else if (list) list.value = tab;
+  };
   // The dialog can be closed while it saves. Then an error shows below the page,
   // and what was opened after it stays open.
   const phase = useRef('open'); // 'saving', 'left'
@@ -119,14 +124,14 @@ export function Settings({ name, state, close, setNotice }) {
       {config && (advanced ? (
         <>
           <p class="warning">Wrong values here can stop syncing.</p>
-          <select aria-label="Part" value={tab} onChange={({ target }) => setTab(target.value)}>
+          <select aria-label="Part" value={tab} onChange={({ target }) => leave(target.value, target)}>
             {Object.entries(parts).map(([key, { label }]) => <option key={key} value={key}>{label}</option>)}
           </select>
         </>
       ) : (
         <div class="tabs" role="tablist">
           {Object.keys(settings).map((one) => (
-            <button key={one} role="tab" aria-selected={one === tab} onClick={() => setTab(one)}>{one}</button>
+            <button key={one} role="tab" aria-selected={one === tab} onClick={() => leave(one)}>{one}</button>
           ))}
         </div>
       ))}
@@ -220,7 +225,7 @@ function Typed({ value, take, ...rest }) {
       <input {...rest} value={text ?? value}
         onBlur={({ target }) => { setWrong(target.validationMessage); if (target.validity.valid) setText(null); }}
         onInput={({ target }) => { setText(target.value); setWrong(''); take(target.value, target.validity.valid); }} />
-      {wrong && <span class="error" role="alert">{wrong}</span>}
+      {wrong && <span class="wrong" role="alert">{wrong}</span>}
     </>
   );
 }
@@ -239,7 +244,7 @@ function Setting({ of, value, was, set, edited }) {
           {of.type.map((one) => <option key={one}>{one}</option>)}
         </select>
       ) : typeof value === 'number' ? (
-        <Typed type="number" step={of.inner ? 'any' : 1} min={of.path && 0} required value={value}
+        <Typed type="number" step={of.path && !of.inner ? 1 : 'any'} min={of.path && 0} required value={value}
           take={(text, valid) => set(valid ? Number(text) : undefined)} />
       ) : Array.isArray(value) ? (
         <Typed value={value.join(', ')} spellcheck={false} take={(text) => {

@@ -693,6 +693,20 @@ def inside(app, world, shots):
     keys("-k", "Escape")
     wait("Escape closes the search for everything", lambda: not App.find("heading", "Search"), 3)
 
+    for letter in "bc":
+        (here / f"mark-{letter}").write_text("old")
+    laptop.request("POST", "db/scan?folder=documents")
+    keys("-M", "ctrl", "k", "-m", "ctrl")
+    time.sleep(0.4)
+    keys("-d", "20", "mark-")
+    wait("both", lambda: App.find("list item", "mark-b") and App.find("list item", "mark-c"))
+    keys("-k", "Down")
+    (here / "mark-a").write_text("new")
+    laptop.request("POST", "db/scan?folder=documents")
+    wait("a new one comes before them", lambda: App.find("list item", "mark-a"))
+    keys("-k", "Return")
+    wait("the choice stayed on its file", lambda: App.find("heading", "mark-c"))
+
     App.click("tree item", "sub")
     App.click("entry", "Search all files")
     keys("nothing like it")
@@ -876,6 +890,18 @@ def inside(app, world, shots):
     App.click("button", "Save")
     wait("list saved", lambda: laptop.get("config/options")["globalAnnounceServers"] == ["default", "https://127.0.0.1:22"])
     wait("number saved, and not the old unit", lambda: laptop.get("config/options")["minHomeDiskFree"] == {"value": 2.75, "unit": "GB"})
+
+    App.click(menu, "Menu")
+    App.click("menu item", "Settings")
+    App.click("page tab", "Connections")
+    App.click("entry", "Outgoing limit")
+    replace("3.5")
+    App.click("page tab", "General")
+    App.click("check box", "Open the Web UI when Syncthing starts")
+    old = laptop.get("config/options")
+    App.click("button", "Save")
+    wait("the other setting saved, too", lambda: laptop.get("config/options")["startBrowser"] != old["startBrowser"])
+    assert laptop.get("config/options")["maxSendKbps"] == old["maxSendKbps"], "half a KiB"
 
     # Syncthing takes the first part and refuses the second one: a password has at most 72 letters.
     App.click(menu, "Menu")

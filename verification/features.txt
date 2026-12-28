@@ -75,7 +75,7 @@ A settings and advanced | G1 G2 G3 G4
   settings.jsx Change set(target.value) = unit saved
   settings.jsx Input set(target.value) = text setting saved
   settings.jsx Input set(target.value || undefined) = a password; the other setting saved
-  settings.jsx Input { setText(target.value); take(target.value, target.validity.valid); } = number saved, and not the old unit; list saved
+  settings.jsx Input { setText(target.value); setWrong(''); take(target.value, target.validity.valid); } = number saved, and not the old unit; list saved
   settings.jsx Change choose(target.value) = address of the web ui saved; back to the web ui of Syncthing
   settings.jsx set(one) = gap: it fills the field in, Save is the way that changes something
   call config.patch = TestSettingsAndLogs

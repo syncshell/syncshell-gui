@@ -909,6 +909,8 @@ def inside(app, world, shots):
     App.click("page tab", "Connections")
     App.click("entry", "Outgoing limit")
     replace("3.5")
+    keys("-k", "Tab")
+    wait("a wrong number stays, and cannot be saved", lambda: App.holds("3.5") and App.find("button", "Save", enabled=False), 3)
     laptop.request("PATCH", "config/options", {"maxSendKbps": 4242})  # somebody else, meanwhile
     App.click("page tab", "General")
     App.click("check box", "Open the Web UI when Syncthing starts")

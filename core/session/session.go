@@ -248,6 +248,7 @@ func pollConnections(ctx context.Context, client *syncthing.Client, out chan<- s
 // Whatever is missing here gets read by the next load.
 type data struct {
 	syncthing.Base
+	started    time.Time // of Syncthing
 	webURL     string
 	previous   syncthing.Connections // for the transfer rates
 	status     map[string]folderState
@@ -290,6 +291,7 @@ func (d *data) load(ctx context.Context, client *syncthing.Client, publish func(
 	if err != nil {
 		return err
 	}
+	d.started = time.Now().Add(-time.Duration(base.System.Uptime) * time.Second)
 	var shown time.Time
 	pause := loadPause
 	step := func() {

@@ -10,7 +10,7 @@ import { Button, IconButton, Menu, onPress, problems, State } from './parts.jsx'
 export const pages = ['File Tree', 'Folders', 'Devices', 'Activity', 'Conflicts', 'Notifications'];
 
 const Rate = ({ icon: Icon, label, value, moving }) => (
-  <><Icon class={moving ? 'pulse' : ''} size={14} strokeWidth={2.5} aria-hidden="true" /><span>{label}</span><span>{value}</span></>
+  <div class={moving ? 'moving' : ''}><Icon size={14} strokeWidth={2.5} aria-hidden="true" /><span>{label}</span><span>{value}</span></div>
 );
 
 export function Sidebar({ state, page, open, run, setDialog, narrow, setNarrow, back, forward }) {
@@ -48,8 +48,13 @@ export function Sidebar({ state, page, open, run, setDialog, narrow, setNarrow, 
             </>
           ))}
           <div class="connection">
-            <h2 class="name" title={self.name}>{self.name}</h2>
-            <hr />
+            <div class="this">
+              <h2 class="name" title={self.name}>{self.name}</h2>
+              <small title={self.help}>{self.size}</small>
+            </div>
+            {connection.online && self.uptime && (
+              <small class="this uptime" title="How long Syncthing has been running"><span>Uptime</span><span>{self.uptime}</span></small>
+            )}
             {attention ? (
               <Button kind="attention" title="Show what is wrong" onClick={() => setDialog({ name: 'problems' })}>
                 {connection.status.text}

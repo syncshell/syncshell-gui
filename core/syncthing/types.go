@@ -47,6 +47,7 @@ type SystemStatus struct {
 	MyID          string `json:"myID"`
 	Tilde         string `json:"tilde"`
 	PathSeparator string `json:"pathSeparator"`
+	Uptime        int64  `json:"uptime"` // in seconds, of Syncthing and not of the computer
 }
 
 // FolderStatus is the current indexed folder summary.

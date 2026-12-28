@@ -90,16 +90,19 @@ progress::-webkit-progress-value { background: var(--info); transition: width 0.
 /* An error color can be read on the background, so the reverse can, too. */
 button.attention { background: var(--error); color: var(--bg); font-weight: 600; }
 .stale button.attention { background: var(--muted); }
-.connection hr { margin: 0; }
-.rates { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 2px 6px; padding: 0 10px; }
+.this { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; white-space: nowrap; }
+@media (max-height: 539px) { .uptime { display: none; } }
+.rates { display: grid; gap: 2px; padding: 0 10px; }
+.rates > div { display: flex; align-items: center; gap: 6px; }
+.rates > div:not(.moving) { opacity: 0.45; }
+.rates span:last-child { margin-left: auto; }
 .rates.gone { visibility: hidden; } /* the pages below keep their place */
 @media (max-height: 539px) { .rates.gone, .rates.gone + hr { display: none; } } /* the error needs it */
 .rates svg { color: var(--accent); }
-.rates > :nth-child(3n) { text-align: right; }
 /* In step with the logo: there and back in half of its round, also with 10 pictures a second. */
-.pulse { animation: pulse 1.55s steps(15) infinite alternate; }
+.moving svg { animation: pulse 1.55s steps(15) infinite alternate; }
 @keyframes pulse { to { opacity: 0.28; } }
-@media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .moving svg { animation: none; } }
 
 .sidebar, .list, .files { position: relative; }
 .divider { position: absolute; top: 0; bottom: 0; right: -5px; width: 8px; z-index: 1; cursor: col-resize; touch-action: none; }

@@ -125,10 +125,10 @@ func (s *Session) names(ctx context.Context, state State) *files.Index {
 		})
 		s.indexing.Lock()
 		defer s.indexing.Unlock()
-		if s.index != nil { // nobody forgot it meanwhile
-			s.index = next
+		if s.index != index {
+			return // forgotten or read again meanwhile, so next is older
 		}
-		s.indexed = time.Now()
+		s.index, s.indexed = next, time.Now()
 		if all {
 			s.readAll = s.indexed
 		}

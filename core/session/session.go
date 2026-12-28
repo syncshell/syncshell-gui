@@ -333,7 +333,8 @@ func (d *data) load(ctx context.Context, client *syncthing.Client, publish func(
 		}
 		state := folderState{FolderStatus: status}
 		if status.Errors > 0 || status.PullErrors > 0 {
-			state.failed, _ = client.FolderErrors(ctx, id, errorLimit)
+			state.failed, err = client.FolderErrors(ctx, id, errorLimit)
+			state.again = err != nil
 		}
 		d.status[id] = state
 		step()

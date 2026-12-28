@@ -228,7 +228,7 @@ func (d *data) share(folder syncthing.Folder, deviceID string) Share {
 	})
 	completion, known := d.completion[share{folder.ID, deviceID}]
 	missing := completion.NeedItems + completion.NeedDeletes
-	one := Share{Percent: percent(completion.GlobalBytes, completion.NeedBytes, missing)}
+	one := Share{Percent: 100}
 	switch {
 	case folder.Paused || devicePaused:
 		one.Status = Status{"Paused", Warning}
@@ -246,6 +246,7 @@ func (d *data) share(folder syncthing.Folder, deviceID string) Share {
 		one.Status = Status{"Paused", Warning}
 	case missing > 0:
 		one.Status = Status{"Syncing", Warning}
+		one.Percent = percent(completion.GlobalBytes, completion.NeedBytes, missing)
 	default:
 		one.Status = Status{"Up to Date", Success}
 	}

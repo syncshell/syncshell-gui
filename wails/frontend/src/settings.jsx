@@ -94,7 +94,7 @@ export function Settings({ name, state, close, setNotice }) {
     for (const [id, values] of all.sort(([a], [b]) => (order[a] ?? 0) - (order[b] ?? 0))) {
       const failed = await (id === 'app' ? act('app.settings', { values }) : act('config.patch', { id, values }));
       if (failed) {
-        const text = done.length ? `Saved: ${done.join(', ')}. Not saved: ${name(id)}. ${failed}` : failed;
+        const text = done.length ? `Saved: ${done.join(', ')}. Not saved: ${all.slice(done.length).map(([one]) => name(one)).join(', ')}. ${failed}` : failed;
         if (phase.current === 'left') return setNotice(text);
         phase.current = 'open';
         return setError(text);

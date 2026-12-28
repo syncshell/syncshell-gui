@@ -436,6 +436,7 @@ func (u *use) compare(ctx context.Context, t *testing.T, when string, forgive fu
 	time.Sleep(3500 * time.Millisecond) // with one heartbeat, as both have rates then
 	text := func(state session.State) string {
 		state.Revision, state.TUI, state.WebUI = 0, "", ""
+		state.Self.Uptime = "" // it goes on, and the other one began later
 		forgive(&state)
 		for at := range state.Notices {
 			state.Notices[at].When = ""

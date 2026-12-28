@@ -88,8 +88,12 @@ progress::-webkit-progress-value { background: var(--info); transition: width 0.
 .badge { background: var(--accent); color: var(--onAccent); border-radius: 9px; padding: 0 7px; font-size: var(--small); }
 .connection { margin-top: auto; padding: 0 6px; display: grid; gap: 6px; }
 /* An error color can be read on the background, so the reverse can, too. */
-button.attention { background: var(--error); color: var(--bg); font-weight: 600; }
-.stale button.attention { background: var(--muted); }
+button.status { background: var(--muted); color: var(--bg); font-weight: 600; padding-inline: 2px; }
+button.status.error { background: var(--error); }
+button.status.success { background: var(--success); }
+button.status.warning { background: var(--warning); }
+button.status.info { background: var(--info); }
+.stale button.status { background: var(--muted); }
 .this { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; white-space: nowrap; }
 @media (max-height: 539px) { .uptime { display: none; } }
 .rates { display: grid; gap: 2px; padding: 0 10px; }

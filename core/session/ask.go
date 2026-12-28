@@ -165,7 +165,7 @@ func open(state State, q Question) error {
 	}
 	about, err := os.Stat(path)
 	if err != nil {
-		return errors.New("This is not on this computer")
+		return errors.New("This is not on this device")
 	}
 	if strings.HasSuffix(path, ".desktop") || strings.HasSuffix(q.Path, "/") && !about.IsDir() { // it could start a program
 		path = filepath.Dir(path)

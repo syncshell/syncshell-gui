@@ -680,7 +680,7 @@ def inside(app, world, shots):
     App.click("tree item", "own.log")
     wait("what ignored means", lambda: App.says("Left out by the ignore patterns, not synchronized."))
     App.click("tree item", "note.txt")
-    wait("both versions", lambda: App.says("This computer has the latest version."))
+    wait("both versions", lambda: App.says("This device has the latest version."))
     shot(shots, "7-file-tree")
     keys("-M", "ctrl", "k", "-m", "ctrl")
     time.sleep(0.4)

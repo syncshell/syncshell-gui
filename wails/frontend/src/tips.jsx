@@ -20,7 +20,7 @@ export function Tips() {
       over = [];
       setTip(null);
     };
-    const enter = (event) => {
+    const enter = (event, delay = 500) => {
       const all = [];
       for (let one = event.target; one instanceof Element; one = one.parentElement) {
         if (one.title || one.dataset?.tip) all.push(one);
@@ -38,14 +38,18 @@ export function Tips() {
       const at = { x: event.clientX, y: event.clientY };
       const move = ({ clientX, clientY }) => Object.assign(at, { x: clientX, y: clientY });
       next.addEventListener('pointermove', move);
-      timer = setTimeout(() => { next.removeEventListener('pointermove', move); setTip({ text, ...at }); }, 500);
+      timer = setTimeout(() => { next.removeEventListener('pointermove', move); setTip({ text, ...at }); }, delay);
     };
+    // A click on a state says at once what it means.
+    const click = (event) => { if (event.target.closest?.('.status')) enter(event, 0); };
     const hide = ['pointerdown', 'keydown', 'wheel', 'blur'];
     addEventListener('pointerover', enter);
+    addEventListener('click', click);
     document.documentElement.addEventListener('pointerleave', leave);
     hide.forEach((name) => addEventListener(name, leave, true));
     return () => {
       removeEventListener('pointerover', enter);
+      removeEventListener('click', click);
       document.documentElement.removeEventListener('pointerleave', leave);
       hide.forEach((name) => removeEventListener(name, leave, true));
     };

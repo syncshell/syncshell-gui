@@ -5,7 +5,7 @@ import { useState } from 'preact/hooks';
 import { Divider } from './divider.jsx';
 import { Logo } from './logo.jsx';
 import { notifications } from './pages.jsx';
-import { Button, IconButton, Menu, onPress, problems, State } from './parts.jsx';
+import { Button, IconButton, Menu, onPress, problems } from './parts.jsx';
 
 export const pages = ['File Tree', 'Folders', 'Devices', 'Activity', 'Conflicts', 'Notifications'];
 
@@ -56,10 +56,10 @@ export function Sidebar({ state, page, open, run, setDialog, narrow, setNarrow, 
               <small class="this uptime" title="How long Syncthing has been running"><span>Uptime</span><span>{self.uptime}</span></small>
             )}
             {attention ? (
-              <Button kind="attention" title="Show what is wrong" onClick={() => setDialog({ name: 'problems' })}>
+              <Button kind="status error" title="Show what is wrong" onClick={() => setDialog({ name: 'problems' })}>
                 {connection.status.text}
               </Button>
-            ) : <State status={connection.status} />}
+            ) : <Button kind={`status ${connection.status.role}`} title={connection.help}>{connection.status.text}</Button>}
             <Button disabled={!state.webUI} title={state.webUI || 'Set an address in Settings, Web UI'}
               onClick={() => run('open-webui')}>Open Web UI</Button>
             <Button disabled={!state.tui} title={state.tui || 'Set a path in Settings, TUI'}

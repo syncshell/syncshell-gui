@@ -21,12 +21,18 @@ import (
 // view puts everything the session knows into final words.
 func (d *data) view(now time.Time) State {
 	in, out := d.speed(down, ""), d.speed(up, "")
+	least := 1.0
+	for _, one := range d.Connections.Connections {
+		if one.Connected {
+			least += 20 // devices greet each other now and then, also at rest
+		}
+	}
 	state := State{
 		Loading: d.early,
 		Connection: Connection{
 			Online: true, WebURL: d.webURL,
 			Down: d.rate(down, ""), Up: d.rate(up, ""),
-			Receiving: in >= max(1, out/20), Sending: out >= max(1, in/20),
+			Receiving: in >= max(least, out/20), Sending: out >= max(least, in/20),
 		},
 		Self:       d.self(now),
 		FolderRoot: d.folderRoot(),
@@ -49,6 +55,7 @@ func (d *data) view(now time.Time) State {
 	slices.SortStableFunc(state.Folders, func(a, b Folder) int { return compareNames(a.Label, b.Label) })
 	slices.SortStableFunc(state.Devices, func(a, b Device) int { return compareNames(a.Name, b.Name) })
 	state.Connection.Status = overall(state.Folders, state.Devices)
+	state.Connection.Help = overallHelp(state.Connection.Status.Text)
 	state.Now = d.now(state.Folders)
 	return state
 }
@@ -314,7 +321,7 @@ func (d *data) self(now time.Time) Self {
 		return self
 	}
 	self.Size = size(bytes)
-	self.Help = count(files, "file") + " in " + count(folders, "folder") + " on this computer. Ignored files and old versions are not in it"
+	self.Help = count(files, "file") + " in " + count(folders, "folder") + " on this device. Ignored files and old versions are not in it"
 	if paused > 0 {
 		self.Help += ", nor " + count(paused, "paused folder")
 	}

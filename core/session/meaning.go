@@ -4,6 +4,7 @@
 package session
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 
@@ -20,10 +21,10 @@ var meanings = map[string]string{
 	"Unshared":          "Not shared with another device yet.",
 	"Paused":            "On hold. Its files are not compared.",
 	"Stopped":           "Stopped by an error. Its files are not compared.",
-	"Up to Date":        "This computer has the latest version.",
+	"Up to Date":        "This device has the latest version.",
 	"Starting":          "Syncthing is starting the folder.",
 	"Waiting to Scan":   "Waiting for other folders before scanning.",
-	"Scanning":          "Looking for changes on this computer.",
+	"Scanning":          "Looking for changes on this device.",
 	"Waiting to Sync":   "Waiting for other folders before syncing.",
 	"Preparing to Sync": "Gathering the changes to synchronize.",
 	"Syncing":           "Downloading changes from other devices.",
@@ -42,6 +43,24 @@ var meanings = map[string]string{
 	"Locally Changed":   "Changed only here.\nReceive only: this is not sent to others.",
 	"Locally Deleted":   "Deleted only here.\nReceive only: this is not sent to others.",
 	"Unexpected Item":   "Only encrypted data belongs here.",
+}
+
+// What the state of everything means, where a folder has no such state or the
+// line would speak of one folder only.
+var allMeanings = map[string]string{
+	"Up to Date":          "This device has the latest version of all files.\nYou are all set!",
+	"Out of Sync":         "Some folders do not have the latest version of everything.",
+	"All Folders Paused":  "Nothing is synced until you resume one.",
+	"All Devices Paused":  "Nothing is synced until you resume one.",
+	"No Other Devices":    "Add a device to sync with.",
+	"No Device Connected": "Changes are synced as soon as another device is there.",
+}
+
+func overallHelp(text string) string {
+	if help := cmp.Or(allMeanings[text], meanings[text]); help != "" || !strings.HasSuffix(text, "Paused") {
+		return help
+	}
+	return "The others are still synced."
 }
 
 const notTaken = "Send only: changes from others are not applied."
@@ -79,7 +98,7 @@ func folderHelp(folder syncthing.Folder, status Status, state syncthing.FolderSt
 	return strings.Join(lines, "\n")
 }
 
-// folderLocal tells whether this computer has the latest version of all.
+// folderLocal tells whether this device has the latest version of all.
 func folderLocal(state syncthing.FolderStatus) string {
 	if state.NeedTotalItems > 0 || state.ReceiveOnlyTotalItems > 0 {
 		return "old"

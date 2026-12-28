@@ -73,7 +73,7 @@ type proofs struct {
 }
 
 var (
-	check     = regexp.MustCompile(`(?m)^\s*(?:\w+ = )?wait\(f?"([^"]+)",(.*(?:\n\s{8,}.*)*)`)
+	named     = regexp.MustCompile(`(?m)^\s*(?:\w+ = )?wait\(f?"([^"]+)",(.*(?:\n\s{8,}.*)*)`)
 	goTest    = regexp.MustCompile(`(?m)^func (Test\w+)\(`)
 	looksDeep = regexp.MustCompile(`laptop\.|\(laptop\)|server\.|phone\.|all_of\(|\.exists\(\)|\.exists\b|read_text\(\)|\.poll\(\)`)
 	realWorld = regexp.MustCompile(`:?= start\(t, |newComputer\(t\)|os\.ReadFile\(|readSettings\(\)`)
@@ -82,7 +82,7 @@ var (
 func readProofs(t *testing.T) proofs {
 	t.Helper()
 	found := proofs{checks: map[string]string{}, tests: map[string]string{}, clicks: read(t, "../tests/gui.py")}
-	for _, one := range check.FindAllStringSubmatch(found.clicks, -1) {
+	for _, one := range named.FindAllStringSubmatch(found.clicks, -1) {
 		found.checks[one[1]] += one[2] + "\n"
 	}
 	// The one check that stands in a loop, with the names of its links.

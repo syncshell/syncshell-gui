@@ -48,7 +48,7 @@ export function FolderForm({ form, state, online, save, close }) {
 
   const submit = () => (folder
     ? save('folder.edit', {
-      id: folder.id, name: name === was ? '' : name,
+      id: folder.id, name: name.trim() === was.trim() ? '' : name,
       share: chosen(true), unshare: chosen(false),
     })
     : save('folder.add', {
@@ -84,7 +84,7 @@ export function DeviceForm({ form, state, online, save, close }) {
   const [name, setName] = useState(device?.name ?? offer?.deviceName ?? '');
   const [was] = useState(name); // somebody else may rename it meanwhile
   const submit = () => (device
-    ? name === was ? close() : save('device.rename', { id: device.id, name })
+    ? name.trim() === was.trim() ? close() : save('device.rename', { id: device.id, name })
     : save('device.add', { id, name }));
   return (
     <Frame title={device ? `Rename ${device.name}` : 'Add Device'}

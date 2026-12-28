@@ -308,7 +308,7 @@ function Menu({ setDialog, online }) {
           {entry('Advanced', 'advanced')}
           {entry('Show ID', 'id')}
           {entry('Logs', 'logs')}
-          {entry('Keys', 'keys')}
+          {entry('Keybindings', 'keys')}
           <hr />
           {entry('Restart', 'restart')}
           {entry('Shut Down', 'shutdown')}

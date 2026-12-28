@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -60,6 +61,8 @@ func (s *Session) Do(ctx context.Context, action string, raw json.RawMessage) er
 		return openBrowser(state.WebUI)
 	case "open-tui":
 		return openTUI(state.TUI, s.ConfigPath, state.Self.ID)
+	case "open-docs":
+		return openDocs(args.ID)
 	case "open-page":
 		return openPage(args.Path)
 	case "app.settings":
@@ -309,6 +312,23 @@ func openPage(name string) error {
 		return errors.New("There is no such page")
 	}
 	return openBrowser("https://syncshell.io/" + name)
+}
+
+var optionName = regexp.MustCompile(`^[a-z]+\.[a-z]+$`)
+
+// openDocs opens the documentation of Syncthing: its start, the page of all
+// options, or there the place of one option.
+func openDocs(name string) error {
+	address := "https://docs.syncthing.net/"
+	switch {
+	case name == "options":
+		address += "users/config.html"
+	case optionName.MatchString(name):
+		address += "users/config.html#config-option-" + name
+	case name != "":
+		return errors.New("There is no such page")
+	}
+	return openBrowser(address)
 }
 
 func openBrowser(address string) error {

@@ -577,7 +577,21 @@ def inside(app, world, shots):
     keys("-M", "ctrl", "0", "-m", "ctrl")
     wait("and as usual", lambda: App.find("list item", "Documents")[2] == usual)
     keys("?")
-    wait("the list of keys", lambda: App.find("heading", "Keys"))
+    wait("the list of keys", lambda: App.find("heading", "Keybindings"))
+    keys("-k", "Escape")
+
+    App.click("button", "Menu")
+    App.click("menu item", "Show ID")
+    App.click("button", "Show the whole ID")
+    wait("the whole ID", lambda: App.find("button", "Shorten the ID") and App.says(laptop.id))
+    App.click("button", "Copy the whole ID")
+    wait("copied", lambda: App.find("button", "Copied"))
+    keys("-k", "Escape")
+
+    App.click("button", "Menu")
+    App.click("menu item", "Advanced")
+    App.click("button", "Audit file in the Syncthing documentation")
+    wait("one option in the documentation", lambda: "config-option-options.auditfile" in (world / "opened").read_text())
     keys("-k", "Escape")
 
     App.click("button", "Menu")
@@ -586,6 +600,8 @@ def inside(app, world, shots):
     for name, link in (("TUI", "docs/tui/"), ("Documentation", "docs/"), ("Website", "")):
         App.click("button", name)
         wait(f"{name} opens our website", lambda: (world / "opened").read_text().endswith(f"\nhttps://syncshell.io/{link}\n"))
+    App.click("button", "Syncthing Docs")
+    wait("and those of Syncthing", lambda: (world / "opened").read_text().endswith("\nhttps://docs.syncthing.net/\n"))
     keys("-k", "Escape")
 
     # The file tree, with a file of each kind.

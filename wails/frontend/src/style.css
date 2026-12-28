@@ -189,12 +189,9 @@ dd { overflow-wrap: anywhere; user-select: text; cursor: text; }
   display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 6px 0;
 }
 .id { display: flex; align-items: center; gap: 6px; margin: -3px 0; }
-.short { position: relative; white-space: nowrap; font: var(--small) ui-monospace, monospace; }
-.whole {
-  position: absolute; top: calc(100% + 4px); left: -8px; z-index: 1; display: none; width: 290px; padding: 7px 8px;
-  white-space: normal; overflow-wrap: anywhere; background: var(--side); border: 1px solid var(--line); border-radius: 6px;
-}
-.short:hover .whole, .short:focus .whole { display: block; }
+.short { font: var(--small)/1.5 ui-monospace, monospace; text-wrap: balance; }
+.id button { flex: none; }
+.qr + .id { justify-content: center; }
 .now { display: flex; align-items: center; gap: 9px; margin: 12px 0 8px; }
 .transfer { display: grid; grid-template-columns: minmax(0, 1fr) 140px 170px 160px; gap: 10px; align-items: center; padding: 3px 0 3px 19px; }
 .change {
@@ -332,3 +329,5 @@ button.fold { padding: 0; background: none; color: var(--muted); display: inline
 .into:hover { text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .labeled { display: flex; align-items: center; gap: 6px; }
 .more { display: inline-flex; color: var(--info); border-radius: 50%; }
+button.tiny { padding: 2px; color: var(--muted); }
+button.tiny svg { width: 13px; height: 13px; }

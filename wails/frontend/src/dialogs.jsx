@@ -1,12 +1,13 @@
 // Everything that opens in a window of its own: the menu's entries, the reasons
 // behind "Needs Attention", and the search for everything.
-import { Folder, File, Laptop } from 'lucide-preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { ExternalLink, Folder, File, Laptop } from 'lucide-preact';
+import { useEffect, useId, useRef, useState } from 'preact/hooks';
 
-import { act, ask, copy } from './core.js';
+import { act, ask } from './core.js';
 import { searching, useFileSearch } from './files.jsx';
 import { help } from './keys.js';
-import { Button, Dialog, InfoTip, Path, problems, SearchField } from './parts.jsx';
+import notes from './notes.json';
+import { Button, Dialog, IconButton, ID, InfoTip, Path, problems, SearchField } from './parts.jsx';
 import { questions } from './questions.js';
 import { search } from './search.js';
 
@@ -48,16 +49,13 @@ function Problems({ state, close, openFolder }) {
 
 function ShowID({ state, close }) {
   const [picture, setPicture] = useState('');
-  const [copied, setCopied] = useState(false);
   useEffect(() => { ask('qr').then(setPicture, () => {}); }, []);
   const { id, name } = state.self;
   return (
-    <Dialog title={`ID of ${name}`} close={close} actions={(
-      <Button kind="primary" onClick={() => copy(id).then(() => setCopied(true))}>{copied ? 'Copied' : 'Copy'}</Button>
-    )}>
+    <Dialog title={`ID of ${name}`} close={close}>
       <p>Enter this ID on the other device, or scan it with the phone.</p>
       {picture && <img class="qr" src={`data:image/png;base64,${picture}`} alt="QR code of the ID" />}
-      <p class="path">{id}</p>
+      <ID id={id} />
     </Dialog>
   );
 }
@@ -75,7 +73,8 @@ function About({ state, close, setNotice }) {
     <Dialog title="Documentation & About" close={close} actions={(
       <>
         <Button onClick={() => open('')}>Website</Button>
-        <Button kind="primary" onClick={() => open('docs/')}>Documentation</Button>
+        <Button onClick={() => open('docs/')}>Documentation</Button>
+        <Button title="docs.syncthing.net" onClick={() => act('open-docs').then(setNotice)}>Syncthing Docs</Button>
       </>
     )}>
       <p>Syncthing keeps your folders the same on all your devices, without a cloud. Syncshell shows
@@ -92,7 +91,7 @@ function About({ state, close, setNotice }) {
 }
 
 const Keys = ({ close }) => (
-  <Dialog title="Keys" close={close} wide>
+  <Dialog title="Keybindings" close={close} wide>
     <dl class="keys">{help.map(([keys, text]) => <div key={keys}><dt>{keys}</dt><dd>{text}</dd></div>)}</dl>
   </Dialog>
 );
@@ -231,7 +230,8 @@ function Settings({ name, state, close }) {
       {!config && !error && <p class="empty">Reading</p>}
       {config && (advanced ? (
         <>
-          <p class="warning">Wrong values here can stop syncing.</p>
+          <p class="warning">Wrong values here can stop syncing. All of them are explained in
+            the <Button kind="link" title="docs.syncthing.net" onClick={() => act('open-docs', { id: 'options' })}>Syncthing documentation</Button>.</p>
           <select aria-label="Part" value={tab} onChange={({ target }) => setTab(target.value)}>
             {Object.entries(parts).map(([key, { label }]) => <option key={key} value={key}>{label}</option>)}
           </select>
@@ -321,31 +321,51 @@ A Web UI that something else serves is opened by its address.`} /></div>
   );
 }
 
+// What a setting does. In Advanced, also the way to its place in the
+// documentation of Syncthing.
+function Note({ of }) {
+  const part = of.part.replace(/^(defaults\/)?(folder|device)s?(\/.*)?$/, '$2');
+  const name = `${part}.${of.key}`;
+  return (
+    <>
+      {notes[name] && of.inner !== 'unit' && <InfoTip text={notes[name]} />}
+      {!of.path && <IconButton icon={ExternalLink} kind="icon tiny" label={`${of.label} in the Syncthing documentation`}
+        onClick={() => act('open-docs', { id: name.toLowerCase() })} />}
+    </>
+  );
+}
+
 // The kind of field follows from the value.
 function Setting({ of, value, set, edited }) {
   const secret = /password|apikey/i.test(of.key);
+  const id = useId();
   if (typeof value === 'boolean') {
-    return <label class="check"><input type="checkbox" checked={value} onChange={({ target }) => set(target.checked)} />{of.label}</label>;
+    return (
+      <div class="labeled">
+        <label class="check"><input type="checkbox" checked={value} onChange={({ target }) => set(target.checked)} />{of.label}</label>
+        <Note of={of} />
+      </div>
+    );
   }
   return (
-    <label class="field">
-      <span>{of.label}</span>
+    <div class="field">
+      <div class="labeled"><label for={id}>{of.label}</label><Note of={of} /></div>
       {of.type ? (
-        <select value={value} onChange={({ target }) => set(target.value)}>
+        <select id={id} value={value} onChange={({ target }) => set(target.value)}>
           {of.type.map((one) => <option key={one}>{one}</option>)}
         </select>
       ) : typeof value === 'number' ? (
-        <input type="number" step="any" required value={value} onInput={({ target }) => set(Number(target.value))} />
+        <input id={id} type="number" step="any" required value={value} onInput={({ target }) => set(Number(target.value))} />
       ) : Array.isArray(value) ? (
-        <input value={value.join(', ')} onChange={({ target }) => {
+        <input id={id} value={value.join(', ')} onChange={({ target }) => {
           const list = target.value.split(',').map((one) => one.trim()).filter(Boolean);
           set(value.every((one) => typeof one === 'number') && value.length ? list.map(Number) : list);
         }} />
       ) : secret ? (
-        <input type="password" autocomplete="off" value={edited ? value : ''} placeholder={value ? 'Set. Type to replace it' : 'Not set'}
+        <input id={id} type="password" autocomplete="off" value={edited ? value : ''} placeholder={value ? 'Set. Type to replace it' : 'Not set'}
           onInput={({ target }) => set(target.value)} />
-      ) : <input value={value} spellcheck={false} onInput={({ target }) => set(target.value)} />}
-    </label>
+      ) : <input id={id} value={value} spellcheck={false} onInput={({ target }) => set(target.value)} />}
+    </div>
   );
 }
 

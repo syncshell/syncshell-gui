@@ -53,7 +53,9 @@ failed=0
 for name in "${names[@]}"; do
   [ "$(cat "$out/$name.result")" = ok ] && continue
   failed=1; printf '== %s\n' "$name"
-  grep -vE '^(ok|PASS|FAIL|=== )|no test files|gap: ' "$out/$name" | tail -40
+  # The reasons first: a state that is printed whole would push them out.
+  grep -E '^ *--- FAIL|_test\.go:[0-9]+:|^panic:|violated|^FAIL .|Error: ' "$out/$name" | cut -c1-400 | head -20
+  echo ...; grep -vE '^(ok|PASS|FAIL|=== )|no test files|gap: ' "$out/$name" | cut -c1-400 | tail -20
 done
 printf '\n%-14s %-46s %-7s %s\n' check covers result seconds
 for name in "${names[@]}"; do

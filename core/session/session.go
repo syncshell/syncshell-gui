@@ -210,7 +210,11 @@ func pollEvents(ctx context.Context, client *syncthing.Client, cursor int64, out
 		cursor = events[len(events)-1].ID
 		select {
 		case out <- batch:
-			time.Sleep(eventPause)
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+		select {
+		case <-time.After(eventPause):
 		case <-ctx.Done():
 			return ctx.Err()
 		}

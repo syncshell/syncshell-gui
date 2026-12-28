@@ -72,7 +72,9 @@ export function Settings({ name, state, close, setNotice }) {
   const write = ({ part, key, inner }, value) => {
     setChanged((old) => { // two can come at once
       const { [key]: before, ...others } = old[part] ?? {};
-      if (value !== undefined) others[key] = inner ? { ...before, [inner]: value } : value;
+      const next = inner ? { ...before, [inner]: value } : value;
+      if (inner && value === undefined) delete next[inner];
+      if (inner ? Object.keys(next).length > 0 : value !== undefined) others[key] = next;
       return { ...old, [part]: others };
     });
   };
@@ -230,7 +232,7 @@ function Setting({ of, value, was, set, edited }) {
         </select>
       ) : typeof value === 'number' ? (
         <Typed type="number" step={of.path && !of.inner ? 1 : 'any'} min={of.path && 0} required value={value}
-          take={(text, valid) => set(valid ? Number(text) : was)} />
+          take={(text, valid) => set(valid ? Number(text) : undefined)} />
       ) : Array.isArray(value) ? (
         <Typed value={value.join(', ')} spellcheck={false} take={(text) => {
           const list = text.split(of.path ? /[\s,]+/ : ',').map((one) => one.trim()).filter(Boolean); // addresses have no spaces

@@ -2,10 +2,10 @@ a5f5ddb1d55e Changes main.jsx:run
 a133a0753953 Changes lists.jsx:Form
 362e8e47fed2 Changes dialogs.jsx:Dialogs
 1c2888bdb2b5 Changes dialogs.jsx:Question
-3ee6e896f77a Changes settings.jsx:save
+29265b582850 Changes settings.jsx:save
 932f22a3c492 Changes questions.js:questions
 c0e63733b00d Changes Session.Do
-6e3827796fad Changes run
+1d72bc5dd81e Changes run
 a39b759ea0e1 Changes restore
 6de7ea972c0e Link Session.Run
 d0063bf53d05 Link Session.follow
@@ -15,10 +15,10 @@ b00f8a71cda3 Link data.load
 39bce6d26129 Link data.apply
 7419562e5f7f Link data.forget
 ac7bef0ad919 Link Session.publish
-504963f5bb5c Link Session.update
-8e6e33cde9a0 Offer data.requests
-34148a239e34 Offer addFolder
-b98373b16565 Offer editFolder
+e505332906a7 Link Session.update
+3279b9d421c8 Offer data.requests
+b3ca9d3c1209 Offer addFolder
+c10cbb5325ce Offer editFolder
 533febe0228e Offer members
 8baad5fecb7a Offer ignore
 bd8989fbcfd1 Offer main.jsx:accept

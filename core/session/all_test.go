@@ -64,7 +64,12 @@ func TestAllAtOnceAndIgnore(t *testing.T) {
 	l.do("devices.pause", session.Args{})
 	l.wait("all devices again", says("Up to Date"))
 
-	// Ignored means that they no longer ask, although they keep trying.
+	// Ignored means that they no longer ask, although they keep trying. What was
+	// ignored before stays ignored.
+	older := []any{map[string]any{"id": "older", "label": "Older", "time": "2026-12-01T12:00:00Z"}}
+	if err := world.Laptop.API(t.Context(), "PATCH", "config/devices/"+server, map[string]any{"ignoredFolders": older}, nil); err != nil {
+		t.Fatal(err)
+	}
 	l.wait("both to ask", func(s session.State) bool { return len(s.Requests) == 2 })
 	l.do("request.ignore", session.Args{DeviceID: phone, Name: "phone"})
 	l.do("request.ignore", session.Args{DeviceID: server, ID: "photos", Name: "Photos"})
@@ -85,7 +90,12 @@ func TestAllAtOnceAndIgnore(t *testing.T) {
 		t.Errorf("config = %+v", config)
 	}
 	for _, one := range config.Devices {
-		if one.DeviceID == server && (len(one.IgnoredFolders) != 1 || one.IgnoredFolders[0].ID != "photos") {
+		names := []string{}
+		for _, folder := range one.IgnoredFolders {
+			names = append(names, folder.ID)
+		}
+		slices.Sort(names)
+		if one.DeviceID == server && !slices.Equal(names, []string{"older", "photos"}) {
 			t.Errorf("ignored folders = %+v", one)
 		}
 	}

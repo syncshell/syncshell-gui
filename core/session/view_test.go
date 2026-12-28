@@ -178,3 +178,20 @@ func TestTransfersOfTwoFoldersWithOneName(t *testing.T) {
 		t.Errorf("got %+v", got)
 	}
 }
+
+func TestADeviceIsNotUpToDateBeforeAllItsFoldersAreRead(t *testing.T) {
+	d := newData()
+	d.Connections.Connections = map[string]syncthing.Connection{"B": {Connected: true}}
+	for _, id := range []string{"a", "b", "c"} {
+		d.Config.Folders = append(d.Config.Folders, syncthing.Folder{ID: id, Devices: []syncthing.FolderDevice{{DeviceID: "B"}}})
+	}
+	for _, unread := range d.Config.Folders {
+		for _, folder := range d.Config.Folders {
+			d.completion[share{folder.ID, "B"}] = syncthing.Completion{RemoteState: "valid"}
+		}
+		delete(d.completion, share{unread.ID, "B"})
+		if got := d.device(syncthing.Device{DeviceID: "B"}, time.Now()).Status; got != loading {
+			t.Errorf("without %s: %v", unread.ID, got)
+		}
+	}
+}

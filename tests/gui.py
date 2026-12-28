@@ -377,6 +377,11 @@ def inside(app, world, shots):
 
     page(6)
     wait("the folder's request", lambda: App.says("wants to share"))
+    App.click("button", "Dismiss")
+    wait("offered folder dismissed", lambda: laptop.get("cluster/pending/folders") == {})
+    for paused in (True, False):  # it offers it again when it reconnects
+        server.request("PATCH", f"config/devices/{laptop.id}", {"paused": paused})
+    wait("the folder's request again", lambda: App.says("wants to share") and laptop.get("cluster/pending/folders"))
     App.click("button", "Add")
     wait("folder form", lambda: App.find("heading", "Add Folder"))
     shot(shots, "5-accept-folder")
@@ -401,6 +406,16 @@ def inside(app, world, shots):
     App.click("button", "Save", DETAILS)
     pictures = wait("folder renamed", lambda: laptop.folder("Pictures"))
     assert {one["deviceID"] for one in pictures["devices"]} == {laptop.id, phone.id}, pictures
+    # And the other way round: a form that is saved must not bring back who was removed.
+    wait("shared with the phone", lambda: App.find("button", "phone", DETAILS))
+    App.click("button", "Edit", DETAILS)
+    wait("edit form", lambda: App.find("heading", "Edit Pictures"))
+    laptop.request("PATCH", "config/folders/photos", {"devices": [{"deviceID": laptop.id}]})
+    time.sleep(1)
+    App.click("button", "Save", DETAILS)
+    wait("saved without a change", lambda: not App.find("heading", "Edit Pictures"))
+    pictures = laptop.folder("Pictures")
+    assert {one["deviceID"] for one in pictures["devices"]} == {laptop.id}, pictures
 
     # A form that is saved without a change does not undo a rename made meanwhile.
     App.click("button", "Edit", DETAILS)
@@ -508,8 +523,17 @@ def inside(app, world, shots):
     App.click("heading", "Add Device")  # nothing has the focus now
     keys("-k", "Down")
     wait("nor does one in an empty place", lambda: App.holds("nonsense"))
+    keys("?")
+    wait("a dialog above the form", lambda: App.find("heading", "Keys"))
+    keys("-k", "Escape")
+    wait("dialog closed", lambda: not App.find("heading", "Keys"))
+    wait("Escape closes only the dialog", lambda: App.holds("nonsense"), 3)
+    App.click("entry", "Device ID")
+    replace(laptop.id)
+    App.click("button", "Add", DETAILS)
+    wait("a second try after a mistake", lambda: App.says("This is the ID of this device"))
     App.click("button", "Cancel", DETAILS)
-    wait("the error goes with its form", lambda: not App.says("not a valid device ID"))
+    wait("the error goes with its form", lambda: not App.says("This is the ID of this device"))
     App.click("list item", "phone")
     App.click("button", "Remove", DETAILS)
     wait("question", lambda: App.find("heading", "Remove phone?"))
@@ -607,6 +631,9 @@ def inside(app, world, shots):
     time.sleep(0.2)
     keys("pic")
     wait("a slash searches", lambda: not App.find("list item", "Documents"))
+    keys("-k", "Tab")  # the chosen folder is hidden, but the list keeps its stop
+    wait("Tab goes to the match", lambda: App.focus().startswith("Pictures"), 3)
+    keys("/")
     keys("-k", "Return")
     wait("Return goes to the match", lambda: App.focus().startswith("Pictures"))
     keys("/")
@@ -663,9 +690,22 @@ def inside(app, world, shots):
     page(5)
     App.click("button", "Rename Back")
     wait("asked first", lambda: App.find("heading", "Rename the copy back?"))
+    (here / "lost.txt").write_text("it came back meanwhile")
+    App.click("button", "Rename Copy")
+    wait("a refusal shows, and not behind the question", lambda: App.says("A file with the original name exists")
+         and not App.find("heading", "Rename the copy back?"))
+    (here / "lost.txt").unlink()
+    App.click("button", "Rename Back")
     App.click("button", "Rename Copy")
     wait("has its name back", lambda: (here / "lost.txt").exists())
     wait("no conflict left", lambda: App.says("No conflicts."))
+    late = here / "late.sync-conflict-20261226-101112-ABCDEFG.txt"  # the page is open already
+    late.write_text("late")
+    laptop.request("POST", "db/scan?folder=documents")
+    wait("a new conflict shows by itself", lambda: App.says("late.txt"))
+    late.unlink()
+    laptop.request("POST", "db/scan?folder=documents")
+    wait("and goes by itself", lambda: App.says("No conflicts."))
 
     # What is wrong shows where one looks first.
     (here / "locked.txt").write_text("x")
@@ -764,6 +804,12 @@ def inside(app, world, shots):
     App.click(menu, "Menu")
     App.click("menu item", "Advanced")
     wait("advanced", lambda: App.find("heading", "Advanced") and App.says("Wrong values here can stop syncing."))
+    App.click("combo box", "Part")
+    keys("-k", "Down", "-k", "Down", "-k", "Down", "-k", "Return")
+    wait("a folder's part", lambda: App.find("entry", "Copiers"))
+    assert not App.find("entry", "Id"), "another ID would make a second folder"
+    App.click("combo box", "Part")
+    keys("-k", "Home", "-k", "Return")
     App.click("entry", "Connection limit max")
     replace("77")
     App.click("button", "Save")
@@ -782,6 +828,23 @@ def inside(app, world, shots):
     wait("setting saved", lambda: laptop.get("config/options")["relaysEnabled"])
     wait("unit saved", lambda: laptop.get("config/options")["minHomeDiskFree"]["unit"] == "TB")
     wait("text setting saved", lambda: laptop.get("config/gui")["user"] == "ilse")
+
+    # A letter that is typed and deleted again leaves the password as it is.
+    laptop.request("PATCH", "config/gui", {"password": "geheim"})
+    wait("a password", lambda: laptop.get("config/gui")["password"].startswith("$2"))
+    password = laptop.get("config/gui")["password"]
+    wait("connected again", lambda: not App.says("This is the last known state"))
+    App.click(menu, "Menu")
+    App.click("menu item", "Settings")
+    App.click("check box", "Open the Web UI")
+    App.click("page tab", "Access")
+    App.click("password text", "Password")
+    keys("x", "-k", "BackSpace")
+    keys("-M", "ctrl", "o", "-m", "ctrl")  # must not turn the page behind it
+    App.click("button", "Save")
+    wait("the other setting saved", lambda: laptop.get("config/options")["startBrowser"])
+    assert laptop.get("config/gui")["password"] == password, "the password is gone"
+    wait("the page behind is the same", lambda: App.find("heading", "Notifications"))
     # Numbers and lists as a person types them, letter by letter, and slower than
     # the app gets news. Meanwhile somebody else changes the unit.
     App.click(menu, "Menu")

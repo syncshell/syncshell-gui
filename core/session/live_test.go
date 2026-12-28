@@ -155,6 +155,9 @@ func TestEveryActionAgainstRealDaemons(t *testing.T) {
 	l.wait("both devices in the folder", func(s session.State) bool {
 		return len(folder(s, "documents").Shares) == 2 && len(s.Requests) == 1
 	})
+	if label := folder(l.State(), "documents").Label; label != "Documents" {
+		t.Errorf("sharing it changed its name to %q", label)
+	}
 	photos := filepath.Join(world.Laptop.Root, "Photos")
 	l.do("folder.add", session.Args{ID: "photos", Name: "Photos", Path: photos, Share: []string{server}})
 	l.wait("the photos", func(s session.State) bool {
@@ -203,6 +206,7 @@ func TestEveryActionAgainstRealDaemons(t *testing.T) {
 	l.refused("already syncs this directory", "folder.add", session.Args{Name: "Second", Path: world.Laptop.Files() + "/"})
 	l.refused("New folders go into", "folder.add", session.Args{Name: ".", Path: l.State().FolderRoot + "."})
 	l.refused("full path", "folder.add", session.Args{Name: "Music", Path: "Music"})
+	l.refused("full path", "folder.add", session.Args{Name: "Music", Path: "~music"})
 	l.refused("already", "folder.add", session.Args{ID: "documents", Name: "x", Path: own})
 	l.refused("refused", "folder.pause", session.Args{ID: "missing"})
 	l.refused("Unknown", "folder.destroy", session.Args{})

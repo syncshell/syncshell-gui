@@ -5,6 +5,7 @@ package session_test
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -32,4 +33,58 @@ func TestOnlyTheOffersOwnDeviceMakesItEncrypted(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Where a password is needed, sharing without one is refused. Syncthing would
+// take it, and then drop the connection to that device again and again.
+func TestNothingIsSharedWithoutThePasswordItNeeds(t *testing.T) {
+	for _, one := range []struct {
+		what, action string
+		args         session.Args
+		offer        object
+		untrusted    bool
+		want         string
+	}{
+		{"the device expects it", "folder.edit", session.Args{ID: "docs", Share: []string{phone}}, object{"remoteEncrypted": true}, false, "may only have this folder encrypted"},
+		{"the same as a new folder", "folder.add", session.Args{ID: "new", Name: "New", Path: "/data/new", Share: []string{phone}}, object{"remoteEncrypted": true}, false, "may only have this folder encrypted"},
+		{"it sends it so", "folder.edit", session.Args{ID: "docs", Share: []string{phone}}, object{"receiveEncrypted": true}, false, "but yours is not"},
+		{"it is not trusted", "folder.edit", session.Args{ID: "docs", Share: []string{phone}}, nil, true, "marked as untrusted"},
+		{"none of it", "folder.edit", session.Args{ID: "docs", Share: []string{phone}}, object{}, false, ""},
+	} {
+		synctest.Test(t, func(t *testing.T) {
+			fake := newFake()
+			fake.folders = object{}
+			if one.offer != nil {
+				fake.folders[one.args.ID] = object{"offeredBy": object{phone: one.offer}}
+			}
+			fake.find("devices", phone)["untrusted"] = one.untrusted
+			s := &session.Session{ConfigPath: fakes.serve(t, fake)}
+			go s.Run(t.Context())
+			time.Sleep(2 * time.Second)
+			args, _ := json.Marshal(one.args)
+			err := s.Do(t.Context(), one.action, args)
+			if (err == nil) != (one.want == "") || err != nil && !strings.Contains(err.Error(), one.want) {
+				t.Errorf("%s: %v", one.what, err)
+			}
+			if err != nil && len(fake.writes) > 0 {
+				t.Errorf("%s: refused, but %v", one.what, fake.writes)
+			}
+		})
+	}
+}
+
+func TestANewDeviceKeepsTheNameItHas(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		fake := newFake()
+		s := &session.Session{ConfigPath: fakes.serve(t, fake)}
+		go s.Run(t.Context())
+		time.Sleep(2 * time.Second)
+		args, _ := json.Marshal(session.Args{ID: "NEWDEVA-4"})
+		if err := s.Do(t.Context(), "device.add", args); err != nil {
+			t.Fatal(err)
+		}
+		if name := fake.find("devices", "NEWDEVA-4")["name"]; name != "" { // Syncthing fills it in
+			t.Errorf("name = %q", name)
+		}
+	})
 }

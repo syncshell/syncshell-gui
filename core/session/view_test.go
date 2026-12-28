@@ -50,7 +50,7 @@ func TestPercentNeverClaimsCompletionEarly(t *testing.T) {
 func TestTexts(t *testing.T) {
 	now := time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
 	for got, want := range map[string]string{
-		size(0): "0 B", size(1536): "1.5 KiB", size(5 << 30): "5.0 GiB",
+		size(0): "0 B", size(1536): "1.5 KiB", size(200 << 20): "200 MiB", size(5 << 30): "5.0 GiB",
 		count(1, "file"): "1 file", count(1234567, "file"): "1,234,567 files",
 		ago(time.Time{}, now): "never", ago(time.Unix(0, 0), now): "never",
 		ago(now.Add(-30*time.Second), now): "just now", ago(now.Add(-3*time.Hour), now): "3 h ago",
@@ -82,7 +82,7 @@ func TestStateHasNoNullLists(t *testing.T) {
 	d := &data{}
 	d.Config.Folders = []syncthing.Folder{{ID: "a"}}
 	d.Config.Devices = []syncthing.Device{{DeviceID: "B"}}
-	for _, state := range []State{d.view(time.Now()), emptyState()} {
+	for _, state := range []State{d.view(time.Now()), (&data{}).view(time.Now()), emptyState()} {
 		encoded, err := json.Marshal(state)
 		if err != nil || strings.Contains(strings.ReplaceAll(string(encoded), `"theme":null`, ""), "null") {
 			t.Errorf("state = %s, %v", encoded, err)

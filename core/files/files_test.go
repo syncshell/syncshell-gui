@@ -42,6 +42,7 @@ func TestSearchAndConflicts(t *testing.T) {
 	}{
 		{"notes", "", "a:Notes.md", 2},
 		{"notes", "b", "", 0},
+		{"notebook", "", "b:notebook.txt", 1}, // not a second time in the folder around it
 		{"note", "b", "b:notebook.txt", 1},
 		{"old notes", "", "a:old/holiday-notes.txt", 1},
 		{"hldy", "", "a:old/holiday-notes.txt", 1},

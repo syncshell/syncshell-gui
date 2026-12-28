@@ -28,7 +28,7 @@ func (s *Session) firstStart(err error) FirstStart {
 		}
 		s.started, s.failure = time.Time{}, "It did not answer in time."
 	}
-	if s.ConfigPath != "" || !errors.Is(err, syncthing.ErrNeverRan) {
+	if !errors.Is(err, syncthing.ErrNeverRan) {
 		return FirstStart{}
 	}
 	if _, err := exec.LookPath("syncthing"); err != nil {

@@ -4,7 +4,6 @@
 package session
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -190,10 +189,9 @@ func TestTheStateOfAllIsNeverBetterThanOne(t *testing.T) {
 }
 
 func TestShortPath(t *testing.T) {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		t.Skip(err)
-	}
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // on Windows
 	for path, want := range map[string]string{
 		home:                                 "~",
 		home + "/Music":                      "~/Music",

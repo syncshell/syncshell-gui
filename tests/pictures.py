@@ -149,16 +149,22 @@ def take(app, file, target, theme, size):
     subprocess.run(["swaymsg", "output HEADLESS-1 resolution {}x{}".format(*SIZES[size])], check=True, stdout=subprocess.DEVNULL)
     App.mouse = Mouse()
 
+    before = None  # the last picture that was taken
+
     def shot(name):
+        nonlocal before
         App.mouse.move(SIZES[size][0] - 2, SIZES[size][1] - 2)
         last, same = None, 0
-        for _ in range(60):  # until the picture stays
+        for _ in range(80):  # until it is another picture, and that one stays
             time.sleep(0.12)
             now = subprocess.run(["grim", "-t", "ppm", "-"], check=True, capture_output=True).stdout
-            same = same + 1 if now == last else 0
+            same = same + 1 if now == last and now != before else 0
             if same == 3:
                 break
             last = now
+        else:
+            raise SystemExit(f"FAIL {name}: the picture did not change or did not stay")
+        before = now
         subprocess.run(["grim", str(target / f"{name}-{theme}-{size}.png")], check=True)
 
     used = home / "world.json"

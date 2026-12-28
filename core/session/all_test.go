@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/syncshell/syncshell-gui/core/session"
 )
@@ -31,7 +32,21 @@ func TestAllAtOnceAndIgnore(t *testing.T) {
 	l.wait("a visible pause of all", says("All Folders Paused"))
 	l.do("folders.pause", session.Args{})
 	l.wait("all folders again", says("Up to Date"))
+	scans := func() string {
+		var stats map[string]struct{ LastScan string }
+		if err := world.Laptop.API(t.Context(), "GET", "stats/folder", nil, &stats); err != nil {
+			t.Fatal(err)
+		}
+		return stats["documents"].LastScan
+	}
+	before := scans()
+	time.Sleep(1100 * time.Millisecond) // it counts in seconds
 	l.do("folders.rescan", session.Args{})
+	for end := time.Now().Add(20 * time.Second); scans() == before; time.Sleep(50 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("the folder was not scanned")
+		}
+	}
 	l.do("devices.pause", session.Args{Paused: true})
 	l.wait("all devices paused", says("All Devices Paused"))
 	var devices []struct {
@@ -150,10 +165,12 @@ func TestNothingTouchesTheVersioning(t *testing.T) {
 	if _, has := params()["cleanoutDays"]; has {
 		t.Fatal("the test needs a folder without this parameter")
 	}
-	l.do("folders.pause", session.Args{Paused: true})
-	l.do("folders.pause", session.Args{})
-	l.do("devices.pause", session.Args{Paused: true})
-	l.do("devices.pause", session.Args{})
+	for _, all := range []string{"Folders", "Devices"} {
+		action := strings.ToLower(all) + ".pause"
+		l.do(action, session.Args{Paused: true})
+		l.wait("all paused", func(s session.State) bool { return s.Connection.Status.Text == "All "+all+" Paused" })
+		l.do(action, session.Args{})
+	}
 	l.refused("versioning", "request.ignore", session.Args{DeviceID: phone, Name: "phone"})
 	if now := params(); len(now) != 1 || now["keep"] != "9" {
 		t.Errorf("versioning = %v", now)

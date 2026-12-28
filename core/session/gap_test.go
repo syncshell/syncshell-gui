@@ -43,12 +43,13 @@ func TestLostEventsLeaveNoHole(t *testing.T) {
 		if err := json.NewDecoder(response.Body).Decode(&events); err != nil {
 			return err
 		}
-		events = slices.DeleteFunc(events, func(event map[string]any) bool {
+		// Syncthing forgets the oldest ones, so nothing before the lost one stays.
+		at := slices.IndexFunc(events, func(event map[string]any) bool {
 			data, _ := json.Marshal(event["data"])
-			gone := event["type"] == "LocalChangeDetected" && strings.Contains(string(data), "lost.txt")
-			lost = lost || gone
-			return gone
+			return event["type"] == "LocalChangeDetected" && strings.Contains(string(data), "lost.txt")
 		})
+		lost = lost || at >= 0
+		events = events[at+1:]
 		body, _ := json.Marshal(events)
 		response.Body = io.NopCloser(bytes.NewReader(body))
 		response.ContentLength = int64(len(body))

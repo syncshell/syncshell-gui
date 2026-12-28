@@ -122,9 +122,19 @@ func TestEveryActionAgainstRealDaemons(t *testing.T) {
 	l.do("device.rename", session.Args{ID: server, Name: "attic"})
 	l.wait("a new name", func(s session.State) bool { return device(s, server).Name == "attic" })
 
-	// Dismissing is "not now": the phone asks again when it reconnects.
+	// Dismissing is "not now": the phone asks again when it reconnects. Until
+	// then it must be quiet, or it can ask again before anybody looks.
+	quiet := func(paused bool) {
+		t.Helper()
+		err := world.Phone.API(t.Context(), "PATCH", "config/devices/"+world.Laptop.ID, map[string]any{"paused": paused}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	quiet(true)
 	l.do("request.dismiss", session.Args{DeviceID: phone})
 	l.wait("one request less", func(s session.State) bool { return len(s.Requests) == 1 })
+	quiet(false)
 	l.wait("the phone to ask again", func(s session.State) bool { return len(s.Requests) == 2 })
 	// Accept both requests: the phone as a device, the photos as a folder.
 	l.do("device.add", session.Args{ID: phone, Name: "phone"})

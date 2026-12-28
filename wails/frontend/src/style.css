@@ -51,7 +51,6 @@ button.icon:hover { background: var(--raised); color: var(--text); }
 button.square { padding: 0; width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; }
 button.link { padding: 0; background: none; text-align: left; border-radius: 3px; }
 button.link:hover { text-decoration: underline; }
-button.link.error { color: var(--error); }
 .info { color: var(--info); }
 
 .state { white-space: nowrap; font-size: var(--small); }
@@ -134,7 +133,7 @@ button.attention { background: var(--error); color: var(--bg); font-weight: 600;
 .details, .activity { padding: 16px 22px; overflow-y: auto; }
 .one > header { display: flex; align-items: baseline; gap: 12px; }
 .one > header:has(.title) { align-items: center; }
-button.title { font-weight: inherit; display: inline-flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+button.title { display: inline-flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
 button.title svg { color: var(--accent); }
 .one > header + dl { margin-top: 14px; }
 .one > button.link.error { margin-bottom: 12px; }
@@ -150,11 +149,9 @@ button.title svg { color: var(--accent); }
 .first p { color: var(--muted); }
 .first button { margin-top: 10px; }
 dl { display: grid; gap: 7px; }
-section + dl { margin-top: 22px; }
 dl > div { display: grid; grid-template-columns: 136px minmax(0, 1fr); }
 dt { color: var(--muted); }
 dd { overflow-wrap: anywhere; user-select: text; cursor: text; }
-.failed { display: grid; margin-bottom: 6px; overflow-wrap: anywhere; }
 .shares { max-width: 350px; } /* the states end where the buttons do */
 .shares > h3, .shares > .fold { padding-bottom: 7px; margin-bottom: 0; border-bottom: 1px solid var(--line); }
 .shares > .fold {
@@ -204,7 +201,7 @@ legend { padding: 0 0 4px; }
 .card .actions { margin-top: 4px; }
 .copies { display: grid; grid-template-columns: 90px minmax(0, 1fr) auto auto; gap: 5px 12px; align-items: center; margin: 4px 0; }
 .copies small { text-align: right; }
-.copies > span:first-child, .copies > span:nth-child(4n + 1) { color: var(--muted); }
+.copies > span:nth-child(4n + 1) { color: var(--muted); }
 
 .toasts { position: fixed; right: 14px; bottom: 14px; z-index: 3; display: grid; gap: 8px; width: 330px; }
 .toast {
@@ -275,7 +272,7 @@ button.fold { padding: 0; background: none; color: var(--muted); display: inline
 .stale .dot { --color: var(--muted); }
 .dot.full { background: var(--color); }
 .dot.half { background: linear-gradient(90deg, var(--color) 50%, transparent 50%); }
-.help { white-space: pre-line; overflow-wrap: anywhere; }
+.help { overflow-wrap: anywhere; }
 .about { border-left: 1px solid var(--line); padding: 16px 18px; overflow-y: auto; display: grid; gap: 10px; align-content: start; }
 .about h3 { margin: 8px 0 0; }
 .about header { display: flex; align-items: center; gap: 8px; }
@@ -299,7 +296,7 @@ button.fold { padding: 0; background: none; color: var(--muted); display: inline
 .tip {
   position: fixed; inset: auto; margin: 0; padding: 8px 12px; max-width: 380px; pointer-events: none;
   background: var(--side); color: var(--text); border: 1px solid var(--line); border-radius: 8px;
-  box-shadow: 0 8px 24px #0006; font-size: var(--small); white-space: pre-line; overflow-wrap: anywhere; text-wrap: balance;
+  box-shadow: 0 8px 24px #0006; font-size: var(--small); overflow-wrap: anywhere; text-wrap: balance;
 }
 .tip strong, .counted { text-decoration: underline; text-underline-offset: 3px; }
 .counted { font-weight: 600; margin-bottom: 3px; }

@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/syncshell/syncshell-gui/core/session"
 )
@@ -41,9 +42,13 @@ func TestTheNamesDoNotWaitForTheRest(t *testing.T) {
 	states := make(chan session.State, 10)
 	s := &session.Session{ConfigPath: config, OnState: func(state session.State) { states <- state }}
 	go s.Run(t.Context())
-	state := <-states
-	for len(state.Folders) == 0 {
-		state = <-states
+	var state session.State
+	for late := time.After(10 * time.Second); len(state.Folders) == 0; {
+		select {
+		case state = <-states:
+		case <-late:
+			t.Fatal("no names")
+		}
 	}
 	folder, device := state.Folders[0], state.Devices[0]
 	if folder.Label != "A" || device.Name != "there" || state.Self.Name != "here" {

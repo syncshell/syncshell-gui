@@ -84,7 +84,7 @@ func TestOpenTUI(t *testing.T) {
 	fails(save(`{"tui":"nonsense"}`), "nonsense was not found")
 	fails(save(`{"tui":"`+home+`"}`), "directory")
 	fails(save(`{"tui":"`+plain+`"}`), "not a program")
-	fails(save(`{"tui":"bin/xdg-terminal-exec"}`), "")
+	fails(save(`{"tui":"./tui.go"}`), "Enter the full path")
 	if s.State().TUI != kept {
 		t.Errorf("a wrong command was kept: %q", s.State().TUI)
 	}
@@ -127,6 +127,13 @@ func TestOpenAnotherWebUI(t *testing.T) {
 	if again := readSettings(); again.webUI("x") != "" {
 		t.Errorf("settings = %+v", again)
 	}
+	// The address of Syncthing itself is no choice of its own: it follows.
+	s.publish(State{Connection: Connection{WebURL: page.URL}}, nil)
+	if err := save(page.URL); err != nil {
+		t.Fatal(err)
+	}
+	s.publish(State{Connection: Connection{WebURL: "https://127.0.0.1:9"}}, nil)
+	is("https://127.0.0.1:9")
 }
 
 // These run elsewhere; here, only the lines are checked.
@@ -148,7 +155,7 @@ func TestOpenAFile(t *testing.T) {
 	for name, script := range map[string]string{
 		"bin/gio":      `case "$2" in *.txt) echo "gio $*" >> "$SEEN";; *) exit 2;; esac`,
 		"bin/xdg-open": `echo "xdg-open $*" >> "$SEEN"`,
-		"f/note.txt":   "", "f/index": "",
+		"f/note.txt":   "", "f/index": "", "f/app.desktop": "",
 	} {
 		path := filepath.Join(root, name)
 		_ = os.MkdirAll(filepath.Dir(path), 0o700)
@@ -162,6 +169,7 @@ func TestOpenAFile(t *testing.T) {
 		{"", "xdg-open " + folder, ""},
 		{"note.txt", "gio open " + folder + "/note.txt", ""},
 		{"index", "xdg-open " + folder, "No program is set"}, // never to a browser
+		{"app.desktop", "xdg-open " + folder, ""},            // never as a program
 	} {
 		err := open(state, Question{ID: "f", Path: one.path})
 		if (err == nil) != (one.says == "") || err != nil && !strings.Contains(err.Error(), one.says) {

@@ -56,7 +56,7 @@ def wait(what, check, seconds=20):
             if result := check():
                 print("ok  ", what, flush=True)
                 return result
-        except (LookupError, TypeError):
+        except (LookupError, TypeError, AttributeError):  # not there yet
             pass
         time.sleep(0.05)
     raise SystemExit(f"FAIL {what}\n{App.tree()}")
@@ -69,14 +69,27 @@ class App:
 
     @classmethod
     def nodes(cls):
+        """All that is there. If something vanishes during a look, the rest can
+        be missing, too, so this looks again."""
+        for _ in range(10):
+            found, whole = cls.look()
+            if found and whole:
+                break
+        if not found:
+            raise LookupError("no window")
+        return found
+
+    @classmethod
+    def look(cls):
         import gi
 
         gi.require_version("Atspi", "2.0")
         from gi.repository import Atspi, GLib
 
-        found = []
+        found, whole = [], True
 
         def walk(node, depth):
+            nonlocal whole
             try:
                 try:
                     box = node.get_extents(Atspi.CoordType.WINDOW)
@@ -95,8 +108,10 @@ class App:
                 for index in range(node.get_child_count()):
                     if child := node.get_child_at_index(index):
                         walk(child, depth + 1)
+                    else:
+                        whole = False
             except GLib.Error:
-                pass  # the element vanished while we looked
+                whole = False
 
         desktop = Atspi.get_desktop(0)
         for index in range(desktop.get_child_count()):
@@ -104,7 +119,7 @@ class App:
             if app and app.get_process_id() == cls.pid:
                 app.clear_cache()
                 walk(app, 0)
-        return found
+        return found, whole
 
     @classmethod
     def focus(cls):
@@ -263,9 +278,10 @@ def inside(app, world, shots):
     first_start(app, world, shots)
     # The big file further down must take a few seconds.
     server.request("PATCH", "config/options", {"maxSendKbps": 3000, "limitBandwidthInLan": True})
-    process = subprocess.Popen([app, "-config", world / "laptop/home/config.xml"],
-                               env={**os.environ, "XDG_CONFIG_HOME": str(world / "settings"),
-                                    "PATH": f"{stand_ins(world)}:{os.environ['PATH']}"})
+    environment = {**os.environ, "XDG_CONFIG_HOME": str(world / "settings"),
+                   "PATH": f"{stand_ins(world)}:{os.environ['PATH']}"}
+    command = [app, "-config", world / "laptop/home/config.xml"]
+    process = subprocess.Popen(command, env=environment)
     App.pid = process.pid
 
     wait("folder up to date", lambda: App.find("list item", "Documents Up to Date"))
@@ -330,7 +346,7 @@ def inside(app, world, shots):
     wait("Escape in a field closes the form", lambda: not App.find("heading", "Add Device"))
     wait("a request pops up", lambda: App.says("phone wants to connect"))
     App.click("button", "Close")
-    wait("closed", lambda: not App.says("phone wants to connect"))
+    wait("closed", lambda: not App.says("phone wants to connect"), 3)  # by itself it goes after 8 seconds
     page(6)
     wait("but still in the list", lambda: App.says("phone wants to connect"))
     App.click("button", "Ignore")
@@ -458,7 +474,8 @@ def inside(app, world, shots):
     keys("-d", "15", "nonsense")
     App.click("button", "Add", DETAILS)
     wait("mistake explained", lambda: App.says("This is not a valid device ID"))
-    keys("-k", "space")  # must hit Add again and nothing else
+    wait("Add keeps the focus", lambda: App.focus() == "Add")
+    keys("-k", "space")
     time.sleep(0.5)
     wait("still the same form", lambda: App.find("heading", "Add Device") and App.says("not a valid device ID"))
     shot(shots, "7-mistake")
@@ -534,7 +551,7 @@ def inside(app, world, shots):
     drag(511, 611)
     wait("a wider list", lambda: 95 <= left_of("button", "Pause All Folders") - before <= 105)
     drag(611, 1190)
-    wait("the details keep their space", lambda: App.find("button", "Pause", DETAILS)[0] < 960)
+    wait("the details keep their space", lambda: App.find("heading", "Documents", DETAILS)[0] < 960)
     end = App.find("button", "Add")
     edge = end[0] + end[2] + 14
     App.mouse.move(edge, 400)
@@ -550,8 +567,10 @@ def inside(app, world, shots):
     wait("G goes to the last row", lambda: App.focus().startswith("Pictures"))
     keys("gg")
     wait("gg to the first", lambda: App.focus().startswith("Documents"))
-    keys("jk")
-    wait("j and k move", lambda: App.focus().startswith("Documents"))
+    keys("j")
+    wait("j moves down", lambda: App.focus().startswith("Pictures"))
+    keys("k")
+    wait("k moves up", lambda: App.focus().startswith("Documents"))
     keys("l")
     wait("l enters the details", lambda: App.focus() == "Pause")
     keys("l")
@@ -628,6 +647,37 @@ def inside(app, world, shots):
     keys("-k", "Escape")
     (here / "locked.txt").chmod(0o600)
 
+    # The two buttons that overwrite files, here and on the other devices.
+    def settle(button):
+        page(2)
+        folder("Documents")
+        App.click("button", button, DETAILS)
+        wait("starts at the safe answer", lambda: App.focus() == "Cancel")
+
+    theirs, ours = world / "server/Documents/note.txt", here / "note.txt"
+    kept = ours.read_text()
+    laptop.request("PATCH", "config/folders/documents", {"type": "sendonly"})
+    theirs.write_text("changed there")
+    server.request("POST", "db/scan?folder=documents")
+    settle("Override Changes")
+    keys("-k", "Return")
+    wait("cancelled", lambda: not App.find("heading", "Override the changes in Documents?"))
+    time.sleep(1)
+    assert theirs.read_text() == "changed there", "a cancelled question must change nothing"
+    App.click("button", "Override Changes", DETAILS)
+    wait("asked again", lambda: App.focus() == "Cancel")
+    keys("-k", "Tab", "-k", "Return")
+    wait("the other device has our version again", lambda: theirs.read_text() == kept)
+    (here / "only-here.txt").write_text("mine")
+    laptop.request("PATCH", "config/folders/documents", {"type": "receiveonly"})
+    laptop.request("POST", "db/scan?folder=documents")
+    settle("Revert Local Changes")
+    keys("-k", "Tab", "-k", "Return")
+    wait("what was only here is gone", lambda: not (here / "only-here.txt").exists())
+    assert ours.read_text() == kept, "the rest stays"
+    laptop.request("PATCH", "config/folders/documents", {"type": "sendreceive"})
+    wait("nothing left to settle", lambda: App.find("list item", "Documents Up to Date"))
+
     menu = "toggle button" if App.find("toggle button", "Menu") else "button"
     App.click(menu, "Menu")
     App.click("menu item", "Settings")
@@ -659,7 +709,7 @@ def inside(app, world, shots):
     wait("without a path the button is off", lambda: App.find("button", "Open TUI", enabled=False))
     App.click(menu, "Menu")
     App.click("menu item", "Logs")
-    wait("logs", lambda: App.find("heading", "Logs"))
+    wait("logs", lambda: App.find("heading", "Logs") and App.says("Ready to synchronize"))
     keys("-k", "Escape")
 
     for number in range(30):
@@ -667,10 +717,13 @@ def inside(app, world, shots):
     page(4)
     wait("many changes", lambda: App.find("button", "many-"))
     keys("-k", "Next")
-    wait("Page Down scrolls", lambda: (App.find("heading", "Activity") or [0, -1])[1] < 0)
+    wait("Page Down scrolls", lambda: App.find("heading", "Activity")[1] < 0)
     page(2)
 
-    laptop.request("POST", "system/shutdown")
+    App.click(menu, "Menu")
+    App.click("menu item", "Shut Down")
+    wait("asked before it stops", lambda: App.focus() == "Cancel")
+    App.click("button", "Shut Down")
     wait("loss shown", lambda: App.says("This is the last known state"))
     folder("Documents")
     wait("actions disabled", lambda: App.find("button", "Pause", DETAILS, enabled=False))
@@ -685,7 +738,7 @@ def inside(app, world, shots):
     assert process.poll() is None, "the app must still run"
     process.terminate()
     process.wait(5)
-    process = subprocess.Popen([app, "-config", world / "laptop/home/config.xml"])
+    process = subprocess.Popen(command, env=environment)
     App.pid = process.pid
     wait("opened without syncthing", lambda: App.says("Syncthing does not answer. Trying again."))
     assert not App.says("No folders yet") and not App.says("Add a folder"), "it knows nothing about folders"

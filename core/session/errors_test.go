@@ -13,7 +13,7 @@ import (
 
 // Syncthing sends no event when its errors are gone.
 func TestDismissedErrorsDisappear(t *testing.T) {
-	world, l := start(t, 19000)
+	world, l := start(t, 19040)
 	world.Phone.Stop()
 	l.wait("a quiet world", synced)
 	if err := world.Laptop.API(t.Context(), "POST", "system/error", "the disk is on fire", nil); err != nil {

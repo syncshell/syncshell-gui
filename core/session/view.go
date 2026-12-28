@@ -24,7 +24,7 @@ func (d *data) view(now time.Time) State {
 		Connection: Connection{
 			Online: true, WebURL: d.webURL,
 			Down: d.rate(down, ""), Up: d.rate(up, ""),
-			Moving: max(d.speed(down, ""), d.speed(up, "")) >= 1,
+			Receiving: d.speed(down, "") >= 1, Sending: d.speed(up, "") >= 1,
 		},
 		Self:       Self{ID: d.System.MyID, Name: d.deviceName(d.System.MyID)},
 		FolderRoot: d.folderRoot(),

@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, PanelLeft, Search, TextAlignStart } from 'lucide-preact';
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, PanelLeft, Search, TextAlignStart } from 'lucide-preact';
 import { render } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 
@@ -215,6 +215,10 @@ const offlineText = ({ connection, self }) => {
   return `${connection.error}. ${self.id ? 'This is the last known state; trying' : 'Trying'} again.`;
 };
 
+const Rate = ({ icon: Icon, label, value, moving }) => (
+  <><Icon class={moving ? 'pulse' : ''} size={14} strokeWidth={2.5} aria-hidden="true" /><span>{label}</span><span>{value}</span></>
+);
+
 function Sidebar({ state, page, open, run, setDialog, narrow, setNarrow, back, forward }) {
   const { connection, self } = state;
   const waiting = notifications(state).length;
@@ -234,7 +238,12 @@ function Sidebar({ state, page, open, run, setDialog, narrow, setNarrow, back, f
       </div>
       {!narrow && (
         <>
-          <Logo moving={connection.online && connection.moving} />
+          <Logo moving={connection.online && (connection.receiving || connection.sending)} />
+          <small class="rates" style={{ visibility: connection.online ? 'visible' : 'hidden' }}>
+            <Rate icon={ArrowDown} label="Down" value={connection.down} moving={connection.receiving} />
+            <Rate icon={ArrowUp} label="Up" value={connection.up} moving={connection.sending} />
+          </small>
+          <hr />
           {pages.map((name) => (
             <>
               {name === 'Notifications' && <hr />}
@@ -247,9 +256,6 @@ function Sidebar({ state, page, open, run, setDialog, narrow, setNarrow, back, f
           <div class="connection">
             <h2 class="name" title={self.name}>{self.name}</h2>
             <hr />
-            {connection.online && (
-              <small class="rates"><span>Down</span><span>{connection.down}</span><span>Up</span><span>{connection.up}</span></small>
-            )}
             {attention ? (
               <Button kind="attention" title="Show what is wrong" onClick={() => setDialog({ name: 'problems' })}>
                 {connection.status.text}

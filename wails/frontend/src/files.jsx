@@ -18,7 +18,7 @@ const Dot = ({ local, sync, help }) => (
 );
 
 // Changes when the names of files may have changed, or were read again.
-export const news = ({ names, folders, connection }) => `${names} ${connection.online} ${folders.map(({ size }) => size)}`;
+export const news = ({ names, folders, connection }) => `${names} ${connection.online} ${folders.map(({ sequence }) => sequence)}`;
 
 // Searches all files a moment after the last key.
 export function useFileSearch(text, state) {
@@ -77,8 +77,8 @@ export function FileTree({ state, tree, openFile, openFolder, openDevice }) {
   }, [show]);
   useEffect(() => { for (const key of open) load(...key.split('\n')); }, []);
 
-  // A folder whose totals change has other files now.
-  const totals = state.folders.map((one) => `${one.id}|${state.transfers.filter(({ folderID }) => folderID === one.id).length}|${one.size}|${one.need}|${one.status.text}`);
+  // A folder with another number has other files now.
+  const totals = state.folders.map((one) => `${one.id}|${state.transfers.filter(({ folderID }) => folderID === one.id).length}|${one.sequence}|${one.need}|${one.status.text}`);
   const before = useRef(totals);
   useEffect(() => {
     const changed = state.folders.filter((one, index) => before.current[index] !== totals[index]).map(({ id }) => id);
@@ -227,7 +227,7 @@ function FileDetails({ chosen, row, state, openFile, openFolder, openDevice, rev
   const [error, setError] = useState('');
   useEffect(() => {
     if (!dir) ask('files.info', { id, path }).then(setInfo, (failed) => setError(failed.message));
-  }, [folder?.size, folder?.need, folder?.status.text]);
+  }, [folder?.sequence, folder?.need, folder?.status.text]);
   const title = path ? baseName(path) : folder?.label;
   return (
     <>

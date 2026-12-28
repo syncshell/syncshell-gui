@@ -99,28 +99,28 @@ func (s *Session) names(ctx context.Context, state State) *files.Index {
 	s.indexing.Lock()
 	defer s.indexing.Unlock()
 	var folders []files.Folder
-	sizes := map[string]string{}
+	sequence := map[string]int64{}
 	for _, folder := range state.Folders {
 		folders = append(folders, files.Folder{ID: folder.ID, Root: place(folder.Path)})
-		sizes[folder.ID] = folder.Size
+		sequence[folder.ID] = folder.Sequence
 	}
 	if s.index == nil {
-		s.index, s.sizes = files.Read(ctx, folders), sizes
+		s.index, s.sequence = files.Read(ctx, folders), sequence
 		s.indexed, s.readAll = time.Now(), time.Now()
 		return s.index
 	}
-	old, all := s.sizes, time.Since(s.readAll) > indexAge // a new name alone changes no size
+	old, all := s.sequence, time.Since(s.readAll) > indexAge // what is ignored changes no number
 	pause := indexPause - time.Since(s.indexed)
-	if pause > indexPause || !all && maps.Equal(old, sizes) { // it is being read, or there is nothing new
+	if pause > indexPause || !all && maps.Equal(old, sequence) { // it is being read, or there is nothing new
 		return s.index
 	}
-	s.indexed, s.sizes = time.Now().Add(time.Hour), sizes // one at a time
+	s.indexed, s.sequence = time.Now().Add(time.Hour), sequence // one at a time
 	index := s.index
 	go func() {
 		time.Sleep(pause)
 		next := index.Update(context.WithoutCancel(ctx), folders, func(id string) bool {
-			size, known := old[id]
-			return all || !known || size != sizes[id]
+			before, known := old[id]
+			return all || !known || before != sequence[id]
 		})
 		s.indexing.Lock()
 		defer s.indexing.Unlock()

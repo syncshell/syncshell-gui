@@ -142,6 +142,7 @@ func (d *data) folder(folder syncthing.Folder, now time.Time) Folder {
 		view.Files, view.Bytes = number(state.LocalFiles), size(state.LocalBytes)
 		view.Size = count(state.LocalFiles, "file") + ", " + view.Bytes
 		view.Need = need(state.NeedTotalItems, state.NeedBytes)
+		view.Sequence = state.Sequence
 	}
 	view.Help, view.Local = folderHelp(folder, view.Status, state.FolderStatus), folderLocal(state.FolderStatus)
 	view.Sync = folderSync(view.Status, view.Local, view.LastScan != notYet)

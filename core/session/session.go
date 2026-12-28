@@ -68,7 +68,7 @@ type Session struct {
 	index    *files.Index // nil until somebody asks for it
 	indexed  time.Time    // the last look, readAll the last at all folders
 	readAll  time.Time
-	sizes    map[string]string // of the folders at that look
+	sequence map[string]int64 // of the folders at that look
 }
 
 // State returns the latest state.

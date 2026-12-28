@@ -131,6 +131,7 @@ type Folder struct {
 	Files    string      `json:"files"` // the same as two columns
 	Bytes    string      `json:"bytes"`
 	Need     string      `json:"need"`
+	Sequence int64       `json:"sequence"` // another one: a file has changed, or its name
 	Error    string      `json:"error"`
 	Failed   int         `json:"failed"` // files; Errors has the first ones
 	Errors   []PathError `json:"errors"`

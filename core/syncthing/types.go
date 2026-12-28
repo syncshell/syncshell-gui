@@ -63,6 +63,7 @@ type FolderStatus struct {
 	LocalBytes            int64  `json:"localBytes"`
 	ReceiveOnlyTotalItems int    `json:"receiveOnlyTotalItems"`
 	WatchError            string `json:"watchError"`
+	Sequence              int64  `json:"sequence"` // grows with every change here
 }
 
 // Connections is the daemon's current peer connection state.

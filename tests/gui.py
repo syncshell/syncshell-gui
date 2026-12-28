@@ -56,7 +56,7 @@ def wait(what, check, seconds=20):
             if result := check():
                 print("ok  ", what, flush=True)
                 return result
-        except (LookupError, TypeError, AttributeError):  # not there yet
+        except (LookupError, TypeError, AttributeError, OSError):  # not there yet; new access data restart Syncthing's server
             pass
         time.sleep(0.05)
     raise SystemExit(f"FAIL {what}\n{App.tree()}")

@@ -13,6 +13,7 @@ and name, so the test does not know which app it drives.
 import json
 import os
 import shutil
+import ssl
 import subprocess
 import sys
 import tempfile
@@ -29,13 +30,14 @@ class Daemon:
     def __init__(self, root):
         self.root = root
         gui = ElementTree.parse(root / "home/config.xml").find("gui")
-        self.url, self.key = f"http://{gui.findtext('address')}/rest/", gui.findtext("apikey")
+        scheme = "https" if gui.get("tls") == "true" else "http"
+        self.url, self.key = f"{scheme}://{gui.findtext('address')}/rest/", gui.findtext("apikey")
         self.id = self.get("system/status")["myID"]
 
     def request(self, method, path, body=None):
         data = None if body is None else json.dumps(body).encode()
         request = urllib.request.Request(self.url + path, data, {"X-API-Key": self.key}, method=method)
-        with urllib.request.urlopen(request, timeout=10) as response:
+        with urllib.request.urlopen(request, timeout=10, context=ssl._create_unverified_context()) as response:  # signed by itself
             text = response.read()
         return json.loads(text) if text.strip() else None
 

@@ -80,12 +80,16 @@ def inside(app, world, seconds, seed):
                 broken(f"{found[0]!r} is on the screen: {name[:100]!r}")
 
     # It has to come back from wherever it is, and show what is there.
-    keys("-M", "ctrl", "k", "-m", "ctrl")
-    keys("x")
     for _ in range(3):
         keys("-k", "Escape")
+    keys("-M", "ctrl", "k", "-m", "ctrl")
+    wait("the search for everything", lambda: App.find("heading", "Search"))
+    keys("x")
+    keys("-k", "Escape")
+    wait("Escape leaves it", lambda: not App.find("heading", "Search"))
     page(2)
     wait("the list of folders", lambda: App.find("heading", "Folders"))
+    laptop = Daemon(world / "laptop")  # a click can have changed how to reach it
     # A window that has stopped listening would still look right.
     wait("connected", lambda: not App.says("This is the last known state"))
     for one in laptop.get("config/folders")[:1]:

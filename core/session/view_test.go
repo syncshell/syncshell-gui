@@ -157,12 +157,20 @@ func TestTheLogoMovesWithDownAndUp(t *testing.T) {
 	}
 	d := newData()
 	d.previous, d.Connections = read(5, 5, at), read(5, 5, at.Add(3*time.Second))
-	if now := d.view(at).Connection; now.Moving || now.Down != "0 B/s" || now.Up != "0 B/s" {
+	if now := d.view(at).Connection; now.Receiving || now.Sending || now.Down != "0 B/s" || now.Up != "0 B/s" {
 		t.Errorf("at rest: %+v", now)
 	}
 	d.Connections = read(5, 305, at.Add(3*time.Second))
-	if now := d.view(at).Connection; !now.Moving || now.Up != "100 B/s" {
+	if now := d.view(at).Connection; now.Receiving || !now.Sending || now.Up != "100 B/s" {
 		t.Errorf("with something going up: %+v", now)
+	}
+	d.Connections = read(35, 3005, at.Add(3*time.Second))
+	if now := d.view(at).Connection; now.Receiving || !now.Sending || now.Down != "10 B/s" {
+		t.Errorf("an upload with its answers: %+v", now)
+	}
+	d.Connections = read(605, 3005, at.Add(3*time.Second))
+	if now := d.view(at).Connection; !now.Receiving || !now.Sending {
+		t.Errorf("both ways: %+v", now)
 	}
 }
 

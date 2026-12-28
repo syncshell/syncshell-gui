@@ -37,7 +37,7 @@ SLOT = 1 / 60  # the screen refreshes 60 times a second
 
 # Where things are in a window of 1200 x 760. "area" leaves out numbers that
 # change by themselves, "open" shows the details of a folder with each click.
-OURS = {"area": (190, 0, 1010, 760), "open": [(380, 145), (380, 202)], "list": (330, 420)}
+OURS = {"area": (170, 0, 1030, 760), "open": [(380, 145), (380, 202)], "list": (330, 420)}
 APPS = {
     "rune": OURS,
     "wails": OURS,
@@ -251,7 +251,7 @@ def main():
     if size := os.environ.get("SIZE"):
         subprocess.run(["swaymsg", f"output {OUTPUT} resolution {size}"], check=True, stdout=subprocess.DEVNULL)
         SCREEN = width, height = tuple(map(int, size.split("x")))
-        app = {**app, "area": (190, 0, width - 190, height)}
+        app = {**app, "area": (170, 0, width - 170, height)}
         time.sleep(0.5)
     result = {"app": name, "busy": bool(busy), "load": os.getloadavg()[0], "start": []}
     for _ in range(int(os.environ.get("STARTS", 4))):

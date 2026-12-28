@@ -1,5 +1,5 @@
 // The left column: the pages, the menu, and what this computer is doing.
-import { ChevronLeft, ChevronRight, PanelLeft, Search, TextAlignStart } from 'lucide-preact';
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, PanelLeft, Search, TextAlignStart } from 'lucide-preact';
 import { useState } from 'preact/hooks';
 
 import { Divider } from './divider.jsx';
@@ -8,6 +8,10 @@ import { notifications } from './pages.jsx';
 import { Button, IconButton, Menu, onPress, problems, State } from './parts.jsx';
 
 export const pages = ['File Tree', 'Folders', 'Devices', 'Activity', 'Conflicts', 'Notifications'];
+
+const Rate = ({ icon: Icon, label, value, moving }) => (
+  <><Icon class={moving ? 'pulse' : ''} size={14} strokeWidth={2.5} aria-hidden="true" /><span>{label}</span><span>{value}</span></>
+);
 
 export function Sidebar({ state, page, open, run, setDialog, narrow, setNarrow, back, forward }) {
   const { connection, self } = state;
@@ -28,7 +32,12 @@ export function Sidebar({ state, page, open, run, setDialog, narrow, setNarrow, 
       </div>
       {!narrow && (
         <>
-          <Logo moving={connection.online && connection.moving} />
+          <Logo moving={connection.online && (connection.receiving || connection.sending)} />
+          <small class="rates" style={{ visibility: connection.online ? 'visible' : 'hidden' }}>
+            <Rate icon={ArrowDown} label="Down" value={connection.down} moving={connection.receiving} />
+            <Rate icon={ArrowUp} label="Up" value={connection.up} moving={connection.sending} />
+          </small>
+          <hr />
           {pages.map((name) => (
             <>
               {name === 'Notifications' && <hr />}
@@ -41,9 +50,6 @@ export function Sidebar({ state, page, open, run, setDialog, narrow, setNarrow, 
           <div class="connection">
             <h2 class="name" title={self.name}>{self.name}</h2>
             <hr />
-            {connection.online && (
-              <small class="rates"><span>Down</span><span>{connection.down}</span><span>Up</span><span>{connection.up}</span></small>
-            )}
             {attention ? (
               <Button kind="attention" title="Show what is wrong" onClick={() => setDialog({ name: 'problems' })}>
                 {connection.status.text}

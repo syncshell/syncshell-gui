@@ -201,7 +201,7 @@ def record(app, file, home):
     process.wait(5)
     world = json.loads(file.read_text())
     connection = world["state"]["connection"]
-    connection.update(down="0 B/s", up="0 B/s", moving=False)  # it moves by itself
+    connection.update(down="0 B/s", up="0 B/s", receiving=False, sending=False)  # it moves by itself
     assert world["state"]["theme"], "the recording needs an Omarchy theme"
     file.write_text(json.dumps(world, indent=1, ensure_ascii=False))
 

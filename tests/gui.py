@@ -381,9 +381,12 @@ def inside(app, world, shots):
     wait("the folder's request", lambda: App.says("wants to share"))
     App.click("button", "Dismiss")
     wait("offered folder dismissed", lambda: laptop.get("cluster/pending/folders") == {})
-    for paused in (True, False):  # it offers it again when it reconnects
-        server.request("PATCH", f"config/devices/{laptop.id}", {"paused": paused})
-    wait("the folder's request again", lambda: App.says("wants to share") and laptop.get("cluster/pending/folders"))
+    # It offers it again when it reconnects, so it has to be gone in between.
+    linked = lambda: laptop.get("system/connections")["connections"][server.id]["connected"]
+    server.request("PATCH", f"config/devices/{laptop.id}", {"paused": True})
+    wait("the server is gone", lambda: not linked())
+    server.request("PATCH", f"config/devices/{laptop.id}", {"paused": False})
+    wait("the folder's request again", lambda: App.says("wants to share") and laptop.get("cluster/pending/folders"), 60)
     App.click("button", "Add")
     wait("folder form", lambda: App.find("heading", "Add Folder"))
     shot(shots, "5-accept-folder")

@@ -27,6 +27,11 @@ export function List({ state, online, run, setForm, setNotice, openTree, page, i
   const current = useRef();
   useEffect(() => current.current?.scrollIntoView({ block: 'nearest' }), [last]);
   const stop = items.some(({ id }) => id === last) ? last : items[0]?.id; // where Tab stops
+  // The first picture has the rows that can be seen. All others follow at once,
+  // but they would hold it up.
+  const [complete, setComplete] = useState(false);
+  useEffect(() => { requestAnimationFrame(() => setTimeout(() => setComplete(true))); }, []);
+  const rows = complete ? items : items.slice(0, Math.max(30, items.findIndex(({ id }) => id === last) + 1));
   return (
     <section class="list">
       <Divider name="list" />
@@ -44,7 +49,7 @@ export function List({ state, online, run, setForm, setNotice, openTree, page, i
       </header>
       <div class="find"><SearchField label={`Search ${page.toLowerCase()}`} value={query} set={setQuery} /></div>
       <div class="rows" role="listbox" aria-label={page} aria-multiselectable="true">
-        {items.map((one) => (
+        {rows.map((one) => (
           <>
             <button key={one.id} class="row" role="option" aria-selected={chosen.includes(one.id)}
               tabIndex={one.id === stop ? 0 : -1} data-id={one.id}

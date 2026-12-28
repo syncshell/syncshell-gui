@@ -82,9 +82,7 @@ func (s *Session) saveSettings(ctx context.Context, values map[string]any) error
 	if err := os.WriteFile(settingsPath(), append(text, '\n'), 0o600); err != nil {
 		return err
 	}
-	s.show(func(state *State) {
-		s.settings, state.TUI, state.WebUI = next, next.TUI, next.webUI(state.Connection.WebURL)
-	})
+	s.update(func(*State) { s.settings = next })
 	return nil
 }
 

@@ -78,17 +78,18 @@ func (s *Session) State() State {
 // Run connects, follows and reconnects until ctx ends.
 func (s *Session) Run(ctx context.Context) {
 	s.settings = readSettings()
-	s.publish(emptyState(), nil)
+	s.update(func(state *State) { *state = emptyState() })
 	go theme.Follow(ctx.Done(), s.paint)
 	for ctx.Err() == nil {
 		err := s.follow(ctx)
-		state := s.State() // the last known one
-		state.Connection.Online = false
-		state.Connection.Status = Status{"Not Connected", Error}
-		state.Connection.Error = err.Error()
-		state.Transfers = []Transfer{}
-		state.FirstStart = s.firstStart(err)
-		s.publish(state, nil)
+		s.update(func(state *State) { // the last known one
+			s.client = nil
+			state.Connection.Online = false
+			state.Connection.Status = Status{"Not Connected", Error}
+			state.Connection.Error = err.Error()
+			state.Transfers = []Transfer{}
+			state.FirstStart = s.firstStart(err)
+		})
 		select {
 		case <-ctx.Done():
 		case <-time.After(retryDelay):
@@ -97,34 +98,26 @@ func (s *Session) Run(ctx context.Context) {
 }
 
 func (s *Session) paint(colors *theme.Theme) {
-	s.show(func(state *State) { s.theme, state.Theme = colors, colors })
+	s.update(func(*State) { s.theme = colors })
 }
 
-// show changes the state that is there by something that is not from Syncthing.
-func (s *Session) show(change func(*State)) {
-	s.publishing.Lock()
-	defer s.publishing.Unlock()
-	s.mu.Lock()
-	change(&s.state)
-	s.state.Revision++
-	state := s.state
-	s.mu.Unlock()
-	if s.OnState != nil {
-		s.OnState(state)
-	}
-}
-
+// publish shows a new state from Syncthing.
 func (s *Session) publish(state State, client *syncthing.Client) {
+	s.update(func(shown *State) {
+		*shown, s.client, s.started, s.failure = state, client, time.Time{}, ""
+	})
+}
+
+// update is the only way to a new state. change runs with s.mu held. What does
+// not come from Syncthing is the same in every state.
+func (s *Session) update(change func(*State)) {
 	s.publishing.Lock()
 	defer s.publishing.Unlock()
 	s.mu.Lock()
-	s.client = client
-	if client != nil {
-		s.started, s.failure = time.Time{}, ""
-	}
-	state.Revision, state.Theme = s.state.Revision, s.theme
+	state := s.state
+	change(&state)
+	state.Revision, state.Version, state.Theme = s.state.Revision, s.Version, s.theme
 	state.TUI, state.WebUI = s.settings.TUI, s.settings.webUI(state.Connection.WebURL)
-	state.Version = s.Version
 	changed := !reflect.DeepEqual(state, s.state)
 	if changed {
 		state.Revision++

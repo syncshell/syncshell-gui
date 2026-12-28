@@ -157,7 +157,7 @@ C move and look | G8 G11
   dialogs.jsx go(one) = shown in the tree
   files.jsx openDevice(one.id)
   files.jsx openFolder(id)
-  files.jsx reveal(id, path)
+  files.jsx reveal(id, path, dir)
   forms.jsx close = the error goes with its form
   lists.jsx open(share.id) = a name leads to its device
   lists.jsx setUnfolded(!unfolded) = folded

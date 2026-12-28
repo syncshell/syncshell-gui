@@ -643,6 +643,10 @@ def inside(app, world, shots):
     wait("Escape leaves the search", lambda: App.find("list item", "Documents"))
     keys("gt")
     wait("gt goes to the next page", lambda: App.find("heading", "Devices"))
+    keys("-k", "g", "-k", "Shift_L", "T")  # Shift is a key, too
+    wait("gT goes back", lambda: App.find("heading", "Folders"))
+    keys("gt")
+    wait("and gt again", lambda: App.find("heading", "Devices"))
     keys("-M", "ctrl", "o", "-m", "ctrl")
     wait("ctrl-o comes back", lambda: App.find("heading", "Folders"))
     keys("?")
@@ -688,6 +692,14 @@ def inside(app, world, shots):
     keys("-d", "20", "deep")
     keys("-k", "Escape")
     wait("Escape closes the search for everything", lambda: not App.find("heading", "Search"), 3)
+
+    App.click("tree item", "sub")
+    App.click("entry", "Search all files")
+    keys("nothing like it")
+    App.click("button", "Show in Tree")
+    wait("the search is left", lambda: App.find("tree item", "note.txt"))
+    assert App.find("heading", "sub")
+    assert not any(role == "button" and name == "Open" for _, role, name, _, _ in App.nodes()), "a directory is no file"
 
     page(5)
     App.click("button", "Rename Back")

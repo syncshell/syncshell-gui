@@ -233,7 +233,10 @@ def memory(pid):
     for one in family(pid):
         main += int(re.search(r"^Pss:\s+(\d+)", Path(f"/proc/{one}/smaps_rollup").read_text(), re.M)[1])
         for info in Path(f"/proc/{one}/fdinfo").glob("*"):
-            text = info.read_text()
+            try:
+                text = info.read_text()
+            except FileNotFoundError:
+                continue  # closed meanwhile
             client = re.search(r"drm-client-id:\s+(\d+)", text)
             size = re.search(r"drm-(?:total|memory)-vram:\s+(\d+) KiB", text)
             if client and size:

@@ -107,7 +107,7 @@ B open files | G2
   pages.jsx openChange(one, event) = TestOpenAFile
   pages.jsx openFile(one.folder, one.current.path) = TestOpenAFile
   pages.jsx openFile(one.folder, copy.path) = TestOpenAFile
-  pages.jsx openFile(one.folder, above(one.path)) = TestOpenAFile
+  pages.jsx openFile(one.folder, folderOf(one.path)) = TestOpenAFile
   key Ctrl+Return = ctrl with Return opens the file browser
   call files.open = TestOpenAFile; ctrl with Return opens the file browser
 

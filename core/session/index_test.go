@@ -1,3 +1,6 @@
+// Copyright (C) 2026 The Syncshell Authors.
+// SPDX-License-Identifier: MIT
+
 //go:build !windows
 
 package session

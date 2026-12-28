@@ -10,6 +10,9 @@ import { above, baseName, Button, Lines, onPress, SearchField, State } from './p
 const keyOf = (id, path) => `${id}\n${path}`;
 const join = (path, name) => [path, name].filter(Boolean).join('/');
 
+// The slash says that no file is meant, whatever is there by now.
+const folderOf = (path, dir) => (dir ? path && `${path}/` : above(path));
+
 // The color says whether it is in sync, the shape what is on this computer.
 const Dot = ({ local, sync, help }) => (
   <span class="local" title={help}>
@@ -122,17 +125,13 @@ export function FileTree({ state, tree, openFile, openFolder, openDevice }) {
     }
   }
 
-  // A directory can become a file, and then the search can hide its row.
-  const shown = chosen && rows.find((row) => row.key === keyOf(chosen.id, chosen.path));
-  useEffect(() => { if (shown && !!shown.dir !== !!chosen.dir) setChosen({ ...chosen, dir: !!shown.dir }); });
-
   const latest = useRef(); // a held key is faster than the state
   latest.current = chosen;
   const choose = (row) => {
     latest.current = { id: row.id, path: row.path, dir: !!row.dir };
     setChosen(latest.current);
   };
-  const browse = ({ id, path, dir }) => openFile(id, dir ? path : above(path));
+  const browse = ({ id, path, dir }) => openFile(id, folderOf(path, dir));
   const onKeyDown = (event) => {
     const real = rows.filter((row) => !row.note);
     const at = latest.current;
@@ -201,7 +200,7 @@ export function FileTree({ state, tree, openFile, openFolder, openDevice }) {
       </main>
       <aside class="about">
         {chosen ? <FileDetails key={keyOf(chosen.id, chosen.path)} {...{ chosen, state, openFile, openFolder, openDevice, reveal }}
-          row={shown} inSearch={query.trim().length >= 2} />
+          row={rows.find((row) => row.key === keyOf(chosen.id, chosen.path))} inSearch={query.trim().length >= 2} />
           : <Legend />}
       </aside>
     </>
@@ -225,7 +224,8 @@ const Legend = () => (
 );
 
 function FileDetails({ chosen, row, state, openFile, openFolder, openDevice, reveal, inSearch }) {
-  const { id, path, dir } = chosen;
+  const { id, path } = chosen;
+  const dir = row?.dir ?? chosen.dir;
   const folder = state.folders.find((one) => one.id === id);
   const [info, setInfo] = useState(null);
   const [error, setError] = useState('');
@@ -239,7 +239,7 @@ function FileDetails({ chosen, row, state, openFile, openFolder, openDevice, rev
       <header class={inSearch ? 'wraps' : ''}>
         <h2 class="name" title={title}>{title}</h2>
         {!dir && <Button onClick={() => openFile(id, path)}>Open</Button>}
-        <Button onClick={() => openFile(id, dir ? path : above(path))}>Open Folder</Button>
+        <Button onClick={() => openFile(id, folderOf(path, dir))}>Open Folder</Button>
         {inSearch && <Button onClick={() => reveal(id, path, dir)}>Show in Tree</Button>}
         {!path && <Button onClick={() => openFolder(id)}>Details</Button>}
       </header>

@@ -229,7 +229,7 @@ function Setting({ of, value, was, set, edited }) {
         <Typed type="number" step="any" required value={value} take={(text) => set(text === '' ? was : Number(text))} />
       ) : Array.isArray(value) ? (
         <Typed value={value.join(', ')} spellcheck={false} take={(text) => {
-          const list = text.split(',').map((one) => one.trim()).filter(Boolean);
+          const list = text.split(of.path ? /[\s,]+/ : ',').map((one) => one.trim()).filter(Boolean); // addresses have no spaces
           set(was.length && was.every((one) => typeof one === 'number') ? list.map(Number) : list);
         }} />
       ) : secret ? (

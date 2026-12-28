@@ -161,18 +161,19 @@ it yourself, with Go, Node.js, GTK and WebKitGTK: `make wails`.
 The app can be used without a mouse, with arrows or with the keys of Neovim.
 Press `?` for this list.
 
-| Key                    | Action                                         |
-| ---------------------- | ---------------------------------------------- |
-| `h` `j` `k` `l`        | move in lists and between parts of the window  |
-| `gg`, `G`              | first, last                                    |
-| `Ctrl+D`, `Ctrl+U`     | further down, up                               |
-| `Return`               | open, with `Ctrl` in the file browser          |
-| `/`, `Escape`          | search on this page, leave the search          |
-| `Ctrl+K`               | search files, folders and devices              |
-| `gt`, `gT`             | next, previous page. Also `Ctrl+1` to `Ctrl+6` |
-| `Ctrl+O`, `Ctrl+I`     | back, forward. Also `Alt` with left, right     |
-| `Shift` with `j`, `k`  | take several folders or devices                |
-| `Ctrl+B`               | hide or show the sidebar                       |
+| Key                       | Action                                         |
+| ------------------------- | ---------------------------------------------- |
+| `h` `j` `k` `l`           | move in lists and between parts of the window  |
+| `gg`, `G`                 | first, last                                    |
+| `Ctrl+D`, `Ctrl+U`        | further down, up                               |
+| `Return`                  | open, with `Ctrl` in the file browser          |
+| `/`, `Escape`             | search on this page, leave the search          |
+| `Ctrl+K`                  | search files, folders and devices              |
+| `gt`, `gT`                | next, previous page. Also `Ctrl+1` to `Ctrl+6` |
+| `Ctrl+O`, `Ctrl+I`        | back, forward. Also `Alt` with left, right     |
+| `Shift` with `j`, `k`     | take several folders or devices                |
+| `Ctrl+B`                  | hide or show the sidebar                       |
+| `Ctrl` with `+`, `-`, `0` | everything larger, smaller, as usual           |
 
 ## Settings
 

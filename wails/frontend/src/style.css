@@ -11,10 +11,12 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 .logo > span { display: flex; }
 .logo > span > svg { width: 48px; height: 48px; } /* what the moving one is drawn for */
 .logo .sync-scanner-medium > * { animation-timing-function: step-end; } /* 10 pictures a second, not 60 */
-.logo .words { flex: 0 1 104px; min-width: 0; height: 48px; flex-direction: column; justify-content: space-between; }
+.logo .words { flex: 1; min-width: 0; height: 48px; flex-direction: column; justify-content: space-between; }
 .logo .word { height: 34px; padding-top: 6px; }
 .logo .word svg { width: 104px; height: 27px; overflow: visible; }
-.logo .backend { width: 100%; height: auto; overflow: visible; fill: var(--muted); font: 700 8px system-ui, sans-serif; } /* it ends where the drawing does */
+.backend { display: flex; align-items: center; gap: 4px; line-height: 1; font-weight: normal; white-space: nowrap; } /* it ends where the drawing does */
+.backend span { display: none; }
+@container (min-width: 172px) { .backend svg { display: none; } .backend span { display: inline; } }
 .word path { transition: transform 0.25s ease; }
 .word .sync { fill: var(--text); }
 .word .shell { fill: var(--accent); }
@@ -69,6 +71,7 @@ progress::-webkit-progress-value { background: var(--info); transition: width 0.
   height: 100vh; display: grid; grid-template: minmax(0, 1fr) auto / var(--first) min(var(--list-width), 45vw) minmax(0, 1fr);
   --first: min(var(--sidebar-width), 30vw);
 }
+@media (max-width: 719px) { .app { grid-template-columns: var(--first) min(var(--list-width), 36vw) minmax(0, 1fr); } } /* zoomed in */
 .app.narrow { --first: 49px; }
 .sidebar { background: var(--side); padding: 10px; display: flex; flex-direction: column; gap: 2px; min-height: 0; }
 .narrow .sidebar .tools, .narrow .steps { flex-direction: column; }
@@ -87,6 +90,9 @@ progress::-webkit-progress-value { background: var(--info); transition: width 0.
 .menu.at button { display: flex; justify-content: space-between; align-items: baseline; gap: 24px; }
 .nav { display: flex; justify-content: space-between; background: none; padding: 7px 10px; text-align: left; }
 @media (max-height: 539px) { .nav { padding-block: 5px; } }
+/* Zoomed in, a window is even lower. What is at the bottom goes first. */
+@media (max-height: 459px) { .connection > button:not(.status) { display: none; } }
+@media (max-height: 389px) { .rates, .rates + hr { display: none; } }
 .nav:hover, .nav[aria-current='true'] { background: var(--raised); }
 .badge { background: var(--accent); color: var(--onAccent); border-radius: 9px; padding: 0 7px; font-size: var(--small); }
 .connection { margin-top: auto; padding: 0 6px; display: grid; gap: 6px; }
@@ -168,6 +174,7 @@ button.title svg { color: var(--accent); }
 dl { display: grid; gap: 7px; }
 section + dl { margin-top: 22px; }
 dl > div { display: grid; grid-template-columns: 136px minmax(0, 1fr); }
+@media (max-width: 719px) { dl > div { grid-template-columns: 96px minmax(0, 1fr); } }
 dt { color: var(--muted); }
 dd { overflow-wrap: anywhere; user-select: text; cursor: text; }
 .failed { display: grid; margin-bottom: 6px; overflow-wrap: anywhere; }

@@ -571,6 +571,11 @@ def inside(app, world, shots):
     wait("gt goes to the next page", lambda: App.find("heading", "Devices"))
     keys("-M", "ctrl", "o", "-m", "ctrl")
     wait("ctrl-o comes back", lambda: App.find("heading", "Folders"))
+    usual = App.find("list item", "Documents")[2]
+    keys("-M", "ctrl", "-k", "minus", "-m", "ctrl")
+    wait("everything smaller", lambda: App.find("list item", "Documents")[2] < usual)
+    keys("-M", "ctrl", "0", "-m", "ctrl")
+    wait("and as usual", lambda: App.find("list item", "Documents")[2] == usual)
     keys("?")
     wait("the list of keys", lambda: App.find("heading", "Keys"))
     keys("-k", "Escape")

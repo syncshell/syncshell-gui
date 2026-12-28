@@ -746,7 +746,9 @@ def inside(app, world, shots):
     wait("what is above a file is never opened as one", lambda: (world / "opened").read_text() == f"{before}{here}\n")
     (here / "shelf").unlink()
     laptop.request("POST", "db/scan?folder=documents")
+    App.click("entry", "Search all files")
     keys("-k", "Escape")
+    wait("it is scanned to the end", lambda: App.find("tree item", "sub") and not App.find("tree item", "shelf"))
 
     page(5)
     App.click("button", "Rename Back")

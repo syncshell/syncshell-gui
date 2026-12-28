@@ -68,10 +68,13 @@ export function Settings({ name, state, close, setNotice }) {
     const value = changed[one.part]?.[one.key];
     return (one.inner ? value?.[one.inner] : value) ?? saved(one);
   };
+  // Without a value, the saved one stays.
   const write = ({ part, key, inner }, value) => {
-    setChanged((old) => ({ // two can come at once
-      ...old, [part]: { ...old[part], [key]: inner ? { ...old[part]?.[key], [inner]: value } : value },
-    }));
+    setChanged((old) => { // two can come at once
+      const { [key]: before, ...others } = old[part] ?? {};
+      if (value !== undefined) others[key] = inner ? { ...before, [inner]: value } : value;
+      return { ...old, [part]: others };
+    });
   };
   // The dialog can be closed while it saves. Then an error shows below the page,
   // and what was opened after it stays open.
@@ -227,7 +230,7 @@ function Setting({ of, value, was, set, edited }) {
         }} />
       ) : secret ? (
         <input type="password" autocomplete="off" value={edited ? value : ''} placeholder={value ? 'Set. Type to replace it' : 'Not set'}
-          onInput={({ target }) => set(target.value)} />
+          onInput={({ target }) => set(target.value || undefined)} />
       ) : <input value={value} spellcheck={false} onInput={({ target }) => set(target.value)} />}
     </label>
   );

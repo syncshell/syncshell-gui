@@ -3,7 +3,7 @@ import { X } from 'lucide-preact';
 import { useEffect, useState } from 'preact/hooks';
 
 import { ask } from './core.js';
-import { Button, IconButton, problems, SearchField, State } from './parts.jsx';
+import { Button, IconButton, Path, problems, SearchField, State } from './parts.jsx';
 import { search } from './search.js';
 
 export function Activity({ state, setNotice }) {
@@ -33,7 +33,7 @@ export function Activity({ state, setNotice }) {
           </p>
           {state.transfers.map((one) => (
             <div class="transfer" key={one.folder + one.path}>
-              <span class="name" title={one.path}>{one.path}</span><small>{one.folder}</small><small>{one.text}</small>
+              <Path path={one.path} /><small>{one.folder}</small><small>{one.text}</small>
               <progress max="100" value={one.percent} aria-label={`${one.percent}%`} />
             </div>
           ))}
@@ -48,9 +48,9 @@ export function Activity({ state, setNotice }) {
       {changes.map((one) => (
         <div class="change" key={one.key}>
           <State status={one.action} />
-          {one.gone ? <span class="name" title={one.path}>{one.path}</span> : (
-            <Button kind="link name" title={`${one.path}:\nClick: open\nCtrl with click: open its folder`}
-              onClick={(event) => openChange(one, event)}>{one.path}</Button>
+          {one.gone ? <Path path={one.path} /> : (
+            <Button kind="link name" aria-label={one.path} title={`${one.path}:\nClick: open\nCtrl with click: open its folder`}
+              onClick={(event) => openChange(one, event)}><Path path={one.path} plain /></Button>
           )}
           <small>{one.folder}</small><small>{one.by}</small><small>{one.when}</small>
         </div>
@@ -85,7 +85,7 @@ export function Conflicts({ setDialog, setNotice }) {
       {list && shown.length === 0 && <p class="empty">{list.length ? 'No conflict like this.' : 'No conflicts.'}</p>}
       {shown.map((one) => (
         <article class="card calm" key={`${one.folder}\n${one.path}`}>
-          <strong>{one.path}</strong>
+          <strong><Path path={one.path} /></strong>
           <small>{one.label}</small>
           <div class="copies">
             <span>Current file</span>
@@ -121,7 +121,7 @@ export function notifications(state) {
     ...state.requests.map((one) => ({ key: one.key, title: one.title, detail: one.detail, request: one })),
     ...problems(state).map((one) => ({
       key: `problem:${one.id}`, title: `${one.label}: ${one.status.text}`, error: true, problem: one,
-      detail: one.error || one.errors[0]?.error || '',
+      detail: (one.error || one.errors[0]?.error || '').replaceAll(`${one.path}/`, ''), // it is clear which folder
     })),
     ...state.notices.map((one) => ({ ...one, error: one.kind === 'error', notice: one })),
   ];
@@ -181,7 +181,7 @@ export function Toasts({ state, page, open }) {
     <div class="toasts" role="status">
       {shown.filter(({ key }) => cards.some((card) => card.key === key)).map((card) => (
         <div key={card.key} class={card.error ? 'toast bad' : 'toast'}>
-          <button onClick={open}><strong>{card.title}</strong><small>{card.detail}</small></button>
+          <button onClick={open} title={card.detail}><strong>{card.title}</strong><small>{card.detail}</small></button>
           <IconButton icon={X} label="Close" onClick={() => setShown((old) => old.filter((one) => one !== card))} />
         </div>
       ))}

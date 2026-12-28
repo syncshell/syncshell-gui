@@ -16,6 +16,7 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 .word path { transition: transform 0.25s ease; }
 .word .sync { fill: var(--text); }
 .word .shell { fill: var(--accent); }
+@media (max-height: 539px) { .logo { display: none; } } /* or the buttons at the bottom left have no room */
 /* With little room, "shell" goes below "Sync", with its s under the n. */
 @container (max-width: 159px) {
   .word .sync { transform: translate(0, -20px) scale(0.88); }
@@ -126,6 +127,7 @@ button.attention { background: var(--error); color: var(--bg); font-weight: 600;
 .row .place { grid-column: 1; display: flex; min-width: 0; }
 .place span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .place span:first-child { flex-shrink: 1000; }
+.route { display: block; width: 100%; }
 .row .place + small { grid-column: 2; text-align: right; }
 .rows .empty { padding: 0 10px; }
 

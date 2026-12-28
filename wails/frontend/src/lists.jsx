@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { DeviceForm, FolderForm } from './forms.jsx';
 import { ask } from './core.js';
 import { Divider } from './divider.jsx';
-import { Button, IconButton, ID, onPress, Progress, SearchField, State } from './parts.jsx';
+import { Button, IconButton, ID, onPress, Path, Progress, SearchField, State } from './parts.jsx';
 
 // With little room, what is above is cut first: the last name tells folders apart.
 const Place = ({ path }) => {
@@ -204,7 +204,7 @@ function FolderDetails({ folder, online, run, setForm, openDevice, setDialog, se
         </Button>
       )}
       <Facts rows={[
-        ['Location', folder.path], ['Content', folder.size], ['Out of Sync Items', folder.need],
+        ['Location', <Path path={folder.path} />], ['Content', folder.size], ['Out of Sync Items', folder.need],
         ['Type', folder.type], ['Last scan', folder.lastScan], ['Folder ID', id],
       ]} />
       <Shares title="Shared With" shares={folder.shares} none="Only on this device." kind="device" open={openDevice} />

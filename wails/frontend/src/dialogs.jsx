@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { act, ask, copy } from './core.js';
 import { searching, useFileSearch } from './files.jsx';
 import { help } from './keys.js';
-import { Button, Dialog, InfoTip, problems, SearchField } from './parts.jsx';
+import { Button, Dialog, InfoTip, Path, problems, SearchField } from './parts.jsx';
 import { questions } from './questions.js';
 import { search } from './search.js';
 
@@ -31,7 +31,7 @@ function Problems({ state, close, openFolder }) {
               <strong>{folder.label}</strong><span class="error">{folder.status.text}</span>
               <Button onClick={() => { close(); openFolder(folder.id); }}>Go to Folder</Button>
             </header>
-            <small>{folder.path}</small>
+            <small><Path path={folder.path} /></small>
             {folder.error && <p class="error">{folder.error}</p>}
             {[...reasons].map(([reason, files]) => (
               <div key={reason}>
@@ -383,7 +383,7 @@ function Everywhere({ state, close, openFolder, openDevice, openFile }) {
         {list.map(({ icon: Icon, ...one }, index) => (
           <button key={one.key} class="result" role="option" tabIndex={-1} aria-selected={index === chosen} onClick={() => go(one)}
             ref={index === chosen ? (element) => element?.scrollIntoView({ block: 'nearest' }) : null}>
-            <Icon size={16} /><span class="name">{one.name}</span><small class="name">{one.more}</small>
+            <Icon size={16} /><span class="name">{one.name}</span><small class="name"><Path path={one.more} /></small>
           </button>
         ))}
         {waiting && <p class="empty">{searching}</p>}

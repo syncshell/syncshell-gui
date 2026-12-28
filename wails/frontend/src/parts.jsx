@@ -1,6 +1,6 @@
 // Small pieces that several pages use.
 import { Check, Copy, Info, Search, X } from 'lucide-preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 
 import { copy } from './core.js';
 import { enter } from './keys.js';
@@ -99,3 +99,31 @@ export const problems = (state) => state.folders.filter((folder) => folder.statu
 export const Lines = ({ text = '' }) => text.split('\n').map((line, at) => (
   <div key={at} class={/^[A-Z][a-z ]+: [\d,]+ items?(,|$)/.test(line) ? 'counted' : ''}>{line || '\u00a0'}</div>
 ));
+
+// A path in one line. Without enough room, names go from the front, because the
+// end tells paths apart. On hover and when it is copied, it is all there.
+const pen = document.createElement('canvas').getContext('2d');
+const room = new ResizeObserver((all) => {
+  for (const { target, contentRect } of all) {
+    pen.font = getComputedStyle(target).font;
+    let { path: text } = target;
+    const names = text.split('/');
+    for (let from = 1; from < names.length && pen.measureText(text).width > contentRect.width; from++) {
+      text = `.../${names.slice(from).join('/')}`;
+    }
+    if (target.textContent !== text) target.textContent = text;
+  }
+});
+
+// plain leaves the tooltip to what is around it.
+export function Path({ path, plain }) {
+  const box = useRef();
+  useLayoutEffect(() => {
+    const { current } = box;
+    current.path = current.textContent = path;
+    room.observe(current);
+    return () => room.unobserve(current);
+  }, [path]);
+  const onCopy = (event) => { event.preventDefault(); event.clipboardData.setData('text/plain', path); };
+  return <span class="name route" ref={box} title={plain ? undefined : path} onCopy={onCopy} />;
+}

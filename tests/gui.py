@@ -275,6 +275,10 @@ def inside(app, world, shots):
             for one in App.nodes()))
     shot(shots, "1-folders")
 
+    place = str(world / "laptop/Documents")
+    wait("the end of a long path", lambda: any(
+        role == "description value" and (text == place or text.startswith(".../") and place.endswith(text[3:]))
+        or text == place for _, role, text, box, _ in App.nodes() if box[0] >= DETAILS))
     # Nobody clicked yet. A folder that sorts first must not slip under a click.
     archive = {**laptop.folder("Documents"), "id": "archive", "label": "Archive", "path": str(world / "archive")}
     laptop.request("POST", "config/folders", archive)

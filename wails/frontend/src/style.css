@@ -261,6 +261,7 @@ select { appearance: none; width: 100%; font: inherit; color: var(--text); backg
 .file:hover { background: var(--side); }
 .file > svg { color: var(--muted); }
 .file > .name { flex: 1; }
+.about .state { white-space: normal; overflow-wrap: anywhere; }
 .file > .state { max-width: 40%; overflow: hidden; text-overflow: ellipsis; }
 button.fold { padding: 0; background: none; color: var(--muted); display: inline-flex; }
 .local { flex: none; width: 40px; height: 22px; display: inline-grid; place-items: center; }

@@ -152,7 +152,7 @@ function Question({ name, of, close, run }) {
 function Everywhere({ state, close, openFolder, openDevice, showFile }) {
   const [query, setQuery] = useState('');
   const [at, setAt] = useState(0);
-  const { hits, waiting } = useFileSearch(query);
+  const { hits, waiting } = useFileSearch(query, state);
   const labels = Object.fromEntries(state.folders.map((one) => [one.id, one.label]));
   const some = query.trim() !== '';
   const list = [

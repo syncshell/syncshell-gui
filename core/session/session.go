@@ -61,6 +61,7 @@ type Session struct {
 	failure  string            // why that did not work
 	theme    *theme.Theme      // nil without Omarchy
 	settings settings
+	read     int                   // how often the names of files were read in the background
 	special  map[string]exceptions // folder: what is not in sync
 
 	indexing sync.Mutex
@@ -118,7 +119,7 @@ func (s *Session) update(change func(*State)) {
 	s.mu.Lock()
 	state := s.state
 	change(&state)
-	state.Revision, state.Version, state.Theme = s.state.Revision, s.Version, s.theme
+	state.Revision, state.Version, state.Theme, state.Names = s.state.Revision, s.Version, s.theme, s.read
 	state.TUI, state.WebUI = s.settings.TUI, s.settings.webUI(state.Connection.WebURL)
 	changed := !reflect.DeepEqual(state, s.state)
 	if changed {

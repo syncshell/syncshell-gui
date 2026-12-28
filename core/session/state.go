@@ -27,6 +27,7 @@ type Status struct {
 type State struct {
 	Revision   uint64     `json:"revision"`
 	Loading    bool       `json:"loading"` // lists other than folders and devices may still be empty
+	Names      int        `json:"names"`   // how often the names of files were read, for who asked before
 	Connection Connection `json:"connection"`
 	FirstStart FirstStart `json:"firstStart"`
 	Self       Self       `json:"self"`

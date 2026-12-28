@@ -17,8 +17,11 @@ const Dot = ({ local, sync, help }) => (
   </span>
 );
 
+// Changes when the names of files may have changed, or were read again.
+export const news = ({ names, folders, connection }) => `${names} ${connection.online} ${folders.map(({ size }) => size)}`;
+
 // Searches all files a moment after the last key.
-export function useFileSearch(text) {
+export function useFileSearch(text, state) {
   const [found, setFound] = useState({ hits: [], text: '' });
   useEffect(() => { ask('files.search').catch(() => {}); }, []); // starts reading the names
   useEffect(() => {
@@ -29,7 +32,7 @@ export function useFileSearch(text) {
       (error) => current && setFound({ hits: [], text, error: error.message }),
     ), 200);
     return () => { current = false; clearTimeout(timer); };
-  }, [text]);
+  }, [text, news(state)]);
   return { ...found, waiting: text.trim().length >= 2 && found.text !== text };
 }
 
@@ -47,7 +50,7 @@ export function FileTree({ state, tree, openFile, openFolder, openDevice }) {
   const { open, setOpen, chosen, setChosen, show, setShow } = tree;
   const [listings, setListings] = useState({}); // key -> what the core said
   const [query, setQuery] = useState('');
-  const { hits, waiting, error } = useFileSearch(query);
+  const { hits, waiting, error } = useFileSearch(query, state);
   const current = useRef();
 
   const load = (id, path) => ask('files.list', { id, path }).then(

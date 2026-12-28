@@ -3,6 +3,7 @@ import { X } from 'lucide-preact';
 import { useEffect, useState } from 'preact/hooks';
 
 import { ask } from './core.js';
+import { news } from './files.jsx';
 import { above, Button, IconButton, Path, problems, SearchField, State } from './parts.jsx';
 import { search } from './search.js';
 
@@ -59,25 +60,25 @@ export function Activity({ state, openFile }) {
   );
 }
 
-export function Conflicts({ setDialog, setNotice, openFile }) {
+export function Conflicts({ state, setDialog, openFile }) {
   const [list, setList] = useState(null);
   const [query, setQuery] = useState('');
-  const load = (question) => {
-    setList(null);
-    ask(question).then(setList, (failed) => { setList([]); setNotice(failed.message); });
-  };
-  useEffect(() => load('conflicts'), []);
+  const [failed, setFailed] = useState('');
+  const read = (question) => ask(question).then((all) => { setList(all); setFailed(''); }, ({ message }) => setFailed(message));
+  const load = (question) => { setList(null); read(question); };
+  useEffect(() => { read('conflicts'); }, [news(state)]);
   const shown = search(list ?? [], query, (one) => `${one.label} ${one.path}`);
   return (
     <main class="activity">
       <header>
         <h2>Conflicts</h2>
-        <Button disabled={!list} onClick={() => load('conflicts.recheck')}>Check Again</Button>
+        <Button disabled={!list && !failed} onClick={() => load('conflicts.recheck')}>Check Again</Button>
       </header>
       <div class="finder"><SearchField label="Search conflicts" value={query} set={setQuery} /></div>
       <p class="empty">Two devices changed the same file. Syncthing kept both: the newer one has the name, the other
         one lies beside it as a copy. Compare them, keep what you need and delete the rest in your file manager.</p>
-      {!list && <p class="empty">Looking through all files. This can take a while.</p>}
+      {failed && <p class="error" role="alert">{failed}</p>}
+      {!list && !failed && <p class="empty">Looking through all files. This can take a while.</p>}
       {list && shown.length === 0 && <p class="empty">{list.length ? 'No conflict like this.' : 'No conflicts.'}</p>}
       {shown.map((one) => (
         <article class="card calm" key={`${one.folder}\n${one.path}`}>

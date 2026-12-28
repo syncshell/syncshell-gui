@@ -110,12 +110,14 @@ func (s *Session) names(ctx context.Context, state State) *files.Index {
 		return s.index
 	}
 	old, all := s.sizes, time.Since(s.readAll) > indexAge // a new name alone changes no size
-	if time.Since(s.indexed) < indexPause || !all && maps.Equal(old, sizes) {
+	pause := indexPause - time.Since(s.indexed)
+	if pause > indexPause || !all && maps.Equal(old, sizes) { // it is being read, or there is nothing new
 		return s.index
 	}
 	s.indexed, s.sizes = time.Now().Add(time.Hour), sizes // one at a time
 	index := s.index
 	go func() {
+		time.Sleep(pause)
 		next := index.Update(context.WithoutCancel(ctx), folders, func(id string) bool {
 			size, known := old[id]
 			return all || !known || size != sizes[id]
@@ -129,6 +131,7 @@ func (s *Session) names(ctx context.Context, state State) *files.Index {
 		if all {
 			s.readAll = s.indexed
 		}
+		go s.update(func(*State) { s.read++ })
 	}()
 	return s.index
 }

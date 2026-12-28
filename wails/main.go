@@ -72,7 +72,7 @@ func main() {
 
 	var app *application.App
 	service := &Service{&session.Session{
-		ConfigPath: *config, ReadOnly: *readOnly,
+		ConfigPath: *config, ReadOnly: *readOnly, Version: version,
 		OnState: func(state session.State) { app.Event.Emit("state", state) },
 	}}
 	app = application.New(application.Options{

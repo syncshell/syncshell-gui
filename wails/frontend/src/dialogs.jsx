@@ -13,7 +13,7 @@ import { search } from './search.js';
 export function Dialogs({ dialog, close, ...props }) {
   if (!dialog) return null;
   const One = { problems: Problems, id: ShowID, logs: Logs, settings: Settings, advanced: Settings, keys: Keys,
-    search: Everywhere }[dialog.name] ?? Question;
+    search: Everywhere, about: About }[dialog.name] ?? Question;
   return <One key={dialog.name} name={dialog.name} of={dialog.of} close={close} {...props} />;
 }
 
@@ -58,6 +58,35 @@ function ShowID({ state, close }) {
       <p>Enter this ID on the other device, or scan it with the phone.</p>
       {picture && <img class="qr" src={`data:image/png;base64,${picture}`} alt="QR code of the ID" />}
       <p class="path">{id}</p>
+    </Dialog>
+  );
+}
+
+const family = [
+  ['This App', 'docs/desktop/', 'Folders, devices and files in one window.'],
+  ['TUI', 'docs/tui/', 'The same in your terminal, also over SSH.'],
+  ['Web UI', 'docs/web/', 'In your browser, served by Syncthing itself.'],
+  ['Plugins', 'docs/plugin/', 'Quick controls in the bar of your desktop.'],
+];
+
+function About({ state, close, setNotice }) {
+  const open = (path) => act('open-page', { path }).then(setNotice);
+  return (
+    <Dialog title="Documentation & About" close={close} actions={(
+      <>
+        <Button onClick={() => open('')}>Website</Button>
+        <Button kind="primary" onClick={() => open('docs/')}>Documentation</Button>
+      </>
+    )}>
+      <p>Syncthing keeps your folders the same on all your devices, without a cloud. Syncshell shows
+        what it is doing and brings its everyday controls within reach.</p>
+      <p>There is a Syncshell for each place you work in. All of them use the Syncthing you already have:</p>
+      <dl class="family">
+        {family.map(([name, path, text]) => (
+          <div key={name}><dt><Button kind="link" title="Open its documentation" onClick={() => open(path)}>{name}</Button></dt><dd>{text}</dd></div>
+        ))}
+      </dl>
+      <small>{state.version === 'dev' ? 'Development version' : `Version ${state.version}`}, MIT license.<br />An independent project, not part of Syncthing.</small>
     </Dialog>
   );
 }

@@ -285,8 +285,8 @@ function Menu({ setDialog, online }) {
     if (step) entries.at((entries.indexOf(document.activeElement) + step) % entries.length).focus();
     if (step || event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); }
   };
-  const entry = (label, name) => (
-    <button role="menuitem" disabled={!online} onClick={() => { setOpen(false); setDialog({ name }); }}>{label}</button>
+  const entry = (label, name, always) => (
+    <button role="menuitem" disabled={!online && !always} onClick={() => { setOpen(false); setDialog({ name }); }}>{label}</button>
   );
   return (
     <div class="holder" ref={box} onKeyDown={onKeyDown}>
@@ -301,6 +301,8 @@ function Menu({ setDialog, online }) {
           <hr />
           {entry('Restart', 'restart')}
           {entry('Shut Down', 'shutdown')}
+          <hr />
+          {entry('Documentation & About', 'about', true)}
         </div>
       )}
     </div>

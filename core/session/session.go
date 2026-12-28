@@ -44,6 +44,8 @@ type Session struct {
 	ConfigPath string
 	// ReadOnly refuses every change.
 	ReadOnly bool
+	// Version of the program, for its users.
+	Version string
 	// OnState receives every new state, one at a time.
 	OnState func(State)
 
@@ -121,6 +123,7 @@ func (s *Session) publish(state State, client *syncthing.Client) {
 	}
 	state.Revision, state.Theme = s.state.Revision, s.theme
 	state.TUI, state.WebUI = s.settings.TUI, s.settings.webUI(state.Connection.WebURL)
+	state.Version = s.Version
 	changed := !reflect.DeepEqual(state, s.state)
 	if changed {
 		state.Revision++

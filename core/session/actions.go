@@ -60,6 +60,8 @@ func (s *Session) Do(ctx context.Context, action string, raw json.RawMessage) er
 		return openBrowser(state.WebUI)
 	case "open-tui":
 		return openTUI(state.TUI, s.ConfigPath, state.Self.ID)
+	case "open-page":
+		return openPage(args.Path)
 	case "app.settings":
 		return s.saveSettings(ctx, args.Values)
 	}
@@ -299,6 +301,14 @@ func addDevice(ctx context.Context, client *syncthing.Client, state State, args 
 	}
 	device["deviceID"], device["name"] = id, cmp.Or(args.Name, shortID(id))
 	return client.Add(ctx, syncthing.Devices, device)
+}
+
+// openPage opens a page of our website, and nothing else.
+func openPage(name string) error {
+	if !slices.Contains([]string{"", "docs/", "docs/desktop/", "docs/tui/", "docs/web/", "docs/plugin/"}, name) {
+		return errors.New("There is no such page")
+	}
+	return openBrowser("https://syncshell.io/" + name)
 }
 
 func openBrowser(address string) error {

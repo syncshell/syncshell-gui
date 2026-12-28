@@ -44,6 +44,8 @@ type State struct {
 	// What "Open TUI" and "Open Web UI" open. Empty: the button is off.
 	TUI   string `json:"tui"`
 	WebUI string `json:"webUI"`
+	// Version of the program that shows all this.
+	Version string `json:"version"`
 }
 
 func emptyState() State {

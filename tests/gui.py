@@ -568,6 +568,14 @@ def inside(app, world, shots):
     wait("the list of keys", lambda: App.find("heading", "Keys"))
     keys("-k", "Escape")
 
+    App.click("button", "Menu")
+    App.click("menu item", "Documentation & About")
+    wait("about", lambda: App.find("heading", "Documentation & About") and App.says("Development version"))
+    for name, link in (("TUI", "docs/tui/"), ("Documentation", "docs/"), ("Website", "")):
+        App.click("button", name)
+        wait(f"{name} opens our website", lambda: (world / "opened").read_text().endswith(f"\nhttps://syncshell.io/{link}\n"))
+    keys("-k", "Escape")
+
     # The file tree, with a file of each kind.
     here = world / "laptop/Documents"
     (here / ".stignore").write_text("*.log\n")

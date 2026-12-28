@@ -1,5 +1,5 @@
 // The logo in the colors of the theme. A light runs through it while Down or
-// Up is above zero.
+// Up is above zero. Both drawings have the same outline, so nothing jumps.
 import scanner from './logo/scanner.svg?raw';
 import still from './logo/still.svg?raw';
 import word from './logo/word.svg?raw';

@@ -398,6 +398,17 @@ def inside(app, world, shots):
     pictures = wait("folder renamed", lambda: laptop.folder("Pictures"))
     assert {one["deviceID"] for one in pictures["devices"]} == {laptop.id, phone.id}, pictures
 
+    # A form that is saved without a change does not undo a rename made meanwhile.
+    App.click("button", "Edit", DETAILS)
+    wait("edit form again", lambda: App.find("heading", "Edit Pictures"))
+    laptop.request("PATCH", "config/folders/photos", {"label": "Theirs"})
+    wait("renamed elsewhere", lambda: App.find("heading", "Edit Theirs"))
+    App.click("button", "Save", DETAILS)
+    wait("form closed", lambda: App.find("heading", "Theirs", DETAILS))
+    wait("their name stays", lambda: laptop.folder("Theirs"))
+    laptop.request("PATCH", "config/folders/photos", {"label": "Pictures"})
+    wait("as before", lambda: App.find("heading", "Pictures", DETAILS))
+
     App.click("button", "Add")
     wait("add form", lambda: App.find("heading", "Add Folder"))
     time.sleep(0.4)
@@ -738,6 +749,8 @@ def inside(app, world, shots):
     App.click(menu, "Menu")
     App.click("menu item", "Settings")
     wait("settings", lambda: App.find("heading", "Settings"))
+    App.click("combo box", "Unit")
+    keys("-k", "End", "-k", "Return")
     App.click("page tab", "Connections")
     App.click("check box", "Relaying")
     App.click("page tab", "Access")
@@ -745,7 +758,26 @@ def inside(app, world, shots):
     keys("-d", "15", "ilse")
     App.click("button", "Save")
     wait("setting saved", lambda: laptop.get("config/options")["relaysEnabled"])
+    wait("unit saved", lambda: laptop.get("config/options")["minHomeDiskFree"]["unit"] == "TB")
     wait("text setting saved", lambda: laptop.get("config/gui")["user"] == "ilse")
+    # Numbers and lists as a person types them, letter by letter, and slower than
+    # the app gets news. Meanwhile somebody else changes the unit.
+    App.click(menu, "Menu")
+    App.click("menu item", "Settings")
+    App.click("entry", "Minimum free disk space")
+    laptop.request("PATCH", "config/options", {"minHomeDiskFree": {"value": 5, "unit": "GB"}})
+    replace("2.75")
+    wait("a decimal number stays as typed", lambda: App.holds("2.75"), 2)
+    App.click("page tab", "Connections")
+    App.click("entry", "Global discovery servers")
+    replace("default, https://127.0.0.1:2")
+    time.sleep(3.5)
+    keys("-d", "15", "2")
+    wait("so does a list", lambda: App.holds("default, https://127.0.0.1:22"), 2)
+    App.click("button", "Save")
+    wait("list saved", lambda: laptop.get("config/options")["globalAnnounceServers"] == ["default", "https://127.0.0.1:22"])
+    wait("number saved, and not the old unit", lambda: laptop.get("config/options")["minHomeDiskFree"] == {"value": 2.75, "unit": "GB"})
+
     # Syncthing takes the first part and refuses the second one: a password has at most 72 letters.
     App.click(menu, "Menu")
     App.click("menu item", "Settings")

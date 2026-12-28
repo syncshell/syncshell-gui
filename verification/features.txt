@@ -72,10 +72,9 @@ A settings and advanced | G1 G2 G3 G4
   sidebar.jsx menu advanced = advanced setting saved
   settings.jsx submit = setting saved; advanced setting saved
   settings.jsx Change set(target.checked) = setting saved
-  settings.jsx Change set(target.value) = gap: the unit of the free disk space
+  settings.jsx Change set(target.value) = unit saved
   settings.jsx Input set(target.value) = text setting saved
-  settings.jsx Input set(Number(target.value)) = advanced setting saved
-  settings.jsx Change { const list = target.value.split(',').map((one) => one.trim()).filter(Boolean); set(value.every((one) => typeof one === 'number') && value.length ? list.map(Number) : list); } = gap: lists are not typed yet
+  settings.jsx Input { setText(target.value); take(target.value); } = number saved, and not the old unit; list saved
   settings.jsx Change choose(target.value) = TestAnOwnWebUI
   settings.jsx set(one) = gap: it fills the field in, Save is the way that changes something
   call config.patch = TestSettingsAndLogs

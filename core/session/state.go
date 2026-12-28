@@ -106,6 +106,7 @@ type Request struct {
 	// that shares it with the device.
 	Known     bool   `json:"known"`
 	encrypted bool   // the device sends a folder that only it can read
+	expects   bool   // the device may only have it encrypted
 	address   string // of a device
 }
 
@@ -152,18 +153,19 @@ type Share struct {
 
 // Device is one row and its details.
 type Device struct {
-	ID       string  `json:"id"`
-	Name     string  `json:"name"`
-	Status   Status  `json:"status"`
-	Percent  int     `json:"percent"`
-	Paused   bool    `json:"paused"`
-	Need     string  `json:"need"`
-	LastSeen string  `json:"lastSeen"`
-	Address  string  `json:"address"`
-	Version  string  `json:"version"`
-	Down     string  `json:"down"`
-	Up       string  `json:"up"`
-	Shares   []Share `json:"shares"`
+	ID        string  `json:"id"`
+	Name      string  `json:"name"`
+	Status    Status  `json:"status"`
+	Percent   int     `json:"percent"`
+	Paused    bool    `json:"paused"`
+	Need      string  `json:"need"`
+	LastSeen  string  `json:"lastSeen"`
+	Address   string  `json:"address"`
+	Version   string  `json:"version"`
+	Down      string  `json:"down"`
+	Up        string  `json:"up"`
+	Shares    []Share `json:"shares"`
+	untrusted bool
 }
 
 // Transfer is one file being downloaded.

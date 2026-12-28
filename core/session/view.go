@@ -173,6 +173,7 @@ func (d *data) device(device syncthing.Device, now time.Time) Device {
 	connection := d.Connections.Connections[device.DeviceID]
 	view := Device{
 		ID: device.DeviceID, Name: d.deviceName(device.DeviceID), Paused: device.Paused, Shares: []Share{},
+		untrusted: device.Untrusted,
 	}
 	if !d.early {
 		view.LastSeen = ago(d.DeviceStats[device.DeviceID].LastSeen, now)
@@ -328,7 +329,7 @@ func (d *data) requests(now time.Time) []Request {
 			requests = append(requests, Request{
 				Key: "folder:" + deviceID + ":" + folderID, Kind: "folder",
 				DeviceID: deviceID, DeviceName: d.deviceName(deviceID),
-				FolderID: folderID, Label: label, Known: known, encrypted: offer.ReceiveEncrypted,
+				FolderID: folderID, Label: label, Known: known, encrypted: offer.ReceiveEncrypted, expects: offer.RemoteEncrypted,
 				Title:  d.deviceName(deviceID) + " wants to share \"" + label + "\"",
 				Detail: detail,
 			})

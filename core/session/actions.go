@@ -103,7 +103,7 @@ func run(ctx context.Context, client *syncthing.Client, state State, action stri
 	case "folder.add":
 		return addFolder(ctx, client, state, args)
 	case "folder.edit":
-		return editFolder(ctx, client, args)
+		return editFolder(ctx, client, state, args)
 	case "folder.pause":
 		return setPaused(ctx, client, syncthing.Folders, args.ID, args.Paused)
 	case "folders.pause":
@@ -233,6 +233,9 @@ func addFolder(ctx context.Context, client *syncthing.Client, state State, args 
 			delete(folder, "versioning")
 		}
 	}
+	if err := needsPassword(state, args, folder["type"] == "receiveencrypted"); err != nil {
+		return err
+	}
 	return client.Add(ctx, syncthing.Folders, folder)
 }
 
@@ -247,9 +250,12 @@ func place(path string) string {
 
 // editFolder adds and removes single devices, so that changes made elsewhere
 // in the meantime and the settings of other members survive.
-func editFolder(ctx context.Context, client *syncthing.Client, args Args) error {
+func editFolder(ctx context.Context, client *syncthing.Client, state State, args Args) error {
 	folder, err := client.Read(ctx, syncthing.Folders, args.ID)
 	if err != nil {
+		return err
+	}
+	if err := needsPassword(state, args, folder["type"] == "receiveencrypted"); err != nil {
 		return err
 	}
 	current, _ := folder["devices"].([]any)
@@ -258,6 +264,31 @@ func editFolder(ctx context.Context, client *syncthing.Client, args Args) error 
 		changes["label"] = args.Name
 	}
 	return client.Patch(ctx, syncthing.Folders, args.ID, changes)
+}
+
+// needsPassword refuses to share where only encrypted data may go, or arrives.
+// Syncthing would take it, and then drop the connection to that device again and
+// again, or quietly not share the folder.
+func needsPassword(state State, args Args, encrypted bool) error {
+	for _, id := range args.Share {
+		for _, request := range state.Requests {
+			if request.FolderID != args.ID || request.DeviceID != id {
+				continue
+			}
+			if request.expects && !encrypted {
+				return errors.New(request.DeviceName + " may only have this folder encrypted. Share it in the Web UI, which asks for the password")
+			}
+			if request.encrypted && !encrypted {
+				return errors.New(request.DeviceName + " sends this folder encrypted, but yours is not")
+			}
+		}
+		for _, device := range state.Devices {
+			if device.ID == id && device.untrusted && !encrypted {
+				return errors.New(device.Name + " is marked as untrusted. Share it in the Web UI, which asks for the password")
+			}
+		}
+	}
+	return nil
 }
 
 // members keeps the entries of all devices that stay.

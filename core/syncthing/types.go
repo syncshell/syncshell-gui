@@ -36,9 +36,10 @@ type FolderDevice struct {
 
 // Device is a configured peer.
 type Device struct {
-	DeviceID string `json:"deviceID"`
-	Name     string `json:"name"`
-	Paused   bool   `json:"paused"`
+	DeviceID  string `json:"deviceID"`
+	Name      string `json:"name"`
+	Paused    bool   `json:"paused"`
+	Untrusted bool   `json:"untrusted"`
 }
 
 // SystemStatus contains the daemon identity.
@@ -107,6 +108,7 @@ type FolderOffer struct {
 	Label            string    `json:"label"`
 	Time             time.Time `json:"time"`
 	ReceiveEncrypted bool      `json:"receiveEncrypted"` // the device keeps the password
+	RemoteEncrypted  bool      `json:"remoteEncrypted"`  // it may only have it encrypted
 }
 
 // Completion describes one peer's remaining work for a folder. RemoteState is

@@ -131,7 +131,8 @@ def other_states(world):
 
 
 def start(app, world, home):
-    environment = {**os.environ, "HOME": str(home), "XDG_CONFIG_HOME": str(home / "config"), "LC_ALL": "C.UTF-8", "TZ": "UTC"}
+    environment = {**os.environ, "HOME": str(home), "XDG_CONFIG_HOME": str(home / "config"), "LC_ALL": "C.UTF-8", "TZ": "UTC",
+                   "GSETTINGS_BACKEND": "keyfile"}
     process = subprocess.Popen([app, "-dist", DIST, "-world", world], env=environment)
     App.pid = process.pid
     return process
@@ -140,12 +141,13 @@ def start(app, world, home):
 def take(app, file, target, theme, size):
     world = json.loads(file.read_text())
     home = Path(os.environ["XDG_RUNTIME_DIR"]).parent / "home"
-    (home / "config/gtk-4.0").mkdir(parents=True)
     # A blinking cursor would make each picture a matter of luck.
-    (home / "config/gtk-4.0/settings.ini").write_text(
-        f"[Settings]\ngtk-cursor-blink=0\ngtk-enable-animations=0\ngtk-application-prefer-dark-theme={int(theme == 'dark')}\n")
-    if theme in ("light", "dark"):
-        world["state"]["theme"] = None
+    settings = home / "config/glib-2.0/settings/keyfile"
+    settings.parent.mkdir(parents=True)
+    settings.write_text("[org/gnome/desktop/interface]\ncursor-blink=false\nenable-animations=false\n")
+    if theme != "nord":  # without a theme, the page follows the desktop, which is light here
+        tokens = json.loads((HERE.parent / "design/tokens.json").read_text())
+        world["state"]["theme"] = {**tokens["dark"], "dark": True} if theme == "dark" else None
     gui.SCREEN = SIZES[size]
     subprocess.run(["swaymsg", "output HEADLESS-1 resolution {}x{}".format(*SIZES[size])], check=True, stdout=subprocess.DEVNULL)
     App.mouse = Mouse()

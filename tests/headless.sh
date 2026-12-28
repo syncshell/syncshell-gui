@@ -11,6 +11,8 @@ if [ -z "${PRIVATE_DESKTOP:-}" ]; then
   export PRIVATE_DESKTOP=1 XDG_RUNTIME_DIR=$1/run XDG_SESSION_TYPE=wayland
   # What the app remembers must not mix with that of the user.
   export XDG_DATA_HOME=$1/data XDG_CACHE_HOME=$1/cache
+  # Nor may its settings, such as dark or light, get in here.
+  export GSETTINGS_BACKEND=memory GDK_DEBUG=no-portals XDG_DESKTOP_PORTAL_DIR=$1/run
   # dbus-broker would start the accessibility registry through systemd, which
   # does not know this private bus.
   export ATSPI_DBUS_IMPLEMENTATION=dbus-daemon

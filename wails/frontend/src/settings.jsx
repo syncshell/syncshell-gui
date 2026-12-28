@@ -209,7 +209,7 @@ A Web UI that something else serves is opened by its address.`} /></div>
 function Typed({ value, take, ...rest }) {
   const [text, setText] = useState(null);
   return <input {...rest} value={text ?? value} onBlur={() => setText(null)}
-    onInput={({ target }) => { setText(target.value); take(target.value); }} />;
+    onInput={({ target }) => { setText(target.value); take(target.value, target.validity.valid); }} />;
 }
 
 // The kind of field follows from the value. was is the saved one.
@@ -226,7 +226,8 @@ function Setting({ of, value, was, set, edited }) {
           {of.type.map((one) => <option key={one}>{one}</option>)}
         </select>
       ) : typeof value === 'number' ? (
-        <Typed type="number" step="any" min={of.path && 0} required value={value} take={(text) => set(text === '' ? was : Number(text))} />
+        <Typed type="number" step={of.path && !of.inner ? 1 : 'any'} min={of.path && 0} required value={value}
+          take={(text, valid) => set(valid ? Number(text) : was)} />
       ) : Array.isArray(value) ? (
         <Typed value={value.join(', ')} spellcheck={false} take={(text) => {
           const list = text.split(of.path ? /[\s,]+/ : ',').map((one) => one.trim()).filter(Boolean); // addresses have no spaces

@@ -1,4 +1,4 @@
-<h1 align="center">Syncshell GUI</h1>
+<h1 align="center">Syncshell</h1>
 
 <p align="center">
   <a href="https://github.com/syncshell/syncshell-gui/actions/workflows/test.yml">
@@ -33,15 +33,16 @@
     ></a>
 </p>
 
-Syncshell GUI is a small desktop app for
+Syncshell is a small desktop app for
 [Syncthing](https://github.com/syncthing/syncthing). It shows folders, devices,
 files and their sync state, and handles requests and conflicts. It talks to the
 Syncthing that already runs on your computer. The app is in beta.
 
-It belongs to [Syncshell](https://github.com/syncshell/syncshell) and the
-[Syncshell family](https://syncshell.io), but does not need it: it runs on all
-major Linux platforms, macOS, and Windows as a single binary without
-dependencies. Only on Linux, it uses the web engine of the system, WebKitGTK.
+It belongs to the [Syncshell family](https://syncshell.io), like the
+[plugin for Linux shells](https://github.com/syncshell/syncshell), but does not
+need it: it runs on all major Linux platforms, macOS, and Windows as a single
+binary without dependencies. Only on Linux, it uses the web engine of the
+system, WebKitGTK.
 
 <table>
   <tr>

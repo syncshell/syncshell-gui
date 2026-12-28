@@ -83,7 +83,7 @@ func main() {
 		Linux:    application.LinuxOptions{ApplicationID: "io.syncshell.desktop.wails"},
 	})
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title: "Syncshell GUI", Width: 1080, Height: 680, MinWidth: 860, MinHeight: 480,
+		Title: "Syncshell", Width: 1080, Height: 680, MinWidth: 860, MinHeight: 480,
 		URL: "/",
 	})
 	if err := app.Run(); err != nil {

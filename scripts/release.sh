@@ -20,7 +20,7 @@ build windows amd64 "" " -H windowsgui" windows-x86_64.exe
 cp LICENSE "$out/"
 # Everything that is built in, with its license.
 {
-  printf 'Syncshell GUI is licensed under the MIT license. It contains the following.\n'
+  printf 'Syncshell is licensed under the MIT license. It contains the following.\n'
   printf '\n==== Go standard library\n\n' && cat "$(go env GOROOT)/LICENSE"
   CGO_ENABLED=0 GOOS=linux go list -deps -tags production,purego \
     -f '{{with .Module}}{{if .Version}}{{.Path}} {{.Version}} {{.Dir}}{{end}}{{end}}' ./wails | LC_ALL=C sort -u |

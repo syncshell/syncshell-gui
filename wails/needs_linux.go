@@ -26,7 +26,7 @@ func init() {
 			text = "Install WebKitGTK 6 first: omarchy pkg add webkitgtk-6.0"
 		}
 		fmt.Fprintln(os.Stderr, "syncshell-gui: "+text)
-		_ = exec.Command("notify-send", "Syncshell GUI cannot start", text).Run()
+		_ = exec.Command("notify-send", "Syncshell cannot start", text).Run()
 		os.Exit(3)
 	}
 }

@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Syncshell GUI
+Name=Syncshell
 GenericName=File Synchronization
 Comment=Syncthing's folders, devices and files in one window
 Exec=syncshell-gui

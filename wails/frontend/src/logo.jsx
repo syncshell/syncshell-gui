@@ -5,8 +5,10 @@ import scanner from './logo/scanner.svg?raw';
 import still from './logo/still.svg?raw';
 import word from './logo/word.svg?raw';
 
-const themed = (svg) => ({ __html: svg.replaceAll('#f2eded', 'var(--text)').replaceAll('#0891d1', 'var(--accent)') });
-const pictures = { scanner: themed(scanner), still: themed(still), word: themed(word) };
+const pictures = {
+  scanner: { __html: scanner }, still: { __html: still },
+  word: { __html: word.replaceAll('#f2eded', 'var(--text)').replaceAll('#0891d1', 'var(--accent)') },
+};
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 

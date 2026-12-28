@@ -7,10 +7,10 @@
 }
 body { margin: 0; user-select: none; cursor: default; }
 h1, h2, h3, p, dl, dd { margin: 0; }
-.logo { display: flex; align-items: center; gap: 8px; padding: 2px 10px 12px; }
+.logo { display: flex; align-items: center; gap: 6px; padding: 0 6px 8px; --sync-accent: var(--accent); --syncshell-accent: var(--accent); }
 .logo span { display: flex; }
-.logo svg { width: 32px; height: 32px; }
-.logo svg .m > * { animation-timing-function: step-end; } /* 10 pictures a second, not 60 */
+.logo svg { width: 40px; height: 40px; } /* what the moving one is drawn for */
+.logo .sync-scanner-small > * { animation-timing-function: step-end; } /* 10 pictures a second, not 60 */
 .logo .word svg { width: auto; height: 27px; }
 h2 { font-size: var(--large); overflow-wrap: anywhere; }
 h3 { font-size: var(--normal); margin: 22px 0 6px; font-weight: 600; } /* never smaller than what is below it */

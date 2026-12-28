@@ -34,7 +34,7 @@ SLOT = 1 / 60  # the screen refreshes 60 times a second
 
 # Where things are in a window of 1200 x 760. "area" leaves out numbers that
 # change by themselves, "open" shows the details of a folder with each click.
-OURS = {"area": (190, 0, 1010, 760), "open": [(330, 85), (330, 140)], "list": (330, 420)}
+OURS = {"area": (190, 0, 1010, 760), "open": [(380, 145), (380, 202)], "list": (330, 420)}
 APPS = {
     "rune": OURS,
     "wails": OURS,

@@ -132,7 +132,7 @@ def one_start(build, program, directory, idle):
         recorder.sleep(0.25)
         asked = [stamp for stamp, name in requests(directory) if "system/connections" not in name and "events?" not in name]
         last = max([begin, *asked[-1:], *(stamp for stamp, _ in recorder.frames[-1:])])
-        if len(asked) > 8 and time.monotonic() - last > 1.5:
+        if len(asked) > 8 and recorder.frames and time.monotonic() - last > 1.5:
             break
     used, frames = cpu(app.pid), list(recorder.frames)
     asked = requests(directory)
@@ -179,6 +179,15 @@ def sent(build, program, directory, idle):
 
 
 def inside(program, temporary, builds):
+    try:
+        return compare(program, temporary, builds)
+    finally:  # whatever is left would keep the output open
+        for one in multiprocessing.active_children():
+            one.terminate()
+        subprocess.run(["pkill", "-f", str(temporary) + "/[0-9s]"])
+
+
+def compare(program, temporary, builds):
     results = [[] for _ in builds]
     for number in range(STARTS):
         for index, build in list(enumerate(builds))[:: 1 if number % 2 else -1]:

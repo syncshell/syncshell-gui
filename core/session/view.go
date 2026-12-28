@@ -310,7 +310,7 @@ func (d *data) requests(now time.Time) []Request {
 	for id, offer := range d.PendingDevices {
 		name := cmp.Or(offer.Name, shortID(id))
 		requests = append(requests, Request{
-			Key: "device:" + id, Kind: "device", DeviceID: id, DeviceName: name,
+			Key: "device:" + id, Kind: "device", DeviceID: id, DeviceName: name, address: offer.Address,
 			Title:  name + " wants to connect",
 			Detail: "Device " + shortID(id) + " at " + offer.Address + ", " + ago(offer.Time, now),
 		})

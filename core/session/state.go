@@ -106,6 +106,7 @@ type Request struct {
 	// that shares it with the device.
 	Known     bool `json:"known"`
 	encrypted bool // the device sends a folder that only it can read
+	address   string // of a device
 }
 
 // Folder is one row and its details.

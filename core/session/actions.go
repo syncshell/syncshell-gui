@@ -158,7 +158,7 @@ func run(ctx context.Context, client *syncthing.Client, state State, action stri
 	case "request.dismiss":
 		return client.DismissPending(ctx, args.DeviceID, args.ID)
 	case "request.ignore":
-		if err := ignore(ctx, client, args); err != nil {
+		if err := ignore(ctx, client, state, args); err != nil {
 			return err
 		}
 		return client.DismissPending(ctx, args.DeviceID, args.ID)
@@ -173,10 +173,16 @@ func setPaused(ctx context.Context, client *syncthing.Client, kind syncthing.Kin
 }
 
 // ignore puts an offer on the list of those that Syncthing no longer reports.
-func ignore(ctx context.Context, client *syncthing.Client, args Args) error {
+func ignore(ctx context.Context, client *syncthing.Client, state State, args Args) error {
 	now := time.Now().Format(time.RFC3339)
 	if args.ID == "" {
-		return client.IgnoreDevice(ctx, map[string]any{"deviceID": args.DeviceID, "name": args.Name, "time": now})
+		address := "" // for the list of ignored devices in the Web UI
+		for _, request := range state.Requests {
+			if request.Kind == "device" && request.DeviceID == args.DeviceID {
+				address = request.address
+			}
+		}
+		return client.IgnoreDevice(ctx, map[string]any{"deviceID": args.DeviceID, "name": args.Name, "address": address, "time": now})
 	}
 	device, err := client.Read(ctx, syncthing.Devices, args.DeviceID)
 	if err != nil {
@@ -222,6 +228,7 @@ func addFolder(ctx context.Context, client *syncthing.Client, state State, args 
 			// The same as in the Web UI. As a plain folder, it would break the
 			// connection to that device for all other folders, too.
 			folder["type"], folder["ignorePerms"], folder["fsWatcherEnabled"] = "receiveencrypted", true, false
+			folder["blockIndexing"], folder["rescanIntervalS"] = false, 24*60*60
 			delete(folder, "versioning")
 		}
 	}

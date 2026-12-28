@@ -180,7 +180,10 @@ function WhichWebUI({ of, own, value, set, theme, setTheme, setWrong }) {
   useEffect(() => { ask('webuis').then(setAll, () => {}); }, []);
   const choose = (next) => {
     setElsewhere(next === '');
-    if (next === '') return set(value === own ? '' : value);
+    if (next === '') {
+      setTheme(undefined); // the one chosen before that is not wanted any more
+      return set(value === own ? '' : value);
+    }
     set(own);
     setTheme(next);
   };

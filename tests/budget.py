@@ -10,7 +10,7 @@ Counts are the same on a busy computer. The budget fails if one got worse.
 Times are only a hint. The app runs on an invisible desktop, against a stand-in
 for Syncthing that never changes.
 
-FOLDERS=100 STARTS=10 LATE=0ms IDLE=20 (seconds) JSON=file
+FOLDERS=100 STARTS=10 LATE=0ms IDLE=30 (seconds) JSON=file
 """
 
 import json
@@ -28,13 +28,13 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 FOLDERS, STARTS = int(os.environ.get("FOLDERS", 100)), int(os.environ.get("STARTS", 10))
-LATE, IDLE = os.environ.get("LATE", "0ms"), float(os.environ.get("IDLE", 20))
+LATE, IDLE = os.environ.get("LATE", "0ms"), float(os.environ.get("IDLE", 30))
 SCREEN = (1200, 760)
 # In the window, left, top, right, bottom:
 FIRST, NAMES = (205, 112, 330, 132), (205, 100, 330, 740)  # of the list of folders
 # How much worse a count may get: requests and pictures not at all.
-SLACK = {"requests to first name": 0, "requests to complete": 0, "requests idle": 1, "states sent": 1, "KB sent": 1.05,
-         "states sent idle": 1, "pictures to complete": 2, "pictures idle": 2, "CPU s to complete": 1.25, "CPU s idle": 1.5,
+SLACK = {"requests to first name": 0, "requests to complete": 0, "requests idle": 2, "states sent": 0, "KB sent": 1.05,
+         "states sent idle": 1, "pictures to complete": 0, "pictures idle": 2, "CPU s to complete": 1.25, "CPU s idle": 1.5,
          "memory MB": 1.1, "processes": 0}
 
 
@@ -145,6 +145,7 @@ def one_start(build, program, directory, idle):
         "processes": len(family(app.pid)), "memory MB": round(memory(app.pid)),
     }
     if idle:
+        recorder.sleep(5)  # the scroll bar fades out, once
         recorder.frames.clear()
         before, asked = cpu(app.pid), len(requests(directory))
         recorder.sleep(idle)
@@ -205,6 +206,11 @@ def inside(program, temporary, builds):
             if middle[1] > most:
                 worse.append(name)
                 mark = "  WORSE"
+        elif len(middle) == 2 and name.endswith(" ms"):
+            # The best half of the starts, because a busy computer only ever adds.
+            best = [statistics.mean(sorted(table[name])[: (len(table[name]) + 1) // 2]) for table in tables]
+            if best[1] > best[0] + 25:
+                mark = f"  slower? by {best[1] - best[0]:.0f}"
         print(f"{name:26}" + "".join(cells) + mark)
     print("the budget is broken: " + ", ".join(worse) if worse else "the budget holds" if len(builds) == 2 else "")
     return bool(worse)

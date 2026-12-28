@@ -5,13 +5,10 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 
 import { ask } from './core.js';
 import { Divider } from './divider.jsx';
-import { above, baseName, Button, Lines, onPress, SearchField, State } from './parts.jsx';
+import { above, baseName, Button, folderOf, Lines, onPress, SearchField, State } from './parts.jsx';
 
 const keyOf = (id, path) => `${id}\n${path}`;
 const join = (path, name) => [path, name].filter(Boolean).join('/');
-
-// The slash says that no file is meant, whatever is there by now.
-const folderOf = (path, dir) => (dir ? path && `${path}/` : above(path));
 
 // The color says whether it is in sync, the shape what is on this device.
 const Dot = ({ local, sync, help }) => (

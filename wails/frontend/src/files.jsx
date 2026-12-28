@@ -62,11 +62,11 @@ export function FileTree({ state, tree, openFile, openFolder, openDevice }) {
   const toggle = (row) => (open.has(keyOf(row.id, row.path)) ? fold : unfold)(row.id, row.path);
 
   // Opens all directories above a file and chooses it.
-  const reveal = async (id, path) => {
+  const reveal = async (id, path, dir = !path) => {
     setQuery('');
     await unfold(id, '');
     for (let at = path.indexOf('/'); at > 0; at = path.indexOf('/', at + 1)) await unfold(id, path.slice(0, at));
-    setChosen({ id, path, dir: !path });
+    setChosen({ id, path, dir });
     if (!path) setTimeout(() => current.current?.scrollIntoView({ block: 'start' })); // to see what is in it
   };
   useEffect(() => {
@@ -235,7 +235,7 @@ function FileDetails({ chosen, row, state, openFile, openFolder, openDevice, rev
         <h2 class="name" title={title}>{title}</h2>
         {!dir && <Button onClick={() => openFile(id, path)}>Open</Button>}
         <Button onClick={() => openFile(id, dir ? path : above(path))}>Open Folder</Button>
-        {inSearch && <Button onClick={() => reveal(id, path)}>Show in Tree</Button>}
+        {inSearch && <Button onClick={() => reveal(id, path, dir)}>Show in Tree</Button>}
         {!path && <Button onClick={() => openFolder(id)}>Details</Button>}
       </header>
       <p class="empty">{join(folder?.label ?? id, dir ? path : above(path))}</p>

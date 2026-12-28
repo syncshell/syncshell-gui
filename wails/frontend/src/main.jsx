@@ -120,7 +120,7 @@ function App() {
       const turn = { PageDown: 1, PageUp: -1 }[event.key];
       if (turn && !inRows) { // the file tree has its own
         event.preventDefault();
-        return document.querySelector('main').scrollBy(0, turn * innerHeight * 0.8);
+        return document.querySelector('main')?.scrollBy(0, turn * innerHeight * 0.8);
       }
       // Only for the list, its search, or while nothing has the focus. On a
       // button, an arrow must not put another folder under it or close a form.

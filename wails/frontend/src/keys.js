@@ -44,7 +44,7 @@ export function arrow(event) {
   if (target.matches?.('.log, .body')) return down && target.scrollBy(0, down);
   const from = document.activeElement;
   if (!from || from === document.body) {
-    if (!enter()) down && document.querySelector('main').scrollBy(0, down);
+    if (!enter()) down && document.querySelector('main')?.scrollBy(0, down);
     else if (document.activeElement.matches('.tree')) press(document.activeElement, key);
     return;
   }

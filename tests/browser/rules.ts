@@ -70,7 +70,7 @@ const never = (seconds: number, verdict: () => boolean | null) => {
 
 // A rule that cannot see Syncthing would always be content.
 export const rulesCanSee = eventually(() => listed() === true).within(60, 'seconds');
-export const nothingRawOnTheScreen = always(() => !/\bundefined\b|\bNaN\b|\[object |Invalid Date|\bInfinity\b/.test(page.current.all));
+export const nothingRawOnTheScreen = always(() => !/\bundefined\b|\bNaN\b|\[object |Invalid Date|\bInfinity\b|TypeError|Cannot read prop|is not (a function|defined|iterable)/.test(page.current.all));
 export const G7_theListShowsWhatSyncthingHas = never(1.5, listed);
 export const G7_loadingEnds = never(25, () => (/^Loading$/m.test(page.current.all) ? false : page.current.lists ? true : null));
 export const G8_theConnectionComesBack = never(20, () => !page.current.offline);

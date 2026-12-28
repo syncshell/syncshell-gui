@@ -407,7 +407,11 @@ def inside(app, world, shots):
     replace("Own")
     App.click("check box", "attic")
     App.click("button", "Add", DETAILS)
+    App.mouse.button(1)  # a double click
+    App.mouse.button(0)
     own = wait("folder added", lambda: laptop.folder("Own"))
+    time.sleep(1)
+    assert [one["label"] for one in laptop.get("config/folders")].count("Own") == 1, "a double click added it twice"
     assert own["path"] == str(world / "laptop/home/Own"), own
     kept = Path(own["path"]) / "kept.txt"
     wait("folder created", kept.parent.exists)
@@ -436,6 +440,11 @@ def inside(app, world, shots):
     wait("Up goes back", lambda: App.find("heading", "Documents", DETAILS))
     keys("-k", "End")
     wait("End goes to the last row", lambda: App.find("heading", "Pictures", DETAILS))
+    laptop.request("POST", "config/folders", archive)
+    wait("another row above", lambda: App.find("list item", "Archive"))
+    wait("the row keeps the focus", lambda: App.focus().startswith("Pictures"), 2)
+    laptop.request("DELETE", "config/folders/archive")
+    wait("the other row is gone", lambda: not App.find("list item", "Archive"))
     for close in (True, False):
         x, y, width, height = App.find("list item", "Pictures")
         App.mouse.move(x + 60, y + height // 2)

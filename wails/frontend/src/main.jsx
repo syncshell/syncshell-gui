@@ -93,7 +93,8 @@ function App() {
   const openFile = (id, path) => ask('files.open', { id, path }).catch((failed) => setNotice(failed.message));
 
   useKeys({
-    back, forward,
+    back: () => !dialog && back?.(),
+    forward: () => !dialog && forward?.(),
     step: (by) => !dialog && open(pages.at((pages.indexOf(page) + by) % pages.length)),
     search: () => {
       const field = document.querySelector(dialog ? 'dialog .search input' : 'main .search input, .list .search input');

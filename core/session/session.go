@@ -285,9 +285,18 @@ func (d *data) load(ctx context.Context, client *syncthing.Client, publish func(
 	if err != nil {
 		return err
 	}
+	var shown time.Time
+	pause := loadPause
+	step := func() {
+		if time.Since(shown) > pause {
+			publish()
+			shown, pause = time.Now(), 2*pause
+		}
+	}
 	if d.System.MyID == "" {
 		d.Base, d.early = base, true
 		publish()
+		shown = time.Now()
 		if d.changes, err = client.RecentChanges(ctx, changeLimit); err != nil {
 			return err
 		}
@@ -313,14 +322,7 @@ func (d *data) load(ctx context.Context, client *syncthing.Client, publish func(
 			}
 		}
 	}
-	publish()
-	shown, pause := time.Now(), loadPause
-	step := func() {
-		if time.Since(shown) > pause {
-			publish()
-			shown, pause = time.Now(), 2*pause
-		}
-	}
+	step()
 
 	// A failed read only leaves its value unknown until the next load. One after
 	// the other: Syncthing answers in about a millisecond, but a connection that

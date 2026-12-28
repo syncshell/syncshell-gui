@@ -716,7 +716,17 @@ def inside(app, world, shots):
     App.click("button", "Show in Tree")
     wait("the search is left", lambda: App.find("tree item", "note.txt"))
     assert App.find("heading", "sub")
-    assert not any(role == "button" and name == "Open" for _, role, name, _, _ in App.nodes()), "a directory is no file"
+    opens = lambda: any(role == "button" and name == "Open" for _, role, name, _, _ in App.nodes())
+    assert not opens(), "a directory is no file"
+    shutil.rmtree(here / "sub")
+    (here / "sub").write_text("now it is one")
+    laptop.request("POST", "db/scan?folder=documents")
+    wait("a file took its place", opens)
+    App.click("entry", "Search all files")
+    keys("nothing like it")
+    wait("nothing found", lambda: App.says("No file has a name like this"))
+    assert opens(), "it still is one while the search hides it"
+    keys("-k", "Escape")
 
     page(5)
     App.click("button", "Rename Back")
@@ -899,12 +909,13 @@ def inside(app, world, shots):
     App.click("page tab", "Connections")
     App.click("entry", "Outgoing limit")
     replace("3.5")
+    laptop.request("PATCH", "config/options", {"maxSendKbps": 4242})  # somebody else, meanwhile
     App.click("page tab", "General")
     App.click("check box", "Open the Web UI when Syncthing starts")
     old = laptop.get("config/options")
     App.click("button", "Save")
     wait("the other setting saved, too", lambda: laptop.get("config/options")["startBrowser"] != old["startBrowser"])
-    assert laptop.get("config/options")["maxSendKbps"] == old["maxSendKbps"], "half a KiB"
+    assert laptop.get("config/options")["maxSendKbps"] == 4242, "what cannot be saved undid the change of somebody else"
 
     # Syncthing takes the first part and refuses the second one: a password has at most 72 letters.
     App.click(menu, "Menu")

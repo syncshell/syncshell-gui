@@ -36,6 +36,7 @@ export function FolderForm({ form, state, online, save, close }) {
   const folder = state.folders.find(({ id }) => id === form.id);
   const offer = form.request;
   const [name, setName] = useState(folder?.label ?? offer?.label ?? '');
+  const [was] = useState(name); // somebody else may rename it meanwhile
   const [path, setPath] = useState(null); // null: follows the name
   const before = folder?.shares.map(({ id }) => id) ?? (offer ? [offer.deviceID] : []);
   // Only what the user set, so it holds even if the sharing changes meanwhile.
@@ -47,7 +48,7 @@ export function FolderForm({ form, state, online, save, close }) {
 
   const submit = () => (folder
     ? save('folder.edit', {
-      id: folder.id, name,
+      id: folder.id, name: name === was ? '' : name,
       share: chosen(true), unshare: chosen(false),
     })
     : save('folder.add', {

@@ -92,9 +92,6 @@ func main() {
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title: "Syncshell", Width: 1080, Height: 680, MinWidth: 860, MinHeight: 480,
 		URL: "/", BackgroundColour: background,
-		// Lists and texts do not need the graphics card, and waking it up takes
-		// longer than drawing the first picture.
-		Linux: application.LinuxWindow{WebviewGpuPolicy: application.WebviewGpuPolicyNever},
 	})
 	if err := app.Run(); err != nil {
 		log.Fatal(err)

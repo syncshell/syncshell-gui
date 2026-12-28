@@ -5,6 +5,7 @@ import tokens from '../../../design/tokens.json';
 import { act, ask, follow } from './core.js';
 import { Dialogs } from './dialogs.jsx';
 import { FileTree, useTree } from './files.jsx';
+import { speak, t } from './i18n.js';
 import { arrow, useKeys } from './keys.js';
 import { Details, List } from './lists.jsx';
 import { Activity, Conflicts, Notifications, Toasts } from './pages.jsx';
@@ -54,6 +55,10 @@ function App() {
     for (const [name, value] of Object.entries(theme)) style.setProperty(`--${name}`, value);
     style.colorScheme = theme.dark ? 'dark' : 'light';
   }, [JSON.stringify(theme)]);
+
+  const [spoken, setSpoken] = useState(null);
+  const wanted = state && [state.language, state.systemLanguages].join();
+  useEffect(() => { if (state) speak(state.language, state.systemLanguages).then(() => setSpoken(wanted)); }, [wanted]);
 
   const open = (name, ids = selected) => { visit(name, ids); setForm(null); setNotice(''); };
   useEffect(() => setNotice(''), [form]); // an error goes with its form
@@ -148,7 +153,7 @@ function App() {
     return () => removeEventListener('keydown', onKey);
   });
 
-  if (!state) return null;
+  if (!state || spoken === null) return null;
   const online = state.connection.online;
   const first = state.firstStart;
   // Runs an action and returns whether it worked.
@@ -186,8 +191,8 @@ function App() {
         )}
       {(notice || (!online && !first.text)) && (
         <footer class="notice" role="alert">
-          <p>{notice || offlineText(state)}</p>
-          {notice && <Button onClick={() => setNotice('')}>Close</Button>}
+          <p>{t(notice) || offlineText(state)}</p>
+          {notice && <Button onClick={() => setNotice('')}>{t('Close')}</Button>}
         </footer>
       )}
       <Toasts state={state} page={page} open={() => open('Notifications')} />
@@ -199,19 +204,19 @@ function App() {
 
 const FirstStart = ({ first, run }) => (
   <main class="first">
-    <h2>{first.text}</h2>
-    <p>{first.detail}</p>
+    <h2>{t(first.text)}</h2>
+    <p>{t(first.detail)}</p>
     {first.installed && (
       <Button kind="primary" disabled={first.starting} onClick={() => run('start-syncthing')}>
-        Start Syncthing
+        {t('Start Syncthing')}
       </Button>
     )}
   </main>
 );
 
 const offlineText = ({ connection, self }) => {
-  if (!connection.error) return 'Connecting to Syncthing';
-  return `${connection.error}. ${self.id ? 'This is the last known state; trying' : 'Trying'} again.`;
+  if (!connection.error) return t('Connecting to Syncthing');
+  return t(self.id ? '{error}. This is the last known state; trying again.' : '{error}. Trying again.', { error: connection.error });
 };
 
 render(<App />, document.body);

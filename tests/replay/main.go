@@ -11,11 +11,14 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"net/http"
+	"net/url"
 	"os"
 	"sync"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"github.com/syncshell/syncshell-gui/core/session"
 )
@@ -23,6 +26,33 @@ import (
 // What moves by itself would make each picture a matter of luck.
 const still = "*, *::before, *::after, ::backdrop { animation: none !important; transition: none !important; " +
 	"caret-color: transparent !important; scrollbar-width: none !important; }"
+
+// look reports what a picture shows only to somebody who reads the language: text
+// that is cut off, and text that nobody has translated.
+const look = `setInterval(() => {
+  const told = window.told ??= new Set();
+  const tell = (what, text) => {
+    const line = what + ' | ' + text.trim().slice(0, 150);
+    if (!told.has(line)) { told.add(line); fetch('/look?' + encodeURIComponent(line)); }
+  };
+  const mine = (one) => [...one.childNodes].filter(({ nodeType }) => nodeType === 3).map(({ data }) => data).join(' ').trim();
+  for (const one of document.body.querySelectorAll('*')) {
+    const text = mine(one);
+    for (const said of [text, one.title, one.placeholder, one.ariaLabel]) {
+      if (/[a-z]{3}/i.test(said ?? '')) tell('latin', said);
+    }
+    if (!text || !one.getClientRects().length || one.closest('.log, .route, .place, .tip')) continue;
+    const box = one.getBoundingClientRect(), at = getComputedStyle(one);
+    if (box.width < 2 || at.display === 'inline') continue;
+    if (one.scrollWidth > one.clientWidth + 1) tell('cut in ' + (one.className || one.localName), text);
+    if (box.right > innerWidth + 1 || box.left < -1) tell('outside ' + (one.className || one.localName), text);
+  }
+  for (const one of document.querySelectorAll('button, .actions, .rates > *, .this')) {
+    const box = one.parentElement.getBoundingClientRect(), own = one.getBoundingClientRect();
+    if (own.width > 1 && (own.right > box.right + 2 || own.left < box.left - 2)) tell('wider than what it is in, ' + one.className, one.innerText);
+    if (one.matches('button') && one.innerText && own.height > 44 && !one.closest('.rows, .results, .toasts, .shares')) tell('two lines', one.innerText);
+  }
+}, 150)`
 
 // World is everything the page can learn. Asks has the answers by question.
 type World struct {
@@ -106,6 +136,7 @@ func main() {
 	dist := flag.String("dist", "wails/frontend/dist", "the built page")
 	config := flag.String("config", "", "record from the Syncthing of this config.xml")
 	file := flag.String("world", "world.json", "the recording")
+	looks := flag.Bool("look", false, "print what is cut off or not translated")
 	flag.Parse()
 	service := &Service{record: *file, world: World{Asks: map[string]json.RawMessage{}}}
 	var app *application.App
@@ -121,15 +152,26 @@ func main() {
 			log.Fatal(err)
 		}
 	}
+	page := application.BundledAssetFileServer(os.DirFS(*dist))
 	app = application.New(application.Options{
 		Name:     "Syncshell",
 		Services: []application.Service{application.NewService(service)},
-		Assets:   application.AssetOptions{Handler: application.BundledAssetFileServer(os.DirFS(*dist))},
-		Linux:    application.LinuxOptions{ApplicationID: "io.syncshell.desktop.replay"},
+		Assets: application.AssetOptions{Handler: http.HandlerFunc(func(answer http.ResponseWriter, request *http.Request) {
+			if request.URL.Path == "/look" {
+				line, _ := url.QueryUnescape(request.URL.RawQuery)
+				fmt.Printf("look %q\n", line)
+				return
+			}
+			page.ServeHTTP(answer, request)
+		})},
+		Linux: application.LinuxOptions{ApplicationID: "io.syncshell.desktop.replay"},
 	})
-	app.Window.NewWithOptions(application.WebviewWindowOptions{
+	window := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title: "Syncshell", Width: 1080, Height: 680, MinWidth: 860, MinHeight: 480, URL: "/", CSS: still,
 	})
+	if *looks {
+		window.OnWindowEvent(events.Common.WindowRuntimeReady, func(*application.WindowEvent) { window.ExecJS(look) })
+	}
 	if service.real != nil {
 		go func() {
 			for range time.Tick(time.Second) {

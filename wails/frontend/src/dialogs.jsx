@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 
 import { act, ask } from './core.js';
 import { searching, useFileSearch } from './files.jsx';
+import { t } from './i18n.js';
 import { help } from './keys.js';
 import { above, baseName, Button, Dialog, ID, Path, problems, SearchField } from './parts.jsx';
 import { questions } from './questions.js';
@@ -21,26 +22,26 @@ export function Dialogs({ dialog, close, ...props }) {
 function Problems({ state, close, openFolder }) {
   const folders = problems(state);
   return (
-    <Dialog title="Needs Attention" close={close} wide>
-      {folders.length === 0 && <p class="empty">All is well again.</p>}
+    <Dialog title={t('Needs Attention')} close={close} wide>
+      {folders.length === 0 && <p class="empty">{t('All is well again.')}</p>}
       {folders.map((folder) => {
         // Many files often fail for one reason, which then names each file.
         const reasons = Map.groupBy(folder.errors, ({ path, error }) => error.replace(` ${folder.path}/${path}`, ''));
         return (
           <section class="problem" key={folder.id}>
             <header>
-              <strong>{folder.label}</strong><span class="error">{folder.status.text}</span>
-              <Button onClick={() => { close(); openFolder(folder.id); }}>Go to Folder</Button>
+              <strong>{folder.label}</strong><span class="error">{t(folder.status.text)}</span>
+              <Button onClick={() => { close(); openFolder(folder.id); }}>{t('Go to Folder')}</Button>
             </header>
             <small><Path path={folder.path} /></small>
-            {folder.error && <p class="error">{folder.error}</p>}
+            {folder.error && <p class="error">{t(folder.error)}</p>}
             {[...reasons].map(([reason, files]) => (
               <div key={reason}>
                 <p class="error">{reason}</p>
                 <ul>{files.map(({ path }) => <li key={path}>{path}</li>)}</ul>
               </div>
             ))}
-            {folder.failed > folder.errors.length && <p>And {folder.failed - folder.errors.length} more.</p>}
+            {folder.failed > folder.errors.length && <p>{t('And {n} more.', { n: folder.failed - folder.errors.length })}</p>}
           </section>
         );
       })}
@@ -53,9 +54,9 @@ function ShowID({ state, close }) {
   useEffect(() => { ask('qr').then(setPicture, () => {}); }, []);
   const { id, name } = state.self;
   return (
-    <Dialog title={`ID of ${name}`} close={close}>
-      <p>Enter this ID on the other device, or scan it with the phone.</p>
-      {picture && <img class="qr" src={`data:image/png;base64,${picture}`} alt="QR code of the ID" />}
+    <Dialog title={t('ID of {name}', { name })} close={close}>
+      <p>{t('Enter this ID on the other device, or scan it with the phone.')}</p>
+      {picture && <img class="qr" src={`data:image/png;base64,${picture}`} alt={t('QR code of the ID')} />}
       <ID id={id} />
     </Dialog>
   );
@@ -71,29 +72,28 @@ const family = [
 function About({ state, close, setNotice }) {
   const open = (path) => act('open-page', { path }).then(setNotice);
   return (
-    <Dialog title="Documentation & About" close={close} actions={(
+    <Dialog title={t('Documentation & About')} close={close} actions={(
       <>
-        <Button onClick={() => open('')}>Website</Button>
-        <Button onClick={() => open('docs/')}>Documentation</Button>
-        <Button title="docs.syncthing.net" onClick={() => act('open-docs').then(setNotice)}>Syncthing Docs</Button>
+        <Button onClick={() => open('')}>{t('Website')}</Button>
+        <Button onClick={() => open('docs/')}>{t('Documentation')}</Button>
+        <Button title="docs.syncthing.net" onClick={() => act('open-docs').then(setNotice)}>{t('Syncthing Docs')}</Button>
       </>
     )}>
-      <p>Syncthing keeps your folders the same on all your devices, without a cloud. Syncshell shows
-        what it is doing and brings its everyday controls within reach.</p>
-      <p>There is a Syncshell for each place you work in. All of them use the Syncthing you already have:</p>
+      <p>{t('Syncthing keeps your folders the same on all your devices, without a cloud. Syncshell shows what it is doing and brings its everyday controls within reach.')}</p>
+      <p>{t('There is a Syncshell for each place you work in. All of them use the Syncthing you already have:')}</p>
       <dl class="family">
         {family.map(([name, path, text]) => (
-          <div key={name}><dt><Button kind="link" title="Open its documentation" onClick={() => open(path)}>{name}</Button></dt><dd>{text}</dd></div>
+          <div key={name}><dt><Button kind="link" title={t('Open its documentation')} onClick={() => open(path)}>{t(name)}</Button></dt><dd>{t(text)}</dd></div>
         ))}
       </dl>
-      <small>{state.version === 'dev' ? 'Development version' : `Version ${state.version}`}, MIT license.<br />An independent project, not part of Syncthing.</small>
+      <small>{state.version === 'dev' ? t('Development version, MIT license.') : t('Version {version}, MIT license.', { version: state.version })}<br />{t('An independent project, not part of Syncthing.')}</small>
     </Dialog>
   );
 }
 
 const Keys = ({ close }) => (
-  <Dialog title="Keybindings" close={close} wide>
-    <dl class="keys">{help.map(([keys, text]) => <div key={keys}><dt>{keys}</dt><dd>{text}</dd></div>)}</dl>
+  <Dialog title={t('Keybindings')} close={close} wide>
+    <dl class="keys">{help.map(([keys, text]) => <div key={keys}><dt>{t(keys)}</dt><dd>{t(text)}</dd></div>)}</dl>
   </Dialog>
 );
 
@@ -119,8 +119,8 @@ function Logs({ close }) {
   // Follows the end unless the user scrolled up.
   useEffect(() => { if (atEnd.current) box.current.scrollTop = box.current.scrollHeight; }, [lines]);
   return (
-    <Dialog title="Logs" close={close} wide>
-      {error && <p class="error">{error}</p>}
+    <Dialog title={t('Logs')} close={close} wide>
+      {error && <p class="error">{t(error)}</p>}
       <pre class="log" ref={box} tabIndex={0} onScroll={({ target }) => {
         atEnd.current = target.scrollHeight - target.scrollTop - target.clientHeight < 20;
       }}>
@@ -137,8 +137,8 @@ function Question({ name, of, close, run }) {
   return (
     <Dialog title={title} close={close} field actions={(
       <>
-        <Button kind="half" autofocus onClick={close}>{safe}</Button>
-        <Button kind="half act" onClick={() => { close(); run(...does); }}>{action}</Button>
+        <Button kind="half" autofocus onClick={close}>{t(safe)}</Button>
+        <Button kind="half act" onClick={() => { close(); run(...does); }}>{t(action)}</Button>
       </>
     )}>
       {text.map((one) => <p key={one}>{one}</p>)}
@@ -157,7 +157,7 @@ function Everywhere({ state, close, openFolder, openDevice, showFile }) {
     ...search(some ? state.folders : [], query, (one) => one.label).slice(0, 8)
       .map((one) => ({ key: `f${one.id}`, icon: Folder, name: one.label, more: one.path, go: () => openFolder(one.id) })),
     ...search(some ? [state.self, ...state.devices] : [], query, (one) => one.name).slice(0, 5)
-      .map((one) => ({ key: `d${one.id}`, icon: Laptop, name: one.name, more: 'Device', go: () => openDevice(one.id) })),
+      .map((one) => ({ key: `d${one.id}`, icon: Laptop, name: one.name, more: t('Device'), go: () => openDevice(one.id) })),
     ...hits.slice(0, 50).map((one) => ({
       key: `${one.folder}\n${one.path}`, icon: File, name: baseName(one.path),
       more: `${labels[one.folder]}/${above(one.path)}`, go: () => showFile(one.folder, one.path),
@@ -174,19 +174,19 @@ function Everywhere({ state, close, openFolder, openDevice, showFile }) {
     event.preventDefault();
   };
   return (
-    <Dialog title="Search" close={close} wide field>
-      <SearchField label="Files, folders and devices" value={query} first onKeyDown={onKeyDown}
+    <Dialog title={t('Search')} close={close} wide field>
+      <SearchField label={t('Files, folders and devices')} value={query} first onKeyDown={onKeyDown}
         set={(text) => { setQuery(text); setAt(''); }} />
-      <div class="results" role="listbox" aria-label="Results">
+      <div class="results" role="listbox" aria-label={t('Results')}>
         {list.map(({ icon: Icon, ...one }, index) => (
           <button key={one.key} class="result" role="option" tabIndex={-1} aria-selected={index === chosen} onClick={() => go(one)}
             ref={index === chosen ? (element) => element?.scrollIntoView({ block: 'nearest' }) : null}>
             <Icon size={16} /><span class="name">{one.name}</span><small class="name"><Path path={one.more} /></small>
           </button>
         ))}
-        {waiting && <p class="empty">{searching}</p>}
-        {error && <p class="error">{error}</p>}
-        {some && !waiting && !error && list.length === 0 && <p class="empty">Nothing like this.</p>}
+        {waiting && <p class="empty">{t(searching)}</p>}
+        {error && <p class="error">{t(error)}</p>}
+        {some && !waiting && !error && list.length === 0 && <p class="empty">{t('Nothing like this.')}</p>}
       </div>
     </Dialog>
   );

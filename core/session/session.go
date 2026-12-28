@@ -121,6 +121,7 @@ func (s *Session) update(change func(*State)) {
 	change(&state)
 	state.Revision, state.Version, state.Theme, state.Names = s.state.Revision, s.Version, s.theme, s.read
 	state.TUI, state.WebUI = s.settings.TUI, s.settings.webUI(state.Connection.WebURL)
+	state.Language, state.SystemLanguages = s.settings.Language, systemLanguages()
 	changed := !reflect.DeepEqual(state, s.state)
 	if changed {
 		state.Revision++

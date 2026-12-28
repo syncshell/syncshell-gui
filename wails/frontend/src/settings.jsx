@@ -4,12 +4,14 @@ import { ExternalLink } from 'lucide-preact';
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
 
 import { act, ask } from './core.js';
+import { checked, languages, rich, t } from './i18n.js';
 import notes from './notes.json';
 import { Button, Dialog, IconButton, InfoTip } from './parts.jsx';
 
 const field = (path, label, type) => ({ path, label, type });
 const settings = {
   General: [
+    field('app.language', 'Language', ['', ...Object.keys(languages)]),
     field('options.minHomeDiskFree.value', 'Minimum free disk space'),
     field('options.minHomeDiskFree.unit', 'Unit', ['%', 'kB', 'MB', 'GB', 'TB']),
     field('options.startBrowser', 'Open the Web UI when Syncthing starts'),
@@ -27,22 +29,21 @@ const settings = {
   ],
   // These two are of this app: what its buttons open.
   'Web UI': [{ ...field('app.webUI', 'Address of the Web UI'), empty: 'Type address of Web UI' }],
-  TUI: [{ ...field('app.tui', 'Command to open a TUI'), normal: 'syncshell-tui',
-    other: 'a path to a custom binary', empty: 'Type path to TUI' }],
+  TUI: [{ ...field('app.tui', 'Command to open a TUI'), normal: 'syncshell-tui', empty: 'Type path to TUI' }],
 };
 
 // Where the settings of one part are, for the user.
-const places = { options: 'General, Connections', gui: 'Access', app: 'Web UI, TUI' };
+const places = { options: ['General', 'Connections'], gui: ['Access'], app: ['General', 'Web UI', 'TUI'] };
 
 // Every part of the configuration that can be changed on its own.
 const partsOf = (config) => ({
-  options: { label: 'Options', at: config.options },
+  options: { label: t('Options'), at: config.options },
   gui: { label: 'Web UI', at: config.gui },
   ldap: { label: 'LDAP', at: config.ldap },
-  ...Object.fromEntries(config.folders.map((one) => [`folders/${encodeURIComponent(one.id)}`, { label: `Folder: ${one.label || one.id}`, at: one }])),
-  ...Object.fromEntries(config.devices.map((one) => [`devices/${one.deviceID}`, { label: `Device: ${one.name || one.deviceID.slice(0, 7)}`, at: one }])),
-  'defaults/folder': { label: 'New folders', at: config.defaults.folder },
-  'defaults/device': { label: 'New devices', at: config.defaults.device },
+  ...Object.fromEntries(config.folders.map((one) => [`folders/${encodeURIComponent(one.id)}`, { label: t('Folder: {name}', { name: one.label || one.id }), at: one }])),
+  ...Object.fromEntries(config.devices.map((one) => [`devices/${one.deviceID}`, { label: t('Device: {name}', { name: one.name || one.deviceID.slice(0, 7) }), at: one }])),
+  'defaults/folder': { label: t('New folders'), at: config.defaults.folder },
+  'defaults/device': { label: t('New devices'), at: config.defaults.device },
 });
 
 const spaced = (key) => key.replace(/([a-z])([A-Z])|([A-Z])([A-Z][a-z])/g, '$1$3 $2$4').toLowerCase().replace(/^./, (letter) => letter.toUpperCase());
@@ -56,7 +57,7 @@ export function Settings({ name, state, close, setNotice }) {
   const [error, setError] = useState('');
   const [wrong, setWrong] = useState(''); // why the one field that is checked does not work
   useEffect(() => { ask('config').then(setConfig, (failed) => setError(failed.message)); }, []);
-  const parts = config ? { ...partsOf(config), ...(!advanced && { app: { at: { tui: state.tui, webUI: state.webUI } } }) } : {};
+  const parts = config ? { ...partsOf(config), ...(!advanced && { app: { at: { language: state.language, tui: state.tui, webUI: state.webUI } } }) } : {};
   const fields = !config ? [] : advanced
     ? Object.keys(parts[tab].at).filter((key) => simple(parts[tab].at[key]) && key !== 'id' && key !== 'deviceID').sort().map((key) => ({ part: tab, key, label: spaced(key) }))
     : settings[tab].map((one) => {
@@ -94,7 +95,7 @@ export function Settings({ name, state, close, setNotice }) {
     if (phase.current !== 'open') return;
     phase.current = 'saving';
     setError('');
-    const name = (id) => (advanced ? parts[id].label : places[id]);
+    const name = (id) => (advanced ? parts[id].label : places[id].map((one) => t(one)).join(', '));
     const done = [];
     // Those of this app come first, because they can be refused, and the web
     // access last, because Syncthing restarts it then.
@@ -103,7 +104,7 @@ export function Settings({ name, state, close, setNotice }) {
     for (const [id, values] of all.sort(([a], [b]) => (order[a] ?? 0) - (order[b] ?? 0))) {
       const failed = await (id === 'app' ? act('app.settings', { values }) : act('config.patch', { id, values }));
       if (failed) {
-        const text = done.length ? `Saved: ${done.join(', ')}. Not saved: ${all.slice(done.length).map(([one]) => name(one)).join(', ')}. ${failed}` : failed;
+        const text = done.length ? `${t('Saved: {parts}. Not saved: {others}.', { parts: done.join(', '), others: all.slice(done.length).map(([one]) => name(one)).join(', ') })} ${t(failed)}` : failed;
         if (phase.current === 'left') return setNotice(text);
         phase.current = 'open';
         return setError(text);
@@ -115,26 +116,27 @@ export function Settings({ name, state, close, setNotice }) {
   const count = Object.values(changed).reduce((sum, values) => sum + Object.keys(values).length, 0);
 
   return (
-    <Dialog title={advanced ? 'Advanced' : 'Settings'} close={close} wide actions={(
+    <Dialog title={t(advanced ? 'Advanced' : 'Settings')} close={close} wide actions={(
       <>
-        <Button onClick={close}>Cancel</Button>
-        <Button type="submit" kind="primary" form="settings" disabled={count === 0 || !!wrong}>Save</Button>
-        {error && <p class="error" role="alert">{error}</p>}
+        <Button onClick={close}>{t('Cancel')}</Button>
+        <Button type="submit" kind="primary" form="settings" disabled={count === 0 || !!wrong}>{t('Save')}</Button>
+        {error && <p class="error" role="alert">{t(error)}</p>}
       </>
     )}>
-      {!config && !error && <p class="empty">Reading</p>}
+      {!config && !error && <p class="empty">{t('Reading')}</p>}
       {config && (advanced ? (
         <>
-          <p class="warning">Wrong values here can stop syncing. All of them are explained in
-            the <Button kind="link" title="docs.syncthing.net" onClick={() => act('open-docs', { id: 'options' })}>Syncthing documentation</Button>.</p>
-          <select aria-label="Part" value={tab} onChange={({ target }) => leave(target.value, target)}>
+          <p class="warning">{rich('Wrong values here can stop syncing. All of them are explained in the <a>Syncthing documentation</a>.', {
+            a: (text) => <Button kind="link" title="docs.syncthing.net" onClick={() => act('open-docs', { id: 'options' })}>{text}</Button>,
+          })}</p>
+          <select aria-label={t('Part')} value={tab} onChange={({ target }) => leave(target.value, target)}>
             {Object.entries(parts).map(([key, { label }]) => <option key={key} value={key}>{label}</option>)}
           </select>
         </>
       ) : (
         <div class="tabs" role="tablist">
           {Object.keys(settings).map((one) => (
-            <button key={one} role="tab" aria-selected={one === tab} onClick={() => leave(one)}>{one}</button>
+            <button key={one} role="tab" aria-selected={one === tab} onClick={() => leave(one)}>{t(one)}</button>
           ))}
         </div>
       ))}
@@ -143,7 +145,7 @@ export function Settings({ name, state, close, setNotice }) {
           <WhichWebUI key="webUI" of={one} own={state.connection.webURL} value={read(one)} set={(value) => write(one, value)}
             theme={read({ part: 'gui', key: 'theme' })} setTheme={(value) => write({ part: 'gui', key: 'theme' }, value)}
             setWrong={setWrong} />
-        )) : fields.map((one) => (one.part === 'app' ? (
+        )) : fields.map((one) => (one.part === 'app' && !one.type ? (
           <Opens key={one.key} of={one} value={read(one)} set={(value) => write(one, value)} setWrong={setWrong} />
         ) : (
           <Setting key={`${one.part}.${one.key}.${one.inner}`} of={one} value={read(one)} was={saved(one)} set={(value) => write(one, value)}
@@ -169,14 +171,14 @@ function Opens({ of, value, set, setWrong }) {
   const others = of.normal ? result.found.filter((one) => one && one !== value) : [];
   return (
     <div class="field">
-      <label for="opens">{of.label}</label>
-      <input id="opens" value={value} placeholder={of.empty} spellcheck={false} autocapitalize="off"
+      <label for="opens">{t(of.label)}</label>
+      <input id="opens" value={value} placeholder={t(of.empty)} spellcheck={false} autocapitalize="off"
         aria-invalid={!!result.error} aria-describedby="opens-hint" onInput={({ target }) => set(target.value)} />
-      {of.normal && <small id="opens-hint">Default: {of.normal}. Replace it with {of.other}.</small>}
-      {result.error && <p class="error" role="alert">{result.error}</p>}
-      {!value.trim() && <p class="warning">Without it, the button is off.</p>}
+      {of.normal && <small id="opens-hint">{t('Default: {name}. Replace it with a path to a custom binary.', { name: of.normal })}</small>}
+      {result.error && <p class="error" role="alert">{t(result.error)}</p>}
+      {!value.trim() && <p class="warning">{t('Without it, the button is off.')}</p>}
       {others.length > 0 && (
-        <p class="found">Found here: {others.map((one) => <Button key={one} onClick={() => set(one)}>{one}</Button>)}</p>
+        <p class="found">{t('Found here:')}{others.map((one) => <Button key={one} onClick={() => set(one)}>{one}</Button>)}</p>
       )}
     </div>
   );
@@ -200,17 +202,18 @@ function WhichWebUI({ of, own, value, set, theme, setTheme, setWrong }) {
   return (
     <>
       <div class="field">
-        <div class="labeled"><label for="which">Web UI to open</label><InfoTip text={`Syncthing serves one Web UI at ${own}. The choice counts for every browser.
-
-Your own one: put it into a directory of its own in ${all.directory || 'the GUI override directory of Syncthing'}, with an index.html, and restart Syncthing. Then it is in this list.
-
-A Web UI that something else serves is opened by its address.`} /></div>
+        <div class="labeled"><label for="which">{t('Web UI to open')}</label><InfoTip text={[
+          t('Syncthing serves one Web UI at {address}. The choice counts for every browser.', { address: own }),
+          t('Your own one: put it into a directory of its own in {path}, with an index.html, and restart Syncthing. Then it is in this list.',
+            { path: all.directory || t('the GUI override directory of Syncthing') }),
+          t('A Web UI that something else serves is opened by its address.'),
+        ].join('\n\n')} /></div>
         <select id="which" value={elsewhere ? '' : theme} onChange={({ target }) => choose(target.value)}>
           {!all.known.some((one) => one.theme === theme) && <option value={theme}>{theme}</option>}
-          {all.known.map((one) => <option key={one.theme} value={one.theme}>{one.label}</option>)}
-          <option value="">Another one, by its address</option>
+          {all.known.map((one) => <option key={one.theme} value={one.theme}>{t(one.label)}</option>)}
+          <option value="">{t('Another one, by its address')}</option>
         </select>
-        {!elsewhere && <small>Served by your Syncthing at {own}</small>}
+        {!elsewhere && <small>{t('Served by your Syncthing at {address}', { address: own })}</small>}
       </div>
       {elsewhere && <Opens of={of} value={value} set={set} setWrong={setWrong} />}
     </>
@@ -240,8 +243,8 @@ function Note({ of }) {
   const name = `${part}.${of.key}`;
   return (
     <>
-      {notes[name] && of.inner !== 'unit' && <InfoTip text={notes[name]} />}
-      {!of.path && <IconButton icon={ExternalLink} kind="icon tiny" label={`${of.label} in the Syncthing documentation`}
+      {notes[name] && of.inner !== 'unit' && <InfoTip text={t(notes[name])} />}
+      {!of.path && <IconButton icon={ExternalLink} kind="icon tiny" label={t('{name} in the Syncthing documentation', { name: t(of.label) })}
         onClick={() => act('open-docs', { id: name.toLowerCase() })} />}
     </>
   );
@@ -254,17 +257,17 @@ function Setting({ of, value, was, set, edited }) {
   if (typeof value === 'boolean') {
     return (
       <div class="labeled">
-        <label class="check"><input type="checkbox" checked={value} onChange={({ target }) => set(target.checked)} />{of.label}</label>
+        <label class="check"><input type="checkbox" checked={value} onChange={({ target }) => set(target.checked)} />{t(of.label)}</label>
         <Note of={of} />
       </div>
     );
   }
   return (
     <div class="field">
-      <div class="labeled"><label for={id}>{of.label}</label><Note of={of} /></div>
+      <div class="labeled"><label for={id}>{t(of.label)}</label><Note of={of} /></div>
       {of.type ? (
         <select id={id} value={value} onChange={({ target }) => set(target.value)}>
-          {of.type.map((one) => <option key={one}>{one}</option>)}
+          {of.type.map((one) => <option key={one} value={one}>{of.key === 'language' ? languages[one] ?? t('As in the system') : one}</option>)}
         </select>
       ) : typeof value === 'number' ? (
         <Typed id={id} type="number" step={of.path && !of.inner ? 1 : 'any'} min={of.path && 0} required value={value}
@@ -275,9 +278,14 @@ function Setting({ of, value, was, set, edited }) {
           set(was.length && was.every((one) => typeof one === 'number') ? list.map(Number) : list);
         }} />
       ) : secret ? (
-        <input id={id} type="password" autocomplete="off" value={edited ? value : ''} placeholder={value ? 'Set. Type to replace it' : 'Not set'}
+        <input id={id} type="password" autocomplete="off" value={edited ? value : ''} placeholder={t(value ? 'Set. Type to replace it' : 'Not set')}
           onInput={({ target }) => set(target.value || undefined)} />
       ) : <input id={id} value={value} spellcheck={false} onInput={({ target }) => set(target.value)} />}
+      {of.key === 'language' && !checked() && (
+        <small>{rich('Translated by a machine. <a>Report a mistake</a>', {
+          a: (text) => <Button kind="link" onClick={() => act('open-page', { path: 'issues' })}>{text}</Button>,
+        })}</small>
+      )}
     </div>
   );
 }

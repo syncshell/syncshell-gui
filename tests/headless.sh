@@ -16,6 +16,7 @@ if [ -z "${PRIVATE_DESKTOP:-}" ]; then
   # dbus-broker would start the accessibility registry through systemd, which
   # does not know this private bus.
   export ATSPI_DBUS_IMPLEMENTATION=dbus-daemon
+  export LC_ALL=C.UTF-8 # the tests read English
   export WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 XDG_CURRENT_DESKTOP=sway
   exec dbus-run-session -- "$0" "$@" 2> >(grep -vE "dbus-daemon|portal|^$" >&2)
 fi

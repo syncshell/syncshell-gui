@@ -5,7 +5,7 @@
 same each time, and a difference comes from the page.
 
 usage: pictures.py record <replay> <world.json>
-       pictures.py take <replay> <world.json> <new directory>
+       pictures.py take <replay> <world.json> <new directory> [language]
        pictures.py compare <directory> <directory>
 The fixture has to lie beside the replay program.
 """
@@ -27,6 +27,28 @@ from gui import App, Mouse, keys, wait  # noqa: E402
 DIST = HERE.parent / "wails/frontend/dist"
 SIZES = {"normal": (1200, 760), "small": (860, 480)}  # small is as small as the window gets
 THEMES = ("light", "dark", "nord")
+LEFTWARD = ("ar", "ur")  # everything is mirrored
+
+
+def speak(language):
+    """The steps name everything in English, so this looks it up."""
+    texts = json.loads((HERE.parent / f"wails/frontend/src/languages/{language}.json").read_text())
+
+    def said(name):
+        key = name if name in texts else next((one for one in texts if one.startswith(name)), None) if name not in ("", "Web UI", "TUI") else None
+        return texts[key] if key and isinstance(texts[key], str) else name
+
+    find = App.find.__func__
+
+    def translated(cls, role, name, left=0, enabled=None):
+        box = find(cls, role, said(name), 0 if language in LEFTWARD else left, enabled)
+        return box if not left or language not in LEFTWARD or box and box[0] + box[2] <= gui.SCREEN[0] - left else None
+
+    App.find = classmethod(translated)
+    look = App.look.__func__  # without the marks that set names apart
+    unmarked = str.maketrans("", "", "\u2066\u2067\u2068\u2069")
+    App.look = classmethod(lambda cls: (lambda found, whole: ([(d, role, name.translate(unmarked), *rest) for d, role, name, *rest in found], whole))(*look(cls)))
+    App.says = classmethod(lambda cls, words: True)  # only what has a name counts
 
 
 def menu(name):
@@ -39,7 +61,7 @@ def escape():
     time.sleep(0.2)
 
 
-def steps(shot):
+def steps(shot, unfold="Right"):
     """Everything there is to see, one after the other."""
     wait("the page", lambda: App.find("button", "Menu"))
     gui.page(6)
@@ -66,7 +88,7 @@ def steps(shot):
     escape()
     gui.page(1)
     App.click("tree item", "Documents")
-    keys("-k", "Right")
+    keys("-k", unfold)
     shot("directory")
     for file, name in (("Letter.odt", "file"), ("New idea.md", "missing-file"), ("debug.log", "ignored-file")):
         App.click("tree item", file)
@@ -98,7 +120,7 @@ def steps(shot):
         App.click("page tab", tab)
         shot("settings-" + tab.lower().replace(" ", "-"))
     escape()
-    for entry, name in (("Advanced", "advanced"), ("Show ID", "id"), ("Logs", "logs"), ("Keys", "keys"), ("Restart", "restart"),
+    for entry, name in (("Advanced", "advanced"), ("Show ID", "id"), ("Logs", "logs"), ("Keybindings", "keys"), ("Restart", "restart"),
                         ("Shut Down", "shut-down"), ("Documentation & About", "about")):
         menu(entry)
         shot(name)
@@ -120,7 +142,7 @@ def other_states(world):
     connection = world["state"]["connection"]
     first = {"text": "Syncthing isn't running on this computer yet.", "installed": True, "starting": False,
              "detail": "Syncthing syncs your folders in the background. Syncshell shows and controls it."}
-    offline = {"online": False, "error": "Syncthing does not answer. Trying again.", "status": {"text": "Not Connected", "role": "muted"}}
+    offline = {"online": False, "error": "Syncthing does not answer", "status": {"text": "Not Connected", "role": "muted"}}
     return {
         "offline": {**world["state"], "connection": {**connection, **offline}},
         "empty": {**empty, "connection": {**connection, "status": {"text": "Up to Date", "role": "success"}}},
@@ -131,15 +153,18 @@ def other_states(world):
     }
 
 
-def start(app, world, home):
+def start(app, world, home, look):
     environment = {**os.environ, "HOME": str(home), "XDG_CONFIG_HOME": str(home / "config"), "LC_ALL": "C.UTF-8", "TZ": "UTC"}
-    process = subprocess.Popen([app, "-dist", DIST, "-world", world], env=environment)
+    process = subprocess.Popen([app, "-dist", DIST, "-world", world, *(["-look"] if look else [])], env=environment)
     App.pid = process.pid
     return process
 
 
-def take(app, file, target, theme, size):
+def take(app, file, target, theme, size, language=None):
     world = json.loads(file.read_text())
+    world["state"]["language"] = language or "en"
+    if language:
+        speak(language)
     home = Path(os.environ["XDG_RUNTIME_DIR"]).parent / "home"
     home.mkdir()
     if theme != "nord":  # without a theme, the page follows the desktop, which is light here
@@ -169,13 +194,13 @@ def take(app, file, target, theme, size):
 
     used = home / "world.json"
     used.write_text(json.dumps(world))
-    process = start(app, used, home)
-    steps(shot)
+    process = start(app, used, home, language)
+    steps(shot, "Left" if language in LEFTWARD else "Right")
     process.terminate()
     process.wait(5)
     for name, state in other_states(world).items():
         used.write_text(json.dumps({**world, "state": state}))
-        process = start(app, used, home)
+        process = start(app, used, home, language)
         wait(name, lambda: App.find("button", "Menu"))
         gui.page(4 if name == "moving" else 2)
         shot(name)
@@ -257,8 +282,10 @@ def main():
         else:
             target = Path(sys.argv[4]).resolve()
             target.mkdir(parents=True)
+            language = sys.argv[5:]
             for size in SIZES:  # three at a time
-                runs = [private(["take", app, file, target, theme, size], temporary / f"{theme}-{size}") for theme in THEMES]
+                runs = [private(["take", app, file, target, theme, size, *language], temporary / f"{theme}-{size}")
+                        for theme in (["dark"] if language else THEMES)]
                 code |= max(run.wait() for run in runs)
     finally:
         shutil.rmtree(temporary, ignore_errors=True)

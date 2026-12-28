@@ -78,17 +78,17 @@ export function Tips() {
   }, [tip]);
 
   if (!tip) return null;
-  // "Name:" and then "Keys: what they do" become a heading and two columns.
+  // A name and then "Keys: what they do" become a heading and two columns.
   const [head, ...rest] = tip.text.split('\n');
-  const keys = rest.length > 0 && head.endsWith(':') && rest.every((line) => /^[^:]*[Cc]lick[^:]*: /.test(line));
+  const keys = head.endsWith(':\t');
   return (
     <div class="tip" popover="manual" ref={box} aria-hidden="true">
       {!keys ? <Lines text={tip.text} /> : (
         <>
           <strong>{head}</strong>
           {rest.map((line) => {
-            const at = line.indexOf(': ') + 1;
-            return <p key={line}><span>{line.slice(0, at)}</span><span>{line.slice(at)}</span></p>;
+            const at = line.search(/[:：]/) + 1;
+            return <p key={line}><span>{line.slice(0, at)}</span><span>{line.slice(at).trim()}</span></p>;
           })}
         </>
       )}

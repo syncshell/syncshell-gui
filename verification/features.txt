@@ -122,6 +122,7 @@ B open other programs | G2
   call open-tui = TestOpenTUI
   call open-page = TUI opens our website
   dialogs.jsx act('open-docs').then(setNotice) = and those of Syncthing
+  settings.jsx act('open-page', { path: 'issues' }) = where mistakes are reported
   settings.jsx act('open-docs', { id: 'options' }) = all options in the documentation
   settings.jsx act('open-docs', { id: name.toLowerCase() }) = one option in the documentation
   call open-docs = one option in the documentation

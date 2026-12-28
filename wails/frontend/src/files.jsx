@@ -5,14 +5,15 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 
 import { ask } from './core.js';
 import { Divider } from './divider.jsx';
-import { above, baseName, Button, Lines, onPress, SearchField, State } from './parts.jsx';
+import { leftward, rich, t } from './i18n.js';
+import { above, baseName, Button, Lines, onPress, SearchField, State, told } from './parts.jsx';
 
 const keyOf = (id, path) => `${id}\n${path}`;
 const join = (path, name) => [path, name].filter(Boolean).join('/');
 
 // The color says whether it is in sync, the shape what is on this device.
 const Dot = ({ local, sync, help }) => (
-  <span class="local" title={help}>
+  <span class="local" title={told(help)}>
     <i class={`dot ${sync} ${local === 'yes' ? 'full' : local === 'old' ? 'half' : ''}`} />
   </span>
 );
@@ -93,8 +94,8 @@ export function FileTree({ state, tree, openFile, openFolder, openDevice }) {
   const rows = [];
   const add = (id, path, depth) => {
     const listing = listings[keyOf(id, path)];
-    if (!listing) return rows.push({ key: `${id} ${path} wait`, depth, note: 'Reading' });
-    if (listing.note) rows.push({ key: `${id} ${path} note`, depth, note: listing.note });
+    if (!listing) return rows.push({ key: `${id} ${path} wait`, depth, note: t('Reading') });
+    if (listing.note) rows.push({ key: `${id} ${path} note`, depth, note: t(listing.note) });
     for (const entry of listing.entries) {
       const file = join(path, entry.name);
       const moving = state.transfers.find((one) => one.path === file && one.folderID === id);
@@ -103,7 +104,7 @@ export function FileTree({ state, tree, openFile, openFolder, openDevice }) {
       rows.push(row);
       if (row.dir && open.has(row.key)) add(id, row.path, depth + 1);
     }
-    if (listing.more > 0) rows.push({ key: `${id} ${path} more`, depth, note: `${listing.more} more are not shown. Search finds them.` });
+    if (listing.more > 0) rows.push({ key: `${id} ${path} more`, depth, note: t('{n} more are not shown. Search finds them.', { n: listing.more }) });
   };
   if (query.trim().length >= 2) {
     const labels = Object.fromEntries(state.folders.map((one) => [one.id, one.label]));
@@ -139,11 +140,11 @@ export function FileTree({ state, tree, openFile, openFolder, openDevice }) {
       PageDown: Math.min(end, index + 12), PageUp: Math.max(0, index - 12) }[event.key];
     if (to !== undefined) { if (real[to]) choose(real[to]); }
     else if (!row) return;
-    else if (event.key === 'ArrowRight') {
+    else if (event.key === (leftward() ? 'ArrowLeft' : 'ArrowRight')) {
       if (!row.dir) return; // on to the details
       if (!open.has(row.key)) unfold(row.id, row.path);
       else if (real[index + 1]?.depth > row.depth) choose(real[index + 1]);
-    } else if (event.key === 'ArrowLeft') {
+    } else if (event.key === (leftward() ? 'ArrowRight' : 'ArrowLeft')) {
       if (row.dir && open.has(row.key)) fold(row.id, row.path);
       else if (!row.path || row.where !== undefined) return; // on to the sidebar
       else setChosen({ id: row.id, path: above(row.path), dir: true });
@@ -160,26 +161,26 @@ export function FileTree({ state, tree, openFile, openFolder, openDevice }) {
     <>
       <main class="files">
         <Divider name="about" right />
-        <div class="finder"><SearchField label="Search all files" value={query} set={setQuery} /></div>
-        {waiting && <p class="empty">{searching}</p>}
-        {error && <p class="error">{error}</p>}
-        {!waiting && query.trim().length >= 2 && hits.length === 0 && !error && <p class="empty">No file has a name like this.</p>}
+        <div class="finder"><SearchField label={t('Search all files')} value={query} set={setQuery} /></div>
+        {waiting && <p class="empty">{t(searching)}</p>}
+        {error && <p class="error">{t(error)}</p>}
+        {!waiting && query.trim().length >= 2 && hits.length === 0 && !error && <p class="empty">{t('No file has a name like this.')}</p>}
         <div class="scroll">
         <div class="columns" aria-hidden="true">
-          <span class="name">Name</span><span class="count">Files</span><span class="size">Size</span><span class="local">State</span>
+          <span class="name">{t('Name')}</span><span class="count">{t('Files')}</span><span class="size">{t('Size')}</span><span class="local">{t('State')}</span>
         </div>
-        <div class="tree" role="tree" aria-label="Files" tabIndex={0} onKeyDown={onKeyDown}>
+        <div class="tree" role="tree" aria-label={t('Files')} tabIndex={0} onKeyDown={onKeyDown}>
           {rows.map((row) => (row.note ? (
             // With anything but tree items in it, WebKit takes it for no tree.
-            <p class="empty" role="treeitem" aria-level={row.depth + 1} key={row.key} style={{ paddingLeft: 30 + row.depth * 18 }}>{row.note}</p>
+            <p class="empty" role="treeitem" aria-level={row.depth + 1} key={row.key} style={{ paddingInlineStart: 30 + row.depth * 18 }}>{row.note}</p>
           ) : (
             <div key={row.key} class="file" role="treeitem" aria-label={row.name} aria-level={row.depth + 1}
               aria-expanded={row.dir ? open.has(row.key) : undefined}
               aria-selected={!!chosen && row.key === keyOf(chosen.id, chosen.path)}
               ref={chosen && row.key === keyOf(chosen.id, chosen.path) ? current : null}
-              style={{ paddingLeft: 8 + row.depth * 18 }}
+              style={{ paddingInlineStart: 8 + row.depth * 18 }}
               onMouseDown={(event) => { choose(row); if (event.ctrlKey || event.metaKey) browse(row); }} onDblClick={() => (row.dir ? toggle(row) : openFile(row.id, row.path))}>
-              <button class="fold" tabIndex={-1} aria-hidden={!row.dir} aria-label={`Unfold ${row.name}`}
+              <button class="fold" tabIndex={-1} aria-hidden={!row.dir} aria-label={t('Unfold {name}', { name: row.name })}
                 style={{ visibility: row.dir ? 'visible' : 'hidden' }} onClick={() => toggle(row)}
                 onDblClick={(event) => event.stopPropagation()}>
                 <ChevronRight size={14} class={open.has(row.key) ? 'down' : ''} />
@@ -187,8 +188,8 @@ export function FileTree({ state, tree, openFile, openFolder, openDevice }) {
               {row.dir ? (open.has(row.key) ? <FolderOpen size={16} /> : <Folder size={16} />) : <File size={16} />}
               <span class="name">{row.name}{row.where && <small> {row.where}</small>}</span>
               {row.status?.text && !(row.top && row.status.role === 'success') && <State {...row} />}
-              <small class="count">{row.files}</small>
-              <small class="size">{row.size}</small>
+              <small class="count">{t(row.files)}</small>
+              <small class="size">{t(row.size)}</small>
               {row.sync ? <Dot {...row} /> : <span class="local" />}
             </div>
           )))}
@@ -206,17 +207,17 @@ export function FileTree({ state, tree, openFile, openFolder, openDevice }) {
 
 const Legend = () => (
   <>
-    <h2>Local and global</h2>
-    <p><b>Local</b> is what this device has. <b>Global</b> is the latest version in the cluster, of all devices.
-      Syncthing compares the two and gets what differs.</p>
+    <h2>{t('Local and global')}</h2>
+    <p>{rich('<b>Local</b> is what this device has. <b>Global</b> is the latest version in the cluster, of all devices. Syncthing compares the two and gets what differs.',
+      { b: (text) => <b>{text}</b> })}</p>
     <dl class="legend">
-      <div><dt><Dot local="yes" sync="success" /></dt><dd>Up to date</dd></div>
-      <div><dt><Dot local="old" sync="warning" /></dt><dd>Out of sync, another version is here</dd></div>
-      <div><dt><Dot local="" sync="warning" /></dt><dd>Out of sync, not here</dd></div>
-      <div><dt><Dot local="yes" sync="error" /></dt><dd>Failed or stopped</dd></div>
-      <div><dt><Dot local="yes" sync="muted" /></dt><dd>Not compared: ignored, paused, or not shared</dd></div>
+      <div><dt><Dot local="yes" sync="success" /></dt><dd>{t('Up to date')}</dd></div>
+      <div><dt><Dot local="old" sync="warning" /></dt><dd>{t('Out of sync, another version is here')}</dd></div>
+      <div><dt><Dot local="" sync="warning" /></dt><dd>{t('Out of sync, not here')}</dd></div>
+      <div><dt><Dot local="yes" sync="error" /></dt><dd>{t('Failed or stopped')}</dd></div>
+      <div><dt><Dot local="yes" sync="muted" /></dt><dd>{t('Not compared: ignored, paused, or not shared')}</dd></div>
     </dl>
-    <p class="empty">A folder shows what is wrong inside it. Hover over a dot to see more.</p>
+    <p class="empty">{t('A folder shows what is wrong inside it. Hover over a dot to see more.')}</p>
   </>
 );
 
@@ -235,28 +236,28 @@ function FileDetails({ chosen, row, state, openFile, openFolder, openDevice, rev
     <>
       <header class={inSearch ? 'wraps' : ''}>
         <h2 class="name" title={title}>{title}</h2>
-        {!dir && <Button onClick={() => openFile(id, path)}>Open</Button>}
-        <Button onClick={() => openFile(id, dir ? path : above(path), true)}>Open Folder</Button>
-        {inSearch && <Button onClick={() => reveal(id, path, dir)}>Show in Tree</Button>}
-        {!path && <Button onClick={() => openFolder(id)}>Details</Button>}
+        {!dir && <Button onClick={() => openFile(id, path)}>{t('Open')}</Button>}
+        <Button onClick={() => openFile(id, dir ? path : above(path), true)}>{t('Open Folder')}</Button>
+        {inSearch && <Button onClick={() => reveal(id, path, dir)}>{t('Show in Tree')}</Button>}
+        {!path && <Button onClick={() => openFolder(id)}>{t('Details')}</Button>}
       </header>
       <p class="empty">{join(folder?.label ?? id, dir ? path : above(path))}</p>
-      {error && <p class="error">{error}</p>}
+      {error && <p class="error">{t(error)}</p>}
       {row?.status?.text && <State status={row.status} />}
-      {(dir || row?.status?.text) && <div class="help"><Lines text={row?.help} /></div>}
+      {(dir || row?.status?.text) && <div class="help"><Lines text={told(row?.help)} /></div>}
       {info && (
         <>
-          {!row?.status?.text && <p>{info.text}</p>}
+          {!row?.status?.text && <p>{t(info.text)}</p>}
           <div class="compare">
-            <Version title="Local" text="this device" of={info.local} />
-            {info.same ? <Equal class="success" size={26} aria-label="the same" /> : <EqualNot class="warning" size={26} aria-label="different" />}
-            <Version title="Global" text="all devices" of={info.global} />
+            <Version title={t('Local')} text={t('this device')} of={info.local} />
+            {info.same ? <Equal class="success" size={26} aria-label={t('the same')} /> : <EqualNot class="warning" size={26} aria-label={t('different')} />}
+            <Version title={t('Global')} text={t('all devices')} of={info.global} />
           </div>
-          <h3>Can be fetched from</h3>
+          <h3>{t('Can be fetched from')}</h3>
           {info.available.map((one) => (
-            <Button key={one.id} kind="link name" title={`Go to device: ${one.name}`} onClick={() => openDevice(one.id)}>{one.name}</Button>
+            <Button key={one.id} kind="link name" title={t('Go to device: {name}', { name: one.name })} onClick={() => openDevice(one.id)}>{one.name}</Button>
           ))}
-          {info.available.length === 0 && <p class="empty">No connected device has this version.</p>}
+          {info.available.length === 0 && <p class="empty">{t('No connected device has this version.')}</p>}
         </>
       )}
     </>
@@ -266,7 +267,7 @@ function FileDetails({ chosen, row, state, openFile, openFolder, openDevice, rev
 const Version = ({ title, text, of }) => (
   <div class={of.exists ? 'version' : 'version missing'}>
     <span><strong>{title}</strong> <span class="empty">({text})</span></span>
-    {of.exists ? <><span>{of.size}</span><span>{of.when}</span></> : <span>Not there</span>}
-    {of.by && <span title="The device where this version of the file was made">last changed by: {of.by}</span>}
+    {of.exists ? <><span>{t(of.size)}</span><span>{t(of.when)}</span></> : <span>{t('Not there')}</span>}
+    {of.by && <span title={t('The device where this version of the file was made')}>{t('last changed by: {name}', { name: of.by })}</span>}
   </div>
 );

@@ -1,5 +1,6 @@
 import { useId, useState } from 'preact/hooks';
 
+import { t } from './i18n.js';
 import { Button, focus } from './parts.jsx';
 
 function Field({ label, value, set, hint, first, fixed }) {
@@ -25,7 +26,7 @@ function Frame({ title, save, ready, online, submit, close, children }) {
       <h2>{title}</h2>
       {children}
       <div class="actions">
-        <Button onClick={close}>Cancel</Button>
+        <Button onClick={close}>{t('Cancel')}</Button>
         <Button type="submit" kind="primary" disabled={!online || !ready}>{save}</Button>
       </div>
     </form>
@@ -57,15 +58,15 @@ export function FolderForm({ form, state, online, save, close }) {
     }));
 
   return (
-    <Frame title={folder ? `Edit ${folder.label}` : 'Add Folder'}
-      save={folder ? 'Save' : 'Add'} ready={name.trim() && (folder || location.trim())}
+    <Frame title={folder ? t('Edit {name}', { name: folder.label }) : t('Add Folder')}
+      save={t(folder ? 'Save' : 'Add')} ready={name.trim() && (folder || location.trim())}
       {...{ online, submit, close }}>
-      <Field label="Name" value={name} set={setName} first />
-      {!folder && <Field label="Location" value={location} set={setPath}
-        hint="Created if it does not exist." />}
+      <Field label={t('Name')} value={name} set={setName} first />
+      {!folder && <Field label={t('Location')} value={location} set={setPath}
+        hint={t('Created if it does not exist.')} />}
       <fieldset>
-        <legend>Share With</legend>
-        {state.devices.length === 0 && <p class="empty">No devices yet.</p>}
+        <legend>{t('Share With')}</legend>
+        {state.devices.length === 0 && <p class="empty">{t('No devices yet.')}</p>}
         {state.devices.map(({ id, name: device }) => (
           <label key={id} class="check">
             <input type="checkbox" checked={isShared(id)}
@@ -87,12 +88,12 @@ export function DeviceForm({ form, state, online, save, close }) {
     ? name.trim() === was.trim() ? close() : save('device.rename', { id: device.id, name })
     : save('device.add', { id, name }));
   return (
-    <Frame title={device ? `Rename ${device.name}` : 'Add Device'}
-      save={device ? 'Save' : 'Add'} ready={device ? name.trim() : id.trim()}
+    <Frame title={device ? t('Rename {name}', { name: device.name }) : t('Add Device')}
+      save={t(device ? 'Save' : 'Add')} ready={device ? name.trim() : id.trim()}
       {...{ online, submit, close }}>
-      {!device && <Field label="Device ID" value={id} set={setID} first={!offer} fixed={!!offer}
-        hint="Shown in Syncthing on the other device." />}
-      <Field label="Name" value={name} set={setName}
+      {!device && <Field label={t('Device ID')} value={id} set={setID} first={!offer} fixed={!!offer}
+        hint={t('Shown in Syncthing on the other device.')} />}
+      <Field label={t('Name')} value={name} set={setName}
         first={!!device || !!offer} />
     </Frame>
   );

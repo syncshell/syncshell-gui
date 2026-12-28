@@ -366,8 +366,12 @@ func addDevice(ctx context.Context, client *syncthing.Client, state State, args 
 	return client.Add(ctx, syncthing.Devices, device)
 }
 
-// openPage opens a page of our website, and nothing else.
+// openPage opens a page of our website or where mistakes are reported, and
+// nothing else.
 func openPage(name string) error {
+	if name == "issues" {
+		return openBrowser("https://github.com/syncshell/syncshell-gui/issues")
+	}
 	if !slices.Contains([]string{"", "docs/", "docs/desktop/", "docs/tui/", "docs/web/", "docs/plugin/"}, name) {
 		return errors.New("There is no such page")
 	}

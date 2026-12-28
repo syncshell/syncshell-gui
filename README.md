@@ -184,6 +184,14 @@ settings in `syncshell-gui/settings.json` in your configuration directory.
 On Omarchy, the colors follow the active theme while the app runs. Elsewhere it
 is light or dark, like your desktop.
 
+The app speaks the language of your system, and **Settings**, **General** has all
+of them: Arabic, Belarusian, Bengali, Chinese (simplified and traditional),
+English, French, German, Hindi, Indonesian, Italian, Portuguese (Brazil),
+Russian, Spanish, Turkish, Ukrainian and Urdu. Most are translated by a machine,
+with the terms of Syncthing's own translations. If something is wrong,
+[tell us](https://github.com/syncshell/syncshell-gui/issues) or correct it in
+`wails/frontend/src/languages`.
+
 ## Bring your own TUI or Web UI
 
 **Open TUI** and **Open Web UI** are not tied to Syncshell. Choose what they

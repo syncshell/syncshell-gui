@@ -234,6 +234,12 @@ def first_start(app, world, shots):
         (stand_ins / name).write_text(f"#!/bin/sh\necho {name} $* >> {calls}\n{script}\n")
         (stand_ins / name).chmod(0o700)
 
+    process = subprocess.Popen([app], env={**environment, "LC_ALL": "de_DE.UTF-8"})
+    App.pid = process.pid
+    wait("in the language of the system", lambda: App.says("Syncthing ist auf diesem Computer nicht installiert."))
+    process.terminate()
+    process.wait(5)
+
     process = subprocess.Popen([app], env=environment)
     App.pid = process.pid
     wait("not installed", lambda: App.says("Syncthing isn't installed on this computer."))
@@ -1054,6 +1060,25 @@ def inside(app, world, shots):
     keys("-k", "BackSpace")
     App.click("button", "Save")
     wait("without a path the button is off", lambda: App.find("button", "Open TUI", enabled=False))
+    def language(steps, menu_name, settings, choice, save):
+        App.click(menu, menu_name)
+        App.click("menu item", settings)
+        App.click("combo box", choice)
+        keys(*steps, "-k", "Return")
+        App.click("button", save)
+
+    language(["-k", "Home", *["-k", "Down"] * 5], "Menu", "Settings", "Language", "Save")
+    wait("the window speaks German", lambda: App.find("button", "Geräte") and App.find("button", "Web UI öffnen"))
+    language(["-k", "Down", "-k", "Down"], "Menü", "Einstellungen", "Sprache", "Speichern")
+    wait("and French", lambda: App.find("button", "Appareils"))
+    App.click(menu, "Menu")
+    App.click("menu item", "Paramètres")
+    App.click("button", "Signaler une erreur")
+    wait("where mistakes are reported", lambda: (world / "opened").read_text().endswith("/syncshell-gui/issues\n"))
+    keys("-k", "Escape")
+    language(["-k", "Home"], "Menu", "Paramètres", "Langue", "Enregistrer")
+    wait("and that of the system again", lambda: App.find("button", "Devices") and '"language"' not in kept.read_text())
+
     App.click(menu, "Menu")
     App.click("menu item", "Logs")
     wait("logs", lambda: App.find("heading", "Logs") and App.says("Ready to synchronize"))

@@ -60,6 +60,9 @@ func TestOpenTUI(t *testing.T) {
 	// The app's own settings are no change to Syncthing.
 	s := &Session{ReadOnly: true}
 	save := func(values string) error { return s.Do(t.Context(), "app.settings", []byte(`{"values":`+values+`}`)) }
+	if err := save(`{"language":"de"}`); err != nil || s.State().Language != "de" || readSettings().Language != "de" {
+		t.Errorf("language: %q, %v", s.State().Language, err)
+	}
 	spaced := filepath.Join(home, "my tools", "other tui")
 	install(t, spaced, "")
 	for _, one := range []struct{ typed, opens string }{
@@ -144,6 +147,25 @@ func TestTerminalLinesOfOtherSystems(t *testing.T) {
 	}
 	if got := macScript([]string{"/a b/it's", "x"}); !strings.HasSuffix(got, "\nexec '/a b/it'\\''s' 'x'\n") {
 		t.Errorf("macos: %s", got)
+	}
+}
+
+func TestLanguagesOfTheSystem(t *testing.T) {
+	for _, one := range []struct{ all, messages, lang, language, want string }{
+		{"", "", "de_DE.UTF-8", "", "de_DE"},
+		{"", "fr_CH.UTF-8", "de_DE.UTF-8", "", "fr_CH"},
+		{"", "", "ca_ES@valencia", "ca:es:en", "ca es en"},
+		{"C", "de_DE.UTF-8", "de_DE.UTF-8", "de", ""},
+		{"", "", "C.UTF-8", "", ""},
+		{"", "", "", "", ""},
+	} {
+		t.Setenv("LC_ALL", one.all)
+		t.Setenv("LC_MESSAGES", one.messages)
+		t.Setenv("LANG", one.lang)
+		t.Setenv("LANGUAGE", one.language)
+		if got := strings.Join(systemLanguages(), " "); got != one.want {
+			t.Errorf("%v: %q", one, got)
+		}
 	}
 }
 

@@ -50,13 +50,18 @@ type State struct {
 	// What "Open TUI" and "Open Web UI" open. Empty: the button is off.
 	TUI   string `json:"tui"`
 	WebUI string `json:"webUI"`
+
+	// For the page, which translates. Without a language, it takes the first of
+	// the system that it knows.
+	Language        string   `json:"language"`
+	SystemLanguages []string `json:"systemLanguages,omitempty"`
 	// Version of the program that shows all this.
 	Version string `json:"version"`
 }
 
 func emptyState() State {
 	return State{
-		Connection: Connection{Status: Status{"Connecting", Muted}}, Requests: []Request{}, Notices: []Notice{},
+		Connection: Connection{Status: Status{"Connecting", Muted}}, Requests: []Request{}, Notices: []Notice{}, SystemLanguages: systemLanguages(),
 		Folders: []Folder{}, Devices: []Device{}, Transfers: []Transfer{}, Changes: []Change{},
 	}
 }

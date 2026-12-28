@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net"
+	"net/http"
 	"net/url"
 	"os"
 	"os/exec"
@@ -132,7 +133,12 @@ func run(ctx context.Context, client *syncthing.Client, state State, action stri
 	case "folder.rescan":
 		return rescan(ctx, client, args.ID)
 	case "folders.rescan":
-		return rescan(ctx, client, "")
+		err := rescan(ctx, client, "")
+		var failed *syncthing.Error
+		if errors.As(err, &failed) && failed.Status == http.StatusInternalServerError {
+			return errors.New("Some folders could not be scanned. Each of them says why") // its answer is raw data
+		}
+		return err
 	case "device.add":
 		return addDevice(ctx, client, state, args)
 	case "device.rename":

@@ -27,6 +27,7 @@ const (
 	pulseTimeout  = 5 * time.Second
 	reloadDelay   = 250 * time.Millisecond
 	eventPause    = 100 * time.Millisecond // events come in bursts
+	loadPause     = 500 * time.Millisecond // between two steps of a slow load
 	retryDelay    = time.Second
 )
 
@@ -155,9 +156,6 @@ func (s *Session) follow(ctx context.Context) error {
 	}
 	d := newData()
 	d.webURL = client.URL
-	if d.changes, err = client.RecentChanges(ctx, changeLimit); err != nil {
-		return err
-	}
 	publish := func() { s.publish(d.view(time.Now()), client) }
 	if err := d.load(ctx, client, publish); err != nil {
 		return err
@@ -256,6 +254,7 @@ type data struct {
 	completion map[share]syncthing.Completion
 	transfers  map[string]map[string]transfer // folder, path
 	changes    []syncthing.Event              // oldest first
+	early      bool                           // only the names are there yet
 }
 
 type folderState struct {
@@ -283,13 +282,24 @@ func (d *data) forget() {
 }
 
 // load reads the configuration and all missing values. It publishes in steps,
-// because Syncthing can take seconds for the completions of many folders.
+// because a busy Syncthing can take a minute for the completions of many
+// folders. The very first step has nothing but the names.
 func (d *data) load(ctx context.Context, client *syncthing.Client, publish func()) error {
-	base, err := client.ReadBase(ctx)
+	base, err := client.ReadNames(ctx)
 	if err != nil {
 		return err
 	}
-	d.Base = base
+	if d.System.MyID == "" {
+		d.Base, d.early = base, true
+		publish()
+		if d.changes, err = client.RecentChanges(ctx, changeLimit); err != nil {
+			return err
+		}
+	}
+	if err := client.ReadRest(ctx, &base); err != nil {
+		return err
+	}
+	d.Base, d.early = base, false
 	var folders []string
 	var shares []share
 	for _, folder := range d.Config.Folders {
@@ -308,6 +318,13 @@ func (d *data) load(ctx context.Context, client *syncthing.Client, publish func(
 		}
 	}
 	publish()
+	shown := time.Now()
+	step := func() {
+		if time.Since(shown) > loadPause {
+			publish()
+			shown = time.Now()
+		}
+	}
 
 	// A failed read only leaves its value unknown until the next load. One after
 	// the other: Syncthing answers in about a millisecond, but a connection that
@@ -322,12 +339,14 @@ func (d *data) load(ctx context.Context, client *syncthing.Client, publish func(
 			state.failed, _ = client.FolderErrors(ctx, id, errorLimit)
 		}
 		d.status[id] = state
+		step()
 	}
 	publish()
 	for _, one := range shares {
 		if completion, err := client.Completion(ctx, one.device, one.folder); err == nil {
 			d.completion[one] = completion
 		}
+		step()
 	}
 	publish()
 	return ctx.Err()

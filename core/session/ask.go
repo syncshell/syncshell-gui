@@ -396,7 +396,7 @@ func (s *Session) list(ctx context.Context, client *syncthing.Client, state Stat
 		listing.Note = "This folder has stopped. Only what is on this computer is shown."
 	case "Unshared":
 		listing.Note = "This folder is not shared with another device."
-	case "Unknown":
+	case "Loading", "Unknown":
 	default:
 		compared = folder.LastScan != notYet
 	}

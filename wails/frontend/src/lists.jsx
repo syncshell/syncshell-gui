@@ -65,7 +65,7 @@ export function List({ state, online, run, setForm, setNotice, openTree, page, i
                 : <span class="name">{one.name}</span>}
               <State {...one} />
               {kind === 'folder' && <Place path={one.short} />}
-              <small>{one.own ? 'You are here' : one.need ? (kind === 'folder' && one.status.text === 'Out of Sync' ? one.need : `${one.need} out of sync`) : one.size ?? `Seen ${one.lastSeen}`}</small>
+              <small>{one.own ? 'You are here' : one.need ? (kind === 'folder' && one.status.text === 'Out of Sync' ? one.need : `${one.need} out of sync`) : one.size ?? (one.lastSeen && `Seen ${one.lastSeen}`)}</small>
               <Progress of={one} />
             </button>
             {one.own && <hr />}

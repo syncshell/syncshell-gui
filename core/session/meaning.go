@@ -15,6 +15,7 @@ import (
 // Synchronization" and GET /rest/db/status. Failed Items, Unexpected Items and
 // Starting are not in there, but in its Web UI and engine.
 var meanings = map[string]string{
+	"Loading":           "Syncthing has not answered yet.",
 	"Unknown":           "Syncthing has said nothing about this folder yet.",
 	"Unshared":          "Not shared with another device yet.",
 	"Paused":            "On hold. Its files are not compared.",
@@ -47,7 +48,7 @@ const notTaken = "Send only: changes from others are not applied."
 
 // folderHelp has the numbers first, as headings, and then what they mean.
 func folderHelp(folder syncthing.Folder, status Status, state syncthing.FolderStatus) string {
-	if folder.Paused || status.Text == "Unknown" {
+	if folder.Paused || status.Text == "Loading" || status.Text == "Unknown" {
 		return meanings[status.Text]
 	}
 	var lines []string
@@ -96,7 +97,7 @@ func folderSync(status Status, local string, scanned bool) Role {
 		return Error
 	case !scanned:
 		return Muted
-	case slices.Contains([]string{"Paused", "Unshared", "Unknown"}, status.Text):
+	case slices.Contains([]string{"Paused", "Unshared", "Unknown", "Loading"}, status.Text):
 		return Muted
 	case local == "old":
 		return Warning

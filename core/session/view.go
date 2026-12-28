@@ -21,6 +21,7 @@ import (
 // view puts everything the session knows into final words.
 func (d *data) view(now time.Time) State {
 	state := State{
+		Loading: d.early,
 		Connection: Connection{
 			Online: true, WebURL: d.webURL,
 			Down: d.rate(down, ""), Up: d.rate(up, ""),
@@ -70,6 +71,9 @@ func overall(folders []Folder, devices []Device) Status {
 	if _, found := first("Stopped", "Failed Items"); found {
 		return Status{"Needs Attention", Error}
 	}
+	if status, found := first("Loading"); found {
+		return status
+	}
 	if status, found := first("Syncing", "Preparing to Sync", "Scanning", "Waiting to Sync", "Waiting to Scan",
 		"Cleaning Versions", "Waiting to Clean", "Starting", "Unknown"); found {
 		return status
@@ -114,15 +118,24 @@ func overall(folders []Folder, devices []Device) Status {
 	return Status{"Up to Date", Success}
 }
 
+// loading says that Syncthing was not asked yet or has not answered. Its own
+// Unknown is an answer.
+var loading = Status{"Loading", Muted}
+
 func (d *data) folder(folder syncthing.Folder, now time.Time) Folder {
 	state, known := d.status[folder.ID]
 	view := Folder{
 		ID: folder.ID, Label: folderName(folder), Path: folder.Path, Short: shortPath(folder.Path),
 		Type: folderType(folder.Type), Paused: folder.Paused,
-		Status:   folderStatus(folder, state.FolderStatus),
-		LastScan: ago(d.FolderStats[folder.ID].LastScan, now),
-		Error:    cmp.Or(state.Error, state.WatchError),
-		Errors:   []PathError{}, Shares: []Share{},
+		Status: folderStatus(folder, state.FolderStatus),
+		Error:  cmp.Or(state.Error, state.WatchError),
+		Errors: []PathError{}, Shares: []Share{},
+	}
+	if !known && !folder.Paused {
+		view.Status = loading
+	}
+	if !d.early {
+		view.LastScan = ago(d.FolderStats[folder.ID].LastScan, now)
 	}
 	if known && !folder.Paused {
 		view.Percent = percent(state.GlobalBytes, state.NeedBytes, state.NeedTotalItems)
@@ -159,8 +172,10 @@ func (d *data) folder(folder syncthing.Folder, now time.Time) Folder {
 func (d *data) device(device syncthing.Device, now time.Time) Device {
 	connection := d.Connections.Connections[device.DeviceID]
 	view := Device{
-		ID: device.DeviceID, Name: d.deviceName(device.DeviceID), Paused: device.Paused,
-		LastSeen: ago(d.DeviceStats[device.DeviceID].LastSeen, now), Shares: []Share{},
+		ID: device.DeviceID, Name: d.deviceName(device.DeviceID), Paused: device.Paused, Shares: []Share{},
+	}
+	if !d.early {
+		view.LastSeen = ago(d.DeviceStats[device.DeviceID].LastSeen, now)
 	}
 	var total syncthing.Completion
 	unread := false
@@ -185,6 +200,8 @@ func (d *data) device(device syncthing.Device, now time.Time) Device {
 	switch {
 	case device.Paused:
 		view.Status = Status{"Paused", Warning}
+	case d.early:
+		view.Status = loading
 	case !connection.Connected:
 		view.Status = Status{"Disconnected", Muted}
 	case len(view.Shares) == 0:
@@ -192,7 +209,7 @@ func (d *data) device(device syncthing.Device, now time.Time) Device {
 	case total.NeedItems > 0:
 		view.Status = Status{"Syncing", Warning}
 	case unread:
-		view.Status = Status{"Unknown", Muted}
+		view.Status = loading
 	default:
 		view.Status = Status{"Up to Date", Success}
 	}
@@ -215,9 +232,13 @@ func (d *data) share(folder syncthing.Folder, deviceID string) Share {
 	switch {
 	case folder.Paused || devicePaused:
 		one.Status = Status{"Paused", Warning}
+	case d.early:
+		one.Status = loading
 	case !d.Connections.Connections[deviceID].Connected:
 		one.Status = Status{"Disconnected", Muted}
-	case !known || completion.RemoteState == "unknown":
+	case !known:
+		one.Status = loading
+	case completion.RemoteState == "unknown":
 		one.Status = Status{"Unknown", Muted}
 	case completion.RemoteState == "notSharing":
 		one.Status = Status{"Not Accepted", Muted}

@@ -39,16 +39,21 @@ type Base struct {
 	}
 }
 
-// ReadBase reads the configuration, identity, connections, statistics and
-// pending requests. Any failed read fails the whole read.
-func (c *Client) ReadBase(ctx context.Context) (Base, error) {
+type read struct {
+	path        string
+	destination any
+}
+
+// ReadNames reads all folders and devices, but nothing about their state.
+func (c *Client) ReadNames(ctx context.Context) (Base, error) {
 	var base Base
-	reads := []struct {
-		path        string
-		destination any
-	}{
-		{"config", &base.Config},
-		{"system/status", &base.System},
+	err := c.read(ctx, []read{{"config", &base.Config}, {"system/status", &base.System}})
+	return base, err
+}
+
+// ReadRest adds the connections, statistics and pending requests to the names.
+func (c *Client) ReadRest(ctx context.Context, base *Base) error {
+	return c.read(ctx, []read{
 		{"system/connections", &base.Connections},
 		{"stats/folder", &base.FolderStats},
 		{"stats/device", &base.DeviceStats},
@@ -56,13 +61,16 @@ func (c *Client) ReadBase(ctx context.Context) (Base, error) {
 		{"cluster/pending/folders", &base.PendingFolders},
 		{"system/error", &base.Errors},
 		{"config/restart-required", &base.Restart},
-	}
-	for _, read := range reads {
-		if err := c.get(ctx, read.path, nil, read.destination); err != nil {
-			return Base{}, err
+	})
+}
+
+func (c *Client) read(ctx context.Context, all []read) error {
+	for _, one := range all {
+		if err := c.get(ctx, one.path, nil, one.destination); err != nil {
+			return err
 		}
 	}
-	return base, nil
+	return nil
 }
 
 // Connections reads the peer connections and traffic counters.

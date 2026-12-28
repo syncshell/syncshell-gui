@@ -26,6 +26,7 @@ type Status struct {
 // front end shows the same words. Lists are never null.
 type State struct {
 	Revision   uint64     `json:"revision"`
+	Loading    bool       `json:"loading"` // lists other than folders and devices may still be empty
 	Connection Connection `json:"connection"`
 	FirstStart FirstStart `json:"firstStart"`
 	Self       Self       `json:"self"`

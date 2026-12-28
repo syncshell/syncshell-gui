@@ -43,7 +43,7 @@ export function Activity({ state, setNotice }) {
         <span>Change</span><span>Path</span><span>Folder</span><span>Device</span><span>Time</span>
       </div>
       {changes.length === 0 && (
-        <p class="empty">{searching ? 'Nothing like this among the last 1,000 changes.' : 'No changes since Syncthing started.'}</p>
+        <p class="empty">{searching ? 'Nothing like this among the last 1,000 changes.' : state.loading ? 'Loading' : 'No changes since Syncthing started.'}</p>
       )}
       {changes.map((one) => (
         <div class="change" key={one.key}>
@@ -132,7 +132,7 @@ export function Notifications({ state, online, run, setDialog, accept }) {
   return (
     <main class="activity">
       <h2>Notifications</h2>
-      {cards.length === 0 && <p class="empty">Nothing waits for you.</p>}
+      {cards.length === 0 && <p class="empty">{state.loading ? 'Loading' : 'Nothing waits for you.'}</p>}
       {cards.map((card) => (
         <article class={card.error ? 'card bad' : 'card'} key={card.key}>
           <strong>{card.title}</strong>

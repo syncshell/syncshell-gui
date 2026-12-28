@@ -27,7 +27,7 @@ const (
 	pulseTimeout  = 5 * time.Second
 	reloadDelay   = 250 * time.Millisecond
 	eventPause    = 100 * time.Millisecond // events come in bursts
-	loadPause     = 500 * time.Millisecond // between two steps of a slow load
+	loadPause     = 250 * time.Millisecond // until a slow load shows what it has, then twice as long
 	retryDelay    = time.Second
 )
 
@@ -318,11 +318,11 @@ func (d *data) load(ctx context.Context, client *syncthing.Client, publish func(
 		}
 	}
 	publish()
-	shown := time.Now()
+	shown, pause := time.Now(), loadPause
 	step := func() {
-		if time.Since(shown) > loadPause {
+		if time.Since(shown) > pause {
 			publish()
-			shown = time.Now()
+			shown, pause = time.Now(), 2*pause
 		}
 	}
 

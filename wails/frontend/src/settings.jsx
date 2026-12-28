@@ -1,0 +1,207 @@
+// Settings and Advanced: values of Syncthing's configuration, and what the
+// buttons of this app open.
+import { useEffect, useState } from 'preact/hooks';
+
+import { act, ask } from './core.js';
+import { Button, Dialog, InfoTip } from './parts.jsx';
+
+const field = (path, label, type) => ({ path, label, type });
+const settings = {
+  General: [
+    field('options.minHomeDiskFree.value', 'Minimum free disk space'),
+    field('options.minHomeDiskFree.unit', 'Unit', ['%', 'kB', 'MB', 'GB', 'TB']),
+    field('options.startBrowser', 'Open the Web UI when Syncthing starts'),
+  ],
+  Access: [ // to Syncthing's Web UI
+    field('gui.user', 'User'), field('gui.password', 'Password'), field('gui.address', 'Listen address'),
+    field('gui.useTLS', 'Use HTTPS'),
+  ],
+  Connections: [
+    field('options.listenAddresses', 'Listen addresses'), field('options.globalAnnounceEnabled', 'Global discovery'),
+    field('options.globalAnnounceServers', 'Global discovery servers'), field('options.localAnnounceEnabled', 'Local discovery'),
+    field('options.natEnabled', 'NAT traversal'), field('options.relaysEnabled', 'Relaying'),
+    field('options.maxRecvKbps', 'Incoming limit (KiB/s, 0 is none)'), field('options.maxSendKbps', 'Outgoing limit (KiB/s, 0 is none)'),
+    field('options.limitBandwidthInLan', 'Limit in the local network, too'),
+  ],
+  // These two are of this app: what its buttons open.
+  'Web UI': [{ ...field('app.webUI', 'Address of the Web UI'), empty: 'Type address of Web UI' }],
+  TUI: [{ ...field('app.tui', 'Command to open a TUI'), normal: 'syncshell-tui',
+    other: 'a path to a custom binary', empty: 'Type path to TUI' }],
+};
+
+// Every part of the configuration that can be changed on its own.
+const partsOf = (config) => ({
+  options: { label: 'Options', at: config.options },
+  gui: { label: 'Web UI', at: config.gui },
+  ldap: { label: 'LDAP', at: config.ldap },
+  ...Object.fromEntries(config.folders.map((one) => [`folders/${encodeURIComponent(one.id)}`, { label: `Folder: ${one.label || one.id}`, at: one }])),
+  ...Object.fromEntries(config.devices.map((one) => [`devices/${one.deviceID}`, { label: `Device: ${one.name || one.deviceID.slice(0, 7)}`, at: one }])),
+  'defaults/folder': { label: 'New folders', at: config.defaults.folder },
+  'defaults/device': { label: 'New devices', at: config.defaults.device },
+});
+
+const spaced = (key) => key.replace(/([a-z])([A-Z])|([A-Z])([A-Z][a-z])/g, '$1$3 $2$4').toLowerCase().replace(/^./, (letter) => letter.toUpperCase());
+const simple = (value) => typeof value !== 'object' || (Array.isArray(value) && value.every((one) => typeof one !== 'object'));
+
+export function Settings({ name, state, close }) {
+  const advanced = name === 'advanced';
+  const [config, setConfig] = useState(null);
+  const [changed, setChanged] = useState({}); // part -> key -> value
+  const [tab, setTab] = useState(advanced ? 'options' : 'General');
+  const [error, setError] = useState('');
+  const [wrong, setWrong] = useState({}); // key -> why it does not work
+  useEffect(() => { ask('config').then(setConfig, (failed) => setError(failed.message)); }, []);
+  const parts = config ? { ...partsOf(config), ...(!advanced && { app: { at: { tui: state.tui, webUI: state.webUI } } }) } : {};
+  const fields = !config ? [] : advanced
+    ? Object.keys(parts[tab].at).filter((key) => simple(parts[tab].at[key])).sort().map((key) => ({ part: tab, key, label: spaced(key) }))
+    : settings[tab].map((one) => {
+      const [part, key, inner] = one.path.split('.');
+      return { ...one, part, key, inner };
+    });
+
+  const read = ({ part, key, inner }) => {
+    const value = changed[part]?.[key] ?? parts[part].at[key];
+    return inner ? value[inner] : value;
+  };
+  const write = ({ part, key, inner }, value) => {
+    const next = inner ? { ...(changed[part]?.[key] ?? parts[part].at[key]), [inner]: value } : value;
+    setChanged({ ...changed, [part]: { ...changed[part], [key]: next } });
+  };
+  const save = async (event) => {
+    event.preventDefault();
+    for (const [id, values] of Object.entries(changed)) {
+      const failed = await (id === 'app' ? act('app.settings', { values }) : act('config.patch', { id, values }));
+      if (failed) return setError(failed);
+    }
+    close();
+  };
+  const count = Object.values(changed).reduce((sum, values) => sum + Object.keys(values).length, 0);
+
+  return (
+    <Dialog title={advanced ? 'Advanced' : 'Settings'} close={close} wide actions={(
+      <>
+        <Button onClick={close}>Cancel</Button>
+        <Button type="submit" kind="primary" form="settings" disabled={count === 0 || Object.values(wrong).some(Boolean)}>Save</Button>
+        {error && <p class="error" role="alert">{error}</p>}
+      </>
+    )}>
+      {!config && !error && <p class="empty">Reading</p>}
+      {config && (advanced ? (
+        <>
+          <p class="warning">Wrong values here can stop syncing.</p>
+          <select aria-label="Part" value={tab} onChange={({ target }) => setTab(target.value)}>
+            {Object.entries(parts).map(([key, { label }]) => <option key={key} value={key}>{label}</option>)}
+          </select>
+        </>
+      ) : (
+        <div class="tabs" role="tablist">
+          {Object.keys(settings).map((one) => (
+            <button key={one} role="tab" aria-selected={one === tab} onClick={() => setTab(one)}>{one}</button>
+          ))}
+        </div>
+      ))}
+      <form id="settings" onSubmit={save}>
+        {tab === 'Web UI' && !advanced ? fields.map((one) => (
+          <WhichWebUI key="webUI" of={one} own={state.connection.webURL} value={read(one)} set={(value) => write(one, value)}
+            theme={read({ part: 'gui', key: 'theme' })} setTheme={(value) => write({ part: 'gui', key: 'theme' }, value)}
+            setWrong={(why) => setWrong((old) => ({ ...old, webUI: why }))} />
+        )) : fields.map((one) => (one.part === 'app' ? (
+          <Opens key={one.key} of={one} value={read(one)} set={(value) => write(one, value)}
+            setWrong={(why) => setWrong((old) => ({ ...old, [one.key]: why }))} />
+        ) : (
+          <Setting key={`${one.part}.${one.key}.${one.inner}`} of={one} value={read(one)} set={(value) => write(one, value)}
+            edited={changed[one.part]?.[one.key] !== undefined} />
+        )))}
+      </form>
+    </Dialog>
+  );
+}
+
+// What a button of the app opens. It is checked while typing, so that nothing
+// is saved that does not work. Empty turns the button off.
+function Opens({ of, value, set, setWrong }) {
+  const [result, setResult] = useState({ error: '', found: [] });
+  useEffect(() => {
+    let current = true;
+    setWrong('Checking');
+    const timer = setTimeout(() => ask('app.check', { id: of.key, text: value }).then((next) => {
+      if (current) { setResult(next); setWrong(next.error); }
+    }, (failed) => current && setWrong(failed.message)), 250);
+    return () => { current = false; clearTimeout(timer); };
+  }, [value]);
+  const others = of.normal ? result.found.filter((one) => one && one !== value) : [];
+  return (
+    <div class="field">
+      <label for="opens">{of.label}</label>
+      <input id="opens" value={value} placeholder={of.empty} spellcheck={false} autocapitalize="off"
+        aria-invalid={!!result.error} aria-describedby="opens-hint" onInput={({ target }) => set(target.value)} />
+      {of.normal && <small id="opens-hint">Default: {of.normal}. Replace it with {of.other}.</small>}
+      {result.error && <p class="error" role="alert">{result.error}</p>}
+      {!value.trim() && <p class="warning">Without it, the button is off.</p>}
+      {others.length > 0 && (
+        <p class="found">Found here: {others.map((one) => <Button key={one} onClick={() => set(one)}>{one}</Button>)}</p>
+      )}
+    </div>
+  );
+}
+
+// Syncthing serves one Web UI at its address, and its theme says which one. So
+// this is a choice of themes, or the address of a Web UI from somewhere else.
+function WhichWebUI({ of, own, value, set, theme, setTheme, setWrong }) {
+  const [all, setAll] = useState({ known: [], directory: '' });
+  const [elsewhere, setElsewhere] = useState(value !== own);
+  useEffect(() => { ask('webuis').then(setAll, () => {}); }, []);
+  const choose = (next) => {
+    setElsewhere(next === '');
+    setWrong('');
+    if (next === '') return set(value === own ? '' : value);
+    set(own);
+    setTheme(next);
+  };
+  return (
+    <>
+      <div class="field">
+        <div class="labeled"><label for="which">Web UI to open</label><InfoTip text={`Syncthing serves one Web UI at ${own}. The choice counts for every browser.
+
+Your own one: put it into a directory of its own in ${all.directory || 'the GUI override directory of Syncthing'}, with an index.html, and restart Syncthing. Then it is in this list.
+
+A Web UI that something else serves is opened by its address.`} /></div>
+        <select id="which" value={elsewhere ? '' : theme} onChange={({ target }) => choose(target.value)}>
+          {!all.known.some((one) => one.theme === theme) && <option value={theme}>{theme}</option>}
+          {all.known.map((one) => <option key={one.theme} value={one.theme}>{one.label}</option>)}
+          <option value="">Another one, by its address</option>
+        </select>
+        {!elsewhere && <small>Served by your Syncthing at {own}</small>}
+      </div>
+      {elsewhere && <Opens of={of} value={value} set={set} setWrong={setWrong} />}
+    </>
+  );
+}
+
+// The kind of field follows from the value.
+function Setting({ of, value, set, edited }) {
+  const secret = /password|apikey/i.test(of.key);
+  if (typeof value === 'boolean') {
+    return <label class="check"><input type="checkbox" checked={value} onChange={({ target }) => set(target.checked)} />{of.label}</label>;
+  }
+  return (
+    <label class="field">
+      <span>{of.label}</span>
+      {of.type ? (
+        <select value={value} onChange={({ target }) => set(target.value)}>
+          {of.type.map((one) => <option key={one}>{one}</option>)}
+        </select>
+      ) : typeof value === 'number' ? (
+        <input type="number" step="any" required value={value} onInput={({ target }) => set(Number(target.value))} />
+      ) : Array.isArray(value) ? (
+        <input value={value.join(', ')} onChange={({ target }) => {
+          const list = target.value.split(',').map((one) => one.trim()).filter(Boolean);
+          set(value.every((one) => typeof one === 'number') && value.length ? list.map(Number) : list);
+        }} />
+      ) : secret ? (
+        <input type="password" autocomplete="off" value={edited ? value : ''} placeholder={value ? 'Set. Type to replace it' : 'Not set'}
+          onInput={({ target }) => set(target.value)} />
+      ) : <input value={value} spellcheck={false} onInput={({ target }) => set(target.value)} />}
+    </label>
+  );
+}

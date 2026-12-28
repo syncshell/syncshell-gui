@@ -226,7 +226,7 @@ function Setting({ of, value, was, set, edited }) {
           {of.type.map((one) => <option key={one}>{one}</option>)}
         </select>
       ) : typeof value === 'number' ? (
-        <Typed type="number" step="any" required value={value} take={(text) => set(text === '' ? was : Number(text))} />
+        <Typed type="number" step="any" min={of.path && 0} required value={value} take={(text) => set(text === '' ? was : Number(text))} />
       ) : Array.isArray(value) ? (
         <Typed value={value.join(', ')} spellcheck={false} take={(text) => {
           const list = text.split(of.path ? /[\s,]+/ : ',').map((one) => one.trim()).filter(Boolean); // addresses have no spaces

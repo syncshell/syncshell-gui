@@ -80,6 +80,8 @@ def inside(app, world, seconds, seed):
                 broken(f"{found[0]!r} is on the screen: {name[:100]!r}")
 
     # It has to come back from wherever it is, and show what is there.
+    keys("-M", "ctrl", "k", "-m", "ctrl")
+    keys("x")
     for _ in range(3):
         keys("-k", "Escape")
     page(2)
@@ -89,6 +91,8 @@ def inside(app, world, seconds, seed):
     for one in laptop.get("config/folders")[:1]:
         laptop.request("PATCH", f"config/folders/{one['id']}", {"label": "At the end"})
         wait("news arrive", lambda: App.find("list item", "At the end"))
+    laptop.request("POST", "config/folders", {"id": "last", "label": "Last one", "path": str(world / "laptop/last")})
+    wait("a new folder, too", lambda: App.find("list item", "Last one"))
 
     def names():
         listed = {re.sub(r"\s+", " ", name) for _, role, name, _, _ in App.nodes() if role == "list item"}

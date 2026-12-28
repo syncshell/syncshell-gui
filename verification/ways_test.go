@@ -11,7 +11,8 @@ import (
 )
 
 // ways reads from the page what a user can click, as "file handler", with the
-// label if it is always the same. From the list of keys it reads "key Name".
+// label if it is always the same, and what they can type, choose, double click or
+// drag, as "file event handler". From the list of keys it reads "key Name".
 func ways(t *testing.T) map[string]string {
 	t.Helper()
 	found := make(map[string]string)
@@ -43,6 +44,12 @@ func ways(t *testing.T) map[string]string {
 			}
 			found[name+" "+handler] = text
 		}
+		// Fields, and what a click alone does not do.
+		for _, at := range otherWays.FindAllStringSubmatchIndex(source, -1) {
+			if handler := braces(source[at[2]:]); handler != "" {
+				found[name+" "+source[at[2]:at[3]]+" "+handler] = ""
+			}
+		}
 		for _, one := range menuEntry.FindAllStringSubmatch(source, -1) {
 			found[name+" menu "+one[2]] = one[1]
 		}
@@ -59,6 +66,7 @@ var (
 	element    = regexp.MustCompile(`<(?:Button|IconButton|button)\b`)
 	fixedLabel = regexp.MustCompile(`(?:aria-label|label)="([^"]+)"`)
 	fixedText  = regexp.MustCompile(`^\s*([A-Z][\w& ]+?)\s*</`)
+	otherWays  = regexp.MustCompile(`\bon(Input|Change|DblClick|ContextMenu|PointerDown)=`)
 	menuEntry  = regexp.MustCompile(`\{entry\('([^']+)', '([^']+)'`)
 	helpEntry  = regexp.MustCompile(`(?m)^  \['([^']+)'`)
 	space      = regexp.MustCompile(`\s+`)

@@ -9,7 +9,7 @@
 #   way = proof; proof
 #   call NAME = proof        an action or question of the core
 #
-# A way is the file and what a click runs. A proof is the name of a check in
+# A way is the file and what a click runs, with the event if it is another one. A proof is the name of a check in
 # tests/gui.py, or a Go test of core/session. For class A it has to look at
 # Syncthing or the disk, a message in the window is not enough. "gap: why" says
 # why there is none. Class C may leave it out.
@@ -35,6 +35,8 @@ A scan | G2
 A add and accept a folder | G1 G2 G3 G6 G10
   lists.jsx setForm({ kind, add: true, key: 'add' }) = folder added
   pages.jsx accept(card.request) = folder accepted; phone accepted
+  forms.jsx Input set(event.target.value) = folder renamed; device renamed
+  forms.jsx Change setChoices({ ...choices, [id]: event.target.checked }) = folder renamed
   forms.jsx submit = folder added; folder renamed; device renamed
   call folder.add = TestAnEncryptedOfferIsAcceptedAsOne; TestEveryActionAgainstRealDaemons
 
@@ -69,6 +71,12 @@ A settings and advanced | G1 G2 G3 G4
   sidebar.jsx menu settings = setting saved; saved behind it
   sidebar.jsx menu advanced = advanced setting saved
   settings.jsx submit = setting saved; advanced setting saved
+  settings.jsx Change set(target.checked) = setting saved
+  settings.jsx Change set(target.value) = gap: the unit of the free disk space
+  settings.jsx Input set(target.value) = a partly saved change says what was saved
+  settings.jsx Input set(Number(target.value)) = advanced setting saved
+  settings.jsx Change { const list = target.value.split(',').map((one) => one.trim()).filter(Boolean); set(value.every((one) => typeof one === 'number') && value.length ? list.map(Number) : list); } = gap: lists are not typed yet
+  settings.jsx Change choose(target.value) = TestAnOwnWebUI
   settings.jsx set(one) = gap: it fills the field in, Save is the way that changes something
   call config.patch = TestSettingsAndLogs
   call app.settings = TestOpenTUI; TestOpenAnotherWebUI
@@ -159,6 +167,14 @@ C move and look | G8 G11
   parts.jsx close
   settings.jsx close
   settings.jsx setTab(one) = another tab
+  settings.jsx Change setTab(target.value)
+  divider.jsx PointerDown onPointerDown = a wider list
+  divider.jsx DblClick reset = a double click puts it back
+  files.jsx DblClick (row.dir ? toggle(row) : openFile(row.id, row.path))
+  files.jsx DblClick event.stopPropagation()
+  lists.jsx DblClick enter(one, event) : undefined = {what} leads to the files
+  lists.jsx ContextMenu { event.preventDefault(); setMenu({ id: one.id, x: event.clientX, y: event.clientY }); } : undefined = the row's menu
+  parts.jsx Input set(event.target.value) = a slash searches
   sidebar.jsx back = back at the folder
   sidebar.jsx forward
   sidebar.jsx menu keys

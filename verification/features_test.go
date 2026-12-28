@@ -29,7 +29,10 @@ func TestFeatureMap(t *testing.T) {
 			}
 			continue
 		}
-		way, proof, _ := strings.Cut(strings.TrimSpace(line), " = ")
+		way, proof := strings.TrimSpace(line), ""
+		if at := strings.LastIndex(way, " = "); at > 0 { // a handler can have one, too
+			way, proof = way[:at], way[at+3:]
+		}
 		if name, call := strings.CutPrefix(way, "call "); call {
 			if !actions[name] {
 				t.Errorf("%s: the core has no %s", feature, name)

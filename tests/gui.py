@@ -390,9 +390,8 @@ def inside(app, world, shots):
     wait("edit form", lambda: App.find("heading", "Edit Photos"))
     time.sleep(0.4)
     replace("Pictures")
-    App.click("check box", "phone")
     App.click("check box", "attic")
-    # Meanwhile somebody else shares it with the phone, too.
+    # Meanwhile somebody else shares it with the phone, which this form knows nothing about.
     laptop.request("PATCH", "config/folders/photos", {"devices": [*photos["devices"], {"deviceID": phone.id}]})
     time.sleep(1)
     App.click("button", "Save", DETAILS)

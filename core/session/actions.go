@@ -298,6 +298,9 @@ func needsPassword(state State, args Args, folder map[string]any) error {
 			if request.encrypted && !encrypted {
 				return errors.New(request.DeviceName + " sends this folder encrypted, but yours is not")
 			}
+			if encrypted && !request.encrypted && !request.expects {
+				return errors.New(request.DeviceName + " sends this folder as it is, but yours is encrypted")
+			}
 		}
 		for _, device := range state.Devices {
 			if device.ID == id && device.untrusted && !encrypted {

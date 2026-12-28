@@ -76,7 +76,7 @@ export const G7_loadingEnds = never(25, () => (/^Loading$/m.test(page.current.al
 export const G8_theConnectionComesBack = never(20, () => !page.current.offline);
 export const G5_theDetailsAreOfWhatIsChosen = never(1.5, () => (page.current.details?.length && page.current.chosen.length ? same(page.current.details, page.current.chosen) : null));
 export const oneDialogAtATime = always(() => page.current.dialogs <= 1);
-export const G11_theFocusIsInTheDialog = never(1, () => !page.current.focusOutside);
+export const G11_theFocusIsInTheDialog = never(0.3, () => (page.current.dialogs ? !page.current.focusOutside : null));
 export const nothingSticksOut = always(() => page.current.long || page.current.wide <= 1);
 
 // Most of what can be clicked is in the file tree and beside it, and only moves.

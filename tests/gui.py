@@ -469,6 +469,7 @@ def inside(app, world, shots):
     wait("Return hits the button of the same folder", lambda: laptop.folder("Pictures")["paused"])
     keys("-k", "space")
     wait("so does space", lambda: not laptop.folder("Pictures")["paused"])
+    wait("all buttons are on again", lambda: App.find("button", "Rescan", DETAILS, enabled=True))  # Tab leaves out the others
     for _ in range(4):
         keys("-k", "Tab")
     keys("-k", "Return")

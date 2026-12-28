@@ -84,6 +84,11 @@ def inside(app, world, seconds, seed):
         keys("-k", "Escape")
     page(2)
     wait("the list of folders", lambda: App.find("heading", "Folders"))
+    # A window that has stopped listening would still look right.
+    wait("connected", lambda: not App.says("This is the last known state"))
+    for one in laptop.get("config/folders")[:1]:
+        laptop.request("PATCH", f"config/folders/{one['id']}", {"label": "At the end"})
+        wait("news arrive", lambda: App.find("list item", "At the end"))
 
     def names():
         listed = {re.sub(r"\s+", " ", name) for _, role, name, _, _ in App.nodes() if role == "list item"}

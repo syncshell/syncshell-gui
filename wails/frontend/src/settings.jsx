@@ -49,7 +49,7 @@ export function Settings({ name, state, close }) {
   const [changed, setChanged] = useState({}); // part -> key -> value
   const [tab, setTab] = useState(advanced ? 'options' : 'General');
   const [error, setError] = useState('');
-  const [wrong, setWrong] = useState({}); // key -> why it does not work
+  const [wrong, setWrong] = useState(''); // why the one field that is checked does not work
   useEffect(() => { ask('config').then(setConfig, (failed) => setError(failed.message)); }, []);
   const parts = config ? { ...partsOf(config), ...(!advanced && { app: { at: { tui: state.tui, webUI: state.webUI } } }) } : {};
   const fields = !config ? [] : advanced
@@ -81,7 +81,7 @@ export function Settings({ name, state, close }) {
     <Dialog title={advanced ? 'Advanced' : 'Settings'} close={close} wide actions={(
       <>
         <Button onClick={close}>Cancel</Button>
-        <Button type="submit" kind="primary" form="settings" disabled={count === 0 || Object.values(wrong).some(Boolean)}>Save</Button>
+        <Button type="submit" kind="primary" form="settings" disabled={count === 0 || !!wrong}>Save</Button>
         {error && <p class="error" role="alert">{error}</p>}
       </>
     )}>
@@ -104,10 +104,9 @@ export function Settings({ name, state, close }) {
         {tab === 'Web UI' && !advanced ? fields.map((one) => (
           <WhichWebUI key="webUI" of={one} own={state.connection.webURL} value={read(one)} set={(value) => write(one, value)}
             theme={read({ part: 'gui', key: 'theme' })} setTheme={(value) => write({ part: 'gui', key: 'theme' }, value)}
-            setWrong={(why) => setWrong((old) => ({ ...old, webUI: why }))} />
+            setWrong={setWrong} />
         )) : fields.map((one) => (one.part === 'app' ? (
-          <Opens key={one.key} of={one} value={read(one)} set={(value) => write(one, value)}
-            setWrong={(why) => setWrong((old) => ({ ...old, [one.key]: why }))} />
+          <Opens key={one.key} of={one} value={read(one)} set={(value) => write(one, value)} setWrong={setWrong} />
         ) : (
           <Setting key={`${one.part}.${one.key}.${one.inner}`} of={one} value={read(one)} set={(value) => write(one, value)}
             edited={changed[one.part]?.[one.key] !== undefined} />
@@ -127,7 +126,7 @@ function Opens({ of, value, set, setWrong }) {
     const timer = setTimeout(() => ask('app.check', { id: of.key, text: value }).then((next) => {
       if (current) { setResult(next); setWrong(next.error); }
     }, (failed) => current && setWrong(failed.message)), 250);
-    return () => { current = false; clearTimeout(timer); };
+    return () => { current = false; clearTimeout(timer); setWrong(''); };
   }, [value]);
   const others = of.normal ? result.found.filter((one) => one && one !== value) : [];
   return (
@@ -153,7 +152,6 @@ function WhichWebUI({ of, own, value, set, theme, setTheme, setWrong }) {
   useEffect(() => { ask('webuis').then(setAll, () => {}); }, []);
   const choose = (next) => {
     setElsewhere(next === '');
-    setWrong('');
     if (next === '') return set(value === own ? '' : value);
     set(own);
     setTheme(next);

@@ -1,11 +1,12 @@
 // The lists of folders and devices, and the details of what is chosen in them.
 import { ChevronRight, Folder, Pause, Play, RefreshCw } from 'lucide-preact';
+import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 
 import { DeviceForm, FolderForm } from './forms.jsx';
 import { ask } from './core.js';
 import { Divider } from './divider.jsx';
-import { Button, IconButton, ID, onPress, Path, Progress, SearchField, State } from './parts.jsx';
+import { Button, IconButton, ID, Menu, onPress, Path, Progress, SearchField, State } from './parts.jsx';
 
 // With little room, what is above is cut first: the last name tells folders apart.
 const Place = ({ path }) => {
@@ -50,8 +51,8 @@ export function List({ state, online, run, setForm, setNotice, openTree, page, i
       <div class="find"><SearchField label={`Search ${page.toLowerCase()}`} value={query} set={setQuery} /></div>
       <div class="rows" role="listbox" aria-label={page} aria-multiselectable="true">
         {rows.map((one) => (
-          <>
-            <button key={one.id} class="row" role="option" aria-selected={chosen.includes(one.id)}
+          <Fragment key={one.id}>
+            <button class="row" role="option" aria-selected={chosen.includes(one.id)}
               tabIndex={one.id === stop ? 0 : -1} data-id={one.id}
               title={kind === 'folder' ? into(one, 'Double click') : one.name}
               onContextMenu={kind === 'folder' ? (event) => {
@@ -74,49 +75,20 @@ export function List({ state, online, run, setForm, setNotice, openTree, page, i
               <Progress of={one} />
             </button>
             {one.own && <hr />}
-          </>
+          </Fragment>
         ))}
         {state.self.id && items.length === 0 && (
           <p class="empty">{query.trim() ? `No ${kind} like this.` : `No ${page.toLowerCase()} yet.`}</p>
         )}
       </div>
       {menu && (
-        <RowMenu {...menu} close={() => setMenu(null)} entries={[
-          ['Open in Syncshell', 'Double Click', () => openTree(menu.id)],
-          ['Open in File Browser', 'Ctrl+Click', () => browse(menu.id)],
-        ]} />
+        <Menu at={menu} close={() => setMenu(null)}>
+          {[['Open in Syncshell', 'Double Click', openTree], ['Open in File Browser', 'Ctrl+Click', browse]].map(([label, keys, go]) => (
+            <button key={label} role="menuitem" aria-label={label} onClick={() => { setMenu(null); go(menu.id); }}>{label}<small>{keys}</small></button>
+          ))}
+        </Menu>
       )}
     </section>
-  );
-}
-
-function RowMenu({ x, y, entries, close }) {
-  const box = useRef();
-  useEffect(() => {
-    const buttons = [...box.current.querySelectorAll('button')];
-    buttons[0].focus();
-    const onMouse = (event) => { if (!box.current.contains(event.target)) close(); };
-    const onKeyDown = (event) => {
-      const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-      if (step) buttons.at((buttons.indexOf(document.activeElement) + step) % buttons.length).focus();
-      else if (event.key === 'Escape') close();
-      else return;
-      event.preventDefault();
-      event.stopPropagation();
-    };
-    addEventListener('mousedown', onMouse);
-    addEventListener('keydown', onKeyDown, true); // before the list gets it
-    return () => {
-      removeEventListener('mousedown', onMouse);
-      removeEventListener('keydown', onKeyDown, true);
-    };
-  }, []);
-  return (
-    <div class="menu at" role="menu" ref={box} style={{ left: x, top: y }}>
-      {entries.map(([label, keys, go]) => (
-        <button key={label} role="menuitem" aria-label={label} onClick={() => { close(); go(); }}>{label}<small>{keys}</small></button>
-      ))}
-    </div>
   );
 }
 

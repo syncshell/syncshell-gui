@@ -645,6 +645,14 @@ def inside(app, world, shots):
     replace("/nowhere/tui")
     wait("a wrong path is told", lambda: App.says("There is no file /nowhere/tui"))
     wait("and cannot be saved", lambda: App.find("button", "Save", enabled=False))
+    # Leaving the tab while the last letter is still being checked.
+    keys("x", "-M", "shift", "-k", "Tab", "-k", "Tab", "-m", "shift", "-k", "Return")
+    wait("another tab", lambda: App.find("combo box", "Web UI to open"))
+    wait("an unfinished check does not block Save", lambda: App.find("button", "Save", enabled=True), 3)
+    App.click("button", "Save")
+    wait("but a wrong path is still refused", lambda: App.says("There is no file /nowhere/tuix"))
+    App.click("page tab", "TUI")
+    App.click("entry", "Command to open a TUI")
     replace("")
     keys("-k", "BackSpace")
     App.click("button", "Save")
@@ -667,6 +675,12 @@ def inside(app, world, shots):
     folder("Documents")
     wait("actions disabled", lambda: App.find("button", "Pause", DETAILS, enabled=False))
     shot(shots, "9-offline")
+    App.click(menu, "Menu")
+    wait("the menu starts at what works offline", lambda: App.focus() == "Documentation & About", 3)
+    keys("-k", "Down")
+    wait("and stays there", lambda: App.focus() == "Documentation & About", 3)
+    keys("-k", "Escape")
+    wait("escape closes the menu", lambda: App.find("heading", "Documents") and not App.find("menu item", "Settings"))
 
     assert process.poll() is None, "the app must still run"
     process.terminate()

@@ -92,6 +92,32 @@ export function Dialog({ title, close, wide, field, children, actions }) {
   );
 }
 
+// An open menu. Arrows go through what can be chosen, Escape and a click
+// elsewhere close it. at is a place in the window, for one under the mouse.
+export function Menu({ at, close, children }) {
+  const box = useRef();
+  useEffect(() => {
+    const entries = [...box.current.querySelectorAll('button:not(:disabled)')];
+    entries[0].focus();
+    const onMouse = (event) => { if (!box.current.contains(event.target)) close(); };
+    const onKeyDown = (event) => {
+      const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+      if (step) entries.at((entries.indexOf(document.activeElement) + step) % entries.length).focus();
+      else if (event.key === 'Escape') close();
+      else return;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    addEventListener('mousedown', onMouse);
+    addEventListener('keydown', onKeyDown, true); // before the page gets it
+    return () => {
+      removeEventListener('mousedown', onMouse);
+      removeEventListener('keydown', onKeyDown, true);
+    };
+  }, []);
+  return <div class={at ? 'menu at' : 'menu'} role="menu" ref={box} style={at && { left: at.x, top: at.y }}>{children}</div>;
+}
+
 export const problems = (state) => state.folders.filter((folder) => folder.status.role === 'error');
 
 // An explanation from the core. Its numbers, like "Out of sync: 1 item, 2.1 KiB",

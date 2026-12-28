@@ -1,11 +1,11 @@
 // The left column: the pages, the menu, and what this computer is doing.
 import { ChevronLeft, ChevronRight, PanelLeft, Search, TextAlignStart } from 'lucide-preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 
 import { Divider } from './divider.jsx';
 import { Logo } from './logo.jsx';
 import { notifications } from './pages.jsx';
-import { Button, IconButton, onPress, problems, State } from './parts.jsx';
+import { Button, IconButton, Menu, onPress, problems, State } from './parts.jsx';
 
 export const pages = ['File Tree', 'Folders', 'Devices', 'Activity', 'Conflicts', 'Notifications'];
 
@@ -17,7 +17,7 @@ export function Sidebar({ state, page, open, run, setDialog, narrow, setNarrow, 
     <nav class="sidebar">
       {!narrow && <Divider name="sidebar" />}
       <div class="tools">
-        <Menu setDialog={setDialog} online={connection.online} />
+        <MainMenu setDialog={setDialog} online={connection.online} />
         <IconButton icon={PanelLeft} label={narrow ? 'Show the sidebar (Ctrl+B)' : 'Hide the sidebar (Ctrl+B)'}
           onClick={() => setNarrow(!narrow)} />
         <IconButton icon={Search} label="Search everything (Ctrl+K)" onClick={() => setDialog({ name: 'search' })} />
@@ -61,32 +61,17 @@ export function Sidebar({ state, page, open, run, setDialog, narrow, setNarrow, 
 }
 
 // The menu of Syncshell Web.
-function Menu({ setDialog, online }) {
+function MainMenu({ setDialog, online }) {
   const [open, setOpen] = useState(false);
-  const box = useRef();
-  useEffect(() => {
-    if (!open) return;
-    box.current.querySelector('.menu button').focus();
-    const close = (event) => { if (!box.current.contains(event.target)) setOpen(false); };
-    addEventListener('mousedown', close);
-    return () => removeEventListener('mousedown', close);
-  }, [open]);
-  const onKeyDown = (event) => {
-    if (!open) return;
-    if (event.key === 'Escape') setOpen(false);
-    const entries = [...box.current.querySelectorAll('.menu button')];
-    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-    if (step) entries.at((entries.indexOf(document.activeElement) + step) % entries.length).focus();
-    if (step || event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); }
-  };
   const entry = (label, name, always) => (
     <button role="menuitem" disabled={!online && !always} onClick={() => { setOpen(false); setDialog({ name }); }}>{label}</button>
   );
   return (
-    <div class="holder" ref={box} onKeyDown={onKeyDown}>
-      <IconButton icon={TextAlignStart} label="Menu" aria-expanded={open} onClick={() => setOpen(!open)} />
+    <div class="holder">
+      <IconButton icon={TextAlignStart} label="Menu" aria-expanded={open} onClick={() => setOpen(!open)}
+        onMouseDown={(event) => open && event.stopPropagation()} />
       {open && (
-        <div class="menu" role="menu">
+        <Menu close={() => setOpen(false)}>
           {entry('Settings', 'settings')}
           {entry('Advanced', 'advanced')}
           {entry('Show ID', 'id')}
@@ -97,7 +82,7 @@ function Menu({ setDialog, online }) {
           {entry('Shut Down', 'shutdown')}
           <hr />
           {entry('Documentation & About', 'about', true)}
-        </div>
+        </Menu>
       )}
     </div>
   );

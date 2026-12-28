@@ -740,8 +740,12 @@ def inside(app, world, shots):
     wait("settings", lambda: App.find("heading", "Settings"))
     App.click("page tab", "Connections")
     App.click("check box", "Relaying")
+    App.click("page tab", "Access")
+    App.click("entry", "User")
+    keys("-d", "15", "ilse")
     App.click("button", "Save")
     wait("setting saved", lambda: laptop.get("config/options")["relaysEnabled"])
+    wait("text setting saved", lambda: laptop.get("config/gui")["user"] == "ilse")
     # Syncthing takes the first part and refuses the second one: a password has at most 72 letters.
     App.click(menu, "Menu")
     App.click("menu item", "Settings")

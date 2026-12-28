@@ -1,0 +1,182 @@
+# What the app can do, every way there, and what proves it. features_test.go
+# compares it with the code: a new button, key or action fails until it is here.
+#
+# class A changes or removes something in Syncthing or on disk
+#       B shows something that people act on
+#       C only shows or moves
+#
+# CLASS name | rules
+#   way = proof; proof
+#   call NAME = proof        an action or question of the core
+#
+# A way is the file and what a click runs. A proof is the name of a check in
+# tests/gui.py, or a Go test of core/session. For class A it has to look at
+# Syncthing or the disk, a message in the window is not enough. "gap: why" says
+# why there is none. Class C may leave it out.
+
+A pause and resume one | G1 G2
+  lists.jsx run('folder.pause', { id, paused: !paused }) = folder paused; folder resumed
+  lists.jsx run('device.pause', { id, paused: !paused }) = device paused; device resumed
+  call folder.pause = TestEveryActionAgainstRealDaemons
+  call device.pause = TestEveryActionAgainstRealDaemons
+
+A pause and resume all | G1 G2
+  lists.jsx run(`${kind}s.pause`, { paused: true }) = all folders paused; all devices paused
+  lists.jsx run(`${kind}s.pause`, { paused: false }) = all folders resumed; all devices resumed
+  call folders.pause = TestAllAtOnceAndIgnore
+  call devices.pause = TestAllAtOnceAndIgnore
+
+A scan | G2
+  lists.jsx run('folder.rescan', { id }) = folder scanned
+  lists.jsx run('folders.rescan') = all folders scanned
+  call folder.rescan = TestARepairedFolderLosesItsError
+  call folders.rescan = TestAllAtOnceAndIgnore
+
+A add and accept a folder | G1 G2 G3 G6 G10
+  lists.jsx setForm({ kind, add: true, key: 'add' }) = folder added
+  pages.jsx accept(card.request) = folder accepted; phone accepted
+  forms.jsx submit = folder added; folder renamed; device renamed
+  call folder.add = TestAnEncryptedOfferIsAcceptedAsOne; TestEveryActionAgainstRealDaemons
+
+A edit a folder and its members | G3 G10
+  lists.jsx setForm({ kind: 'folder', id, key: id }) = folder renamed
+  call folder.edit = TestANewMemberGetsNothingFromARemovedOne
+
+A override and revert | G5
+  lists.jsx setDialog({ name: folder.settle, of: folder }) = the other device has our version again; what was only here is gone
+  call folder.override = TestOverrideAndRevert
+  call folder.revert = TestOverrideAndRevert
+
+A remove | G4 G5
+  lists.jsx setDialog({ name: 'removeFolder', of: folder }) = folder removed
+  lists.jsx setDialog({ name: 'removeDevice', of: device }) = device removed
+  dialogs.jsx { close(); run(...does); } = folder removed; device removed; device ignored; has its name back
+  call folder.remove = TestEveryActionAgainstRealDaemons
+  call device.remove = TestEveryActionAgainstRealDaemons
+
+A add and rename a device | G1 G2 G3
+  lists.jsx setForm({ kind: 'device', id, key: id }) = device renamed
+  call device.add = TestEveryActionAgainstRealDaemons
+  call device.rename = TestEveryActionAgainstRealDaemons
+
+A dismiss and ignore an offer | G2 G5
+  pages.jsx run('request.dismiss', { deviceID: card.request.deviceID, id: card.request.folderID }) = request dismissed
+  pages.jsx setDialog({ name: 'ignore', of: card.request }) = device ignored
+  call request.dismiss = TestEveryActionAgainstRealDaemons
+  call request.ignore = TestAllAtOnceAndIgnore; TestNothingTouchesTheVersioning
+
+A settings and advanced | G1 G2 G3 G4
+  sidebar.jsx menu settings = setting saved; saved behind it
+  sidebar.jsx menu advanced = advanced setting saved
+  settings.jsx submit = setting saved; advanced setting saved
+  settings.jsx set(one) = gap: it fills the field in, Save is the way that changes something
+  call config.patch = TestSettingsAndLogs
+  call app.settings = TestOpenTUI; TestOpenAnotherWebUI
+
+A restart and shut down | G4 G5 G9
+  sidebar.jsx menu shutdown = Syncthing stopped
+  sidebar.jsx menu restart = gap: the throwaway Syncthing runs without the part that starts it again; Shut Down goes the same way
+  pages.jsx setDialog({ name: 'restart' }) = gap: the same question as in the menu
+  call syncthing.restart = gap: as above, and TestRandomUse restarts it
+  call syncthing.shutdown = Syncthing stopped
+
+A give a conflict copy its name back | G5 G10
+  pages.jsx setDialog({ name: 'restoreCopy', of: { ...one, copy, done: () => load('conflicts') } }) = has its name back
+  call conflict.restore = TestConflictGetsItsNameBack
+
+A errors of Syncthing | G2
+  pages.jsx run('errors.clear') = errors dismissed
+  call errors.clear = TestDismissedErrorsDisappear
+
+A start a Syncthing that never ran | G1 G5 G9
+  main.jsx run('start-syncthing') = syncthing asked to start once
+  call start-syncthing = TestFirstStartUsesTheServiceAndConnects; TestFirstStartWithoutServiceFails; TestServiceRefusesOrStaysSilent
+
+B open files | G2
+  files.jsx openFile(id, path) = TestOpenAFile
+  files.jsx openFile(id, dir ? path : above(path)) = TestOpenAFile
+  lists.jsx openFile(id, '') = TestOpenAFile
+  pages.jsx openChange(one, event) = TestOpenAFile
+  pages.jsx openFile(one.folder, one.current.path) = TestOpenAFile
+  pages.jsx openFile(one.folder, copy.path) = TestOpenAFile
+  pages.jsx openFile(one.folder, above(one.path)) = TestOpenAFile
+  key Ctrl+Return = ctrl with Return opens the file browser
+  call files.open = TestOpenAFile; ctrl with Return opens the file browser
+
+B open other programs | G2
+  sidebar.jsx run('open-webui') = the web ui opens
+  sidebar.jsx run('open-tui') = TestOpenTUI
+  dialogs.jsx open('') = Website opens our website
+  dialogs.jsx open('docs/') = Documentation opens our website
+  dialogs.jsx open(path) = TUI opens our website
+  sidebar.jsx menu about = about
+  call open-webui = the web ui opens
+  call open-tui = TestOpenTUI
+  call open-page = TUI opens our website
+
+B what is wrong | G7
+  sidebar.jsx setDialog({ name: 'problems' }) = the reason
+  pages.jsx setDialog({ name: 'problems' }) = gap: the same window as behind Needs Attention
+  lists.jsx setDialog({ name: 'problems' }) = gap: the same window as behind Needs Attention
+  dialogs.jsx { close(); openFolder(folder.id); } = gap: goes to a folder, as every link does
+  main.jsx setNotice('') = gap: closes the line below the page
+
+B files and conflicts | G7
+  lists.jsx openTree(id) = the files behind the button; TestFilesOfAFolder
+  files.jsx toggle(row) = TestFilesOfAFolder; ignored
+  pages.jsx load('conflicts.recheck') = TestAnOlderReadDoesNotReplaceANewerOne
+  call files.list = TestFilesOfAFolder; TestLocalChangesInAReceiveOnlyFolder
+  call files.info = TestFilesOfAFolder; both versions
+  call files.search = TestFilesOfAFolder; found
+  call conflicts = TestConflictGetsItsNameBack; no conflict left
+  call conflicts.recheck = TestAnOlderReadDoesNotReplaceANewerOne
+
+B what else is asked | G7
+  sidebar.jsx menu id = gap: only shows the ID that TestSettingsAndLogs reads
+  sidebar.jsx menu logs = logs
+  dialogs.jsx copy(id).then(() => setCopied(true)) = gap: the clipboard of the private desktop is not read
+  parts.jsx onCopy = gap: the clipboard of the private desktop is not read
+  pages.jsx setMore(true) = gap: needs more than 50 changes
+  call changes = TestLostEventsLeaveNoHole
+  call logs = TestSettingsAndLogs; logs
+  call config = TestSettingsAndLogs
+  call webuis = TestAnOwnWebUI; a choice of web uis
+  call app.check = TestOpenTUI; a wrong path is told
+  call qr = TestSettingsAndLogs
+
+C move and look | G8 G11
+  dialogs.jsx close = cancelled
+  dialogs.jsx go(one) = shown in the tree
+  files.jsx openDevice(one.id)
+  files.jsx openFolder(id)
+  files.jsx reveal(id, path)
+  forms.jsx close = the error goes with its form
+  lists.jsx open(share.id) = a name leads to its device
+  lists.jsx setUnfolded(!unfolded) = folded
+  lists.jsx { setMenu(null); go(menu.id); } = its files
+  pages.jsx open
+  pages.jsx setShown((old) => old.filter((one) => one !== card)) = closed
+  parts.jsx close
+  settings.jsx close
+  settings.jsx setTab(one) = another tab
+  sidebar.jsx back = back at the folder
+  sidebar.jsx forward
+  sidebar.jsx menu keys
+  sidebar.jsx setDialog({ name: 'search' })
+  sidebar.jsx setNarrow(!narrow)
+  sidebar.jsx setOpen(!open) = escape closes the menu
+  sidebar.jsx { setOpen(false); setDialog({ name }); }
+  key j k h l, arrows = j moves down; k moves up; l enters the details; h comes back to the row
+  key gg, G = gg to the first; G goes to the last row
+  key Ctrl+D, Ctrl+U = Page Down scrolls
+  key Return = Return leads to the files
+  key l, h = ignored
+  key / = a slash searches
+  key Ctrl+K = found
+  key Ctrl+N, Ctrl+P
+  key gt, gT, Ctrl+1 to 6 = gt goes to the next page
+  key Ctrl+O, Ctrl+I, Alt+Left, Alt+Right = ctrl-o comes back; and forward again
+  key Shift with j k or arrows = details of two folders
+  key Ctrl+B
+  key Escape = Escape in a field closes the form; Escape closes
+  key ? = the list of keys

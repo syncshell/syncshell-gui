@@ -91,7 +91,7 @@ export function useKeys(actions) {
     // A key of nvim becomes the one that every part knows.
     const translate = (event) => {
       const { key, ctrlKey, altKey, metaKey, shiftKey, target } = event;
-      if (!event.isTrusted || altKey || metaKey) return;
+      if (!event.isTrusted || altKey || metaKey || key === 'Shift') return; // Shift comes before the T of gT
       const { step, back, forward, search, showHelp } = now.current;
       const [was] = [before, before = ''];
       let does;

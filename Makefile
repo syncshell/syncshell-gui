@@ -10,7 +10,7 @@ EXE = $(if $(filter Windows_NT,$(OS)),.exe)
 GO_BUILD = go build -trimpath -ldflags '-s -w'
 
 .PHONY: wails rune frontend build-wails build-rune build-core build-fixture fixture test test-gui
-.PHONY: shots test-gui-wails pictures build-standin budget cross cross-wails cross-rune-windows check-rune-macos
+.PHONY: verify verify-long shots test-gui-wails pictures build-standin budget cross cross-wails cross-rune-windows check-rune-macos
 
 wails: build-wails
 	$(BIN)/syncshell-wails $(FLAGS)
@@ -48,6 +48,13 @@ fixture: build-fixture
 test:
 	go vet ./core/...
 	go test -race -parallel 6 ./core/...
+
+# Everything that is promised, and one table of what holds. verify-long adds
+# random use for ten minutes each and the click test. It needs BOMBADIL.
+verify:
+	tests/verify.sh
+verify-long:
+	tests/verify.sh --long
 
 # Clicks through both apps on an invisible desktop.
 test-gui: build-wails build-rune build-fixture

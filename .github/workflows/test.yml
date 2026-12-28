@@ -44,6 +44,24 @@ jobs:
           name: core
           use_oidc: true
 
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        with:
+          go-version-file: go.mod
+      - name: Install pinned Syncthing
+        run: |
+          curl --fail --location --silent --show-error \
+            https://github.com/syncthing/syncthing/releases/download/v2.1.7/syncthing-linux-amd64-v2.1.7.tar.gz \
+            --output "$RUNNER_TEMP/syncthing.tar.gz"
+          echo "2edc416e7ed136b7c858ed5f3f02a3b8316589605e54c380228ceea7acbf0142  $RUNNER_TEMP/syncthing.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/syncthing.tar.gz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/syncthing-linux-amd64-v2.1.7" >> "$GITHUB_PATH"
+      - run: make verify
+
   app:
     runs-on: ubuntu-latest
     timeout-minutes: 20

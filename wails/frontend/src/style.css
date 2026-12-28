@@ -92,6 +92,8 @@ progress::-webkit-progress-value { background: var(--info); transition: width 0.
 button.attention { background: var(--error); color: var(--bg); font-weight: 600; }
 .stale button.attention { background: var(--muted); }
 .connection hr { margin: 0; }
+.this { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; white-space: nowrap; }
+@media (max-height: 539px) { .uptime { display: none; } }
 .rates { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 2px 6px; padding: 0 10px; }
 .rates.gone { visibility: hidden; } /* the pages below keep their place */
 @media (max-height: 539px) { .rates.gone, .rates.gone + hr { display: none; } } /* the error needs it */

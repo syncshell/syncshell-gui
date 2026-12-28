@@ -81,8 +81,11 @@ type FirstStart struct {
 
 // Self is the device Syncthing runs on.
 type Self struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Size   string `json:"size"`   // of all folders here, "" until each one is known
+	Help   string `json:"help"`   // what that number is
+	Uptime string `json:"uptime"` // of Syncthing
 }
 
 // Notice is something Syncthing itself wants to say.

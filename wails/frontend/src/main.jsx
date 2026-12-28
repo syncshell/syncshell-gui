@@ -254,8 +254,14 @@ function Sidebar({ state, page, open, run, setDialog, narrow, setNarrow, back, f
             </>
           ))}
           <div class="connection">
-            <h2 class="name" title={self.name}>{self.name}</h2>
+            <div class="this">
+              <h2 class="name" title={self.name}>{self.name}</h2>
+              <small title={self.help}>{self.size}</small>
+            </div>
             <hr />
+            {connection.online && self.uptime && (
+              <small class="this uptime" title="How long Syncthing has been running"><span>Uptime</span><span>{self.uptime}</span></small>
+            )}
             {attention ? (
               <Button kind="attention" title="Show what is wrong" onClick={() => setDialog({ name: 'problems' })}>
                 {connection.status.text}

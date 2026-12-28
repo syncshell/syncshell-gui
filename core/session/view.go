@@ -27,7 +27,7 @@ func (d *data) view(now time.Time) State {
 			Down: d.rate(down, ""), Up: d.rate(up, ""),
 			Receiving: in >= max(1, out/20), Sending: out >= max(1, in/20),
 		},
-		Self:       Self{ID: d.System.MyID, Name: d.deviceName(d.System.MyID)},
+		Self:       d.self(now),
 		FolderRoot: d.folderRoot(),
 		Requests:   d.requests(now),
 		Notices:    d.notices(now),
@@ -265,6 +265,47 @@ func folderStatus(folder syncthing.Folder, status syncthing.FolderStatus) Status
 		return Status{"Unshared", Muted}
 	}
 	return Status{"Up to Date", Success}
+}
+
+// self adds up what Syncthing calls the local state, as its Web UI does.
+func (d *data) self(now time.Time) Self {
+	self := Self{ID: d.System.MyID, Name: d.deviceName(d.System.MyID)}
+	if !d.started.IsZero() {
+		self.Uptime = lasting(now.Sub(d.started))
+	}
+	files, bytes, folders, paused := 0, int64(0), 0, 0
+	for _, folder := range d.Config.Folders {
+		state, known := d.status[folder.ID]
+		switch {
+		case folder.Paused:
+			paused++
+		case !known:
+			return self // a part of the sum would look like all of it
+		default:
+			files, bytes, folders = files+state.LocalFiles, bytes+state.LocalBytes, folders+1
+		}
+	}
+	if folders == 0 {
+		return self
+	}
+	self.Size = size(bytes)
+	self.Help = count(files, "file") + " in " + count(folders, "folder") + " on this computer. Ignored files and old versions are not in it"
+	if paused > 0 {
+		self.Help += ", nor " + count(paused, "paused folder")
+	}
+	self.Help += "."
+	return self
+}
+
+func lasting(past time.Duration) string {
+	switch hours := int(past.Hours()); {
+	case hours >= 24:
+		return fmt.Sprintf("%d d %d h", hours/24, hours%24)
+	case hours > 0:
+		return fmt.Sprintf("%d h", hours)
+	default:
+		return fmt.Sprintf("%d min", int(past.Minutes()))
+	}
 }
 
 func (d *data) notices(now time.Time) []Notice {

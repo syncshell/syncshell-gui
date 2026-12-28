@@ -172,3 +172,21 @@ func TestTheLogoMovesWithDownAndUp(t *testing.T) {
 		t.Errorf("both ways: %+v", now)
 	}
 }
+
+// The sum only shows when nothing is missing from it.
+func TestTheSizeOfAllFolders(t *testing.T) {
+	d := newData()
+	d.Config.Folders = []syncthing.Folder{{ID: "a"}, {ID: "b"}, {ID: "c", Paused: true}}
+	d.status["a"] = folderState{FolderStatus: syncthing.FolderStatus{LocalFiles: 1000, LocalBytes: 1 << 30}}
+	if self := d.self(time.Now()); self.Size != "" || self.Uptime != "" {
+		t.Errorf("before all is known: %+v", self)
+	}
+	d.status["b"] = folderState{FolderStatus: syncthing.FolderStatus{LocalFiles: 200, LocalBytes: 1 << 30}}
+	now := time.Now()
+	d.started = now.Add(-(2*24 + 23) * time.Hour)
+	self := d.self(now)
+	if self.Size != "2.0 GiB" || self.Uptime != "2 d 23 h" ||
+		self.Help != "1,200 files in 2 folders on this computer. Ignored files and old versions are not in it, nor 1 paused folder." {
+		t.Errorf("got %+v", self)
+	}
+}

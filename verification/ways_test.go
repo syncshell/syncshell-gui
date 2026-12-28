@@ -22,8 +22,12 @@ func ways(t *testing.T) map[string]string {
 	}
 	for _, path := range files {
 		name, source := filepath.Base(path), read(t, path)
+		inButton := make(map[int]bool)
 		for _, start := range element.FindAllStringIndex(source, -1) {
 			tag, rest := attributes(source[start[1]:])
+			for at := range tag {
+				inButton[start[1]+at] = true
+			}
 			handler := ""
 			for _, on := range []string{"onClick=", "onPress(", "type=\"submit\""} {
 				if _, after, ok := strings.Cut(tag, on); ok && handler == "" {
@@ -46,7 +50,7 @@ func ways(t *testing.T) map[string]string {
 		}
 		// Fields, and what a click alone does not do.
 		for _, at := range otherWays.FindAllStringSubmatchIndex(source, -1) {
-			if handler := braces(source[at[2]:]); handler != "" {
+			if handler := braces(source[at[2]:]); handler != "" && !(source[at[2]:at[3]] == "Click" && inButton[at[2]]) {
 				found[name+" "+source[at[2]:at[3]]+" "+handler] = ""
 			}
 		}
@@ -66,7 +70,7 @@ var (
 	element    = regexp.MustCompile(`<(?:Button|IconButton|button)\b`)
 	fixedLabel = regexp.MustCompile(`(?:aria-label|label)="([^"]+)"`)
 	fixedText  = regexp.MustCompile(`^\s*([A-Z][\w& ]+?)\s*</`)
-	otherWays  = regexp.MustCompile(`\bon(Input|Change|DblClick|ContextMenu|PointerDown)=`)
+	otherWays  = regexp.MustCompile(`\bon(Click|Input|Change|DblClick|ContextMenu|PointerDown)=`)
 	menuEntry  = regexp.MustCompile(`\{entry\('([^']+)', '([^']+)'`)
 	helpEntry  = regexp.MustCompile(`(?m)^  \['([^']+)'`)
 	space      = regexp.MustCompile(`\s+`)

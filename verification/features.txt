@@ -172,6 +172,7 @@ C move and look | G8 G11
   files.jsx DblClick (row.dir ? toggle(row) : openFile(row.id, row.path))
   files.jsx DblClick event.stopPropagation()
   lists.jsx DblClick enter(one, event) : undefined = {what} leads to the files
+  lists.jsx Click enter(one, event) = {what} leads to the files
   lists.jsx ContextMenu { event.preventDefault(); setMenu({ id: one.id, x: event.clientX, y: event.clientY }); } : undefined = the row's menu
   parts.jsx Input set(event.target.value) = a slash searches
   sidebar.jsx back = back at the folder

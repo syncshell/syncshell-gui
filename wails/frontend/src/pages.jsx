@@ -79,7 +79,7 @@ export function Conflicts({ state, setDialog, openFile }) {
         one lies beside it as a copy. Compare them, keep what you need and delete the rest in your file manager.</p>
       {failed && <p class="error" role="alert">{failed}</p>}
       {!list && !failed && <p class="empty">Looking through all files. This can take a while.</p>}
-      {list && shown.length === 0 && <p class="empty">{list.length ? 'No conflict like this.' : 'No conflicts.'}</p>}
+      {list && !failed && shown.length === 0 && <p class="empty">{list.length ? 'No conflict like this.' : 'No conflicts.'}</p>}
       {shown.map((one) => (
         <article class="card calm" key={`${one.folder}\n${one.path}`}>
           <strong><Path path={one.path} /></strong>

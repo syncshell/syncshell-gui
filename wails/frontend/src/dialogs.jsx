@@ -187,7 +187,8 @@ function Everywhere({ state, close, openFolder, openDevice, showFile }) {
           </button>
         ))}
         {waiting && <p class="empty">{searching}</p>}
-        {some && !waiting && list.length === 0 && <p class="empty">Nothing like this.</p>}
+        {error && <p class="error">{error}</p>}
+        {some && !waiting && !error && list.length === 0 && <p class="empty">Nothing like this.</p>}
       </div>
     </Dialog>
   );

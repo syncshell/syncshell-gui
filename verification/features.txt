@@ -121,6 +121,10 @@ B open other programs | G2
   call open-webui = the web ui opens
   call open-tui = TestOpenTUI
   call open-page = TUI opens our website
+  dialogs.jsx act('open-docs').then(setNotice) = and those of Syncthing
+  settings.jsx act('open-docs', { id: 'options' }) = all options in the documentation
+  settings.jsx act('open-docs', { id: name.toLowerCase() }) = one option in the documentation
+  call open-docs = one option in the documentation
 
 B what is wrong | G7
   sidebar.jsx setDialog({ name: 'problems' }) = the reason
@@ -142,7 +146,6 @@ B files and conflicts | G7
 B what else is asked | G7
   sidebar.jsx menu id = gap: only shows the ID that TestSettingsAndLogs reads
   sidebar.jsx menu logs = logs
-  dialogs.jsx copy(id).then(() => setCopied(true)) = gap: the clipboard of the private desktop is not read
   parts.jsx onCopy = gap: the clipboard of the private desktop is not read
   pages.jsx setMore(true) = gap: needs more than 50 changes
   call changes = TestLostEventsLeaveNoHole
@@ -195,5 +198,7 @@ C move and look | G8 G11
   key Ctrl+O, Ctrl+I, Alt+Left, Alt+Right = ctrl-o comes back; and forward again
   key Shift with j k or arrows = details of two folders
   key Ctrl+B
+  key Ctrl with +, - or 0
+  parts.jsx setWhole(!whole)
   key Escape = Escape in a field closes the form; Escape closes
   key ? = the list of keys

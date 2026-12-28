@@ -261,8 +261,10 @@ type data struct {
 
 type folderState struct {
 	syncthing.FolderStatus
-	failed []syncthing.FileError
-	again  bool // shown until the next load reads it again
+	failed []syncthing.FileError // without those that only wait for a device
+	broken int                   // so many of them
+	waits  bool                  // for a device, and nothing else is wrong
+	again  bool                  // shown until the next load reads it again
 }
 
 type share struct{ folder, device string }
@@ -341,8 +343,14 @@ func (d *data) load(ctx context.Context, client *syncthing.Client, publish func(
 		}
 		state := folderState{FolderStatus: status}
 		if status.Errors > 0 || status.PullErrors > 0 {
-			state.failed, err = client.FolderErrors(ctx, id, errorLimit)
+			all, err := client.FolderErrors(ctx, id, listLimit)
 			state.again = err != nil
+			state.failed = slices.DeleteFunc(all, waitsForDevice)
+			state.waits = len(all) > 0 && len(state.failed) == 0
+			if state.broken = len(state.failed); len(all) >= listLimit { // there are more
+				state.broken = max(status.Errors, status.PullErrors)
+			}
+			state.failed = state.failed[:min(len(state.failed), errorLimit)]
 		}
 		d.status[id] = state
 		step()
@@ -385,7 +393,8 @@ func (d *data) apply(events []syncthing.Event) (reload bool) {
 		case "FolderSummary":
 			state := folderState{FolderStatus: body.Summary}
 			if state.Errors > 0 || state.PullErrors > 0 { // it does not say which
-				state.failed, state.again = d.status[body.Folder].failed, true
+				old := d.status[body.Folder]
+				state.failed, state.broken, state.waits, state.again = old.failed, old.broken, old.waits, true
 				reload = true
 			}
 			d.status[body.Folder] = state

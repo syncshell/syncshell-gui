@@ -16,24 +16,25 @@ import (
 // Synchronization" and GET /rest/db/status. Failed Items, Unexpected Items and
 // Starting are not in there, but in its Web UI and engine.
 var meanings = map[string]string{
-	"Loading":           "Syncthing has not answered yet.",
-	"Unknown":           "Syncthing has said nothing about this folder yet.",
-	"Unshared":          "Not shared with another device yet.",
-	"Paused":            "On hold. Its files are not compared.",
-	"Stopped":           "Stopped by an error. Its files are not compared.",
-	"Up to Date":        "This device has the latest version.",
-	"Starting":          "Syncthing is starting the folder.",
-	"Waiting to Scan":   "Waiting for other folders before scanning.",
-	"Scanning":          "Looking for changes on this device.",
-	"Waiting to Sync":   "Waiting for other folders before syncing.",
-	"Preparing to Sync": "Gathering the changes to synchronize.",
-	"Syncing":           "Downloading changes from other devices.",
-	"Waiting to Clean":  "Waiting to remove old versions of files.",
-	"Cleaning Versions": "Removing old versions of files.",
-	"Out of Sync":       "Not everything here is the latest version.",
-	"Failed Items":      "Some items could not be synchronized.",
-	"Local Additions":   "Receive only: changes made here are not sent.",
-	"Unexpected Items":  "Only encrypted data belongs here.",
+	"Loading":              "Syncthing has not answered yet.",
+	"Unknown":              "Syncthing has said nothing about this folder yet.",
+	"Unshared":             "Not shared with another device yet.",
+	"Paused":               "On hold. Its files are not compared.",
+	"Stopped":              "Stopped by an error. Its files are not compared.",
+	"Up to Date":           "This device has the latest version.",
+	"Starting":             "Syncthing is starting the folder.",
+	"Waiting to Scan":      "Waiting for other folders before scanning.",
+	"Scanning":             "Looking for changes on this device.",
+	"Waiting to Sync":      "Waiting for other folders before syncing.",
+	"Preparing to Sync":    "Gathering the changes to synchronize.",
+	"Syncing":              "Downloading changes from other devices.",
+	"Waiting to Clean":     "Waiting to remove old versions of files.",
+	"Cleaning Versions":    "Removing old versions of files.",
+	"Out of Sync":          "Not everything here is the latest version.",
+	"Failed Items":         "Some items could not be synchronized.",
+	"Waiting for a Device": "No connected device can send the missing files.\nIt goes on when one is there.",
+	"Local Additions":      "Receive only: changes made here are not sent.",
+	"Unexpected Items":     "Only encrypted data belongs here.",
 
 	"Ignored":           "Left out by the ignore patterns, not synchronized.",
 	"Conflict Copy":     "Changed on two devices, and this copy lost.\nIt is synced like any other file.",
@@ -66,13 +67,13 @@ func overallHelp(text string) string {
 const notTaken = "Send only: changes from others are not applied."
 
 // folderHelp has the numbers first, as headings, and then what they mean.
-func folderHelp(folder syncthing.Folder, status Status, state syncthing.FolderStatus) string {
+func folderHelp(folder syncthing.Folder, status Status, state folderState) string {
 	if folder.Paused || status.Text == "Loading" || status.Text == "Unknown" {
 		return meanings[status.Text]
 	}
 	var lines []string
 	add := func(line string) { lines = append(lines, line) }
-	if failed := max(state.Errors, state.PullErrors); failed > 0 {
+	if failed := max(state.Errors, state.PullErrors); state.fails() {
 		add("Failed: " + count(failed, "item"))
 	}
 	if state.NeedTotalItems > 0 {
@@ -110,9 +111,9 @@ func folderLocal(state syncthing.FolderStatus) string {
 // a folder as for the files in it: a folder that is being scanned was in sync at
 // the last scan, just like they were. That it is scanned is for the words.
 // Before the first scan nobody knows.
-func folderSync(status Status, local string, scanned bool) Role {
+func folderSync(status Status, local string, scanned, fails bool) Role {
 	switch {
-	case status.Role == Error:
+	case status.Role == Error || fails:
 		return Error
 	case !scanned:
 		return Muted

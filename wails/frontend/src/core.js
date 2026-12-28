@@ -1,5 +1,5 @@
 // The only file that knows about Wails.
-import { Call, Clipboard, Events } from '@wailsio/runtime';
+import { Call, Clipboard, Events, Window } from '@wailsio/runtime';
 
 export function follow(onState) {
   Events.On('state', (event) => onState(event.data));
@@ -19,3 +19,16 @@ export async function ask(name, args = {}) {
 }
 
 export const copy = (text) => Clipboard.SetText(text);
+
+// Everything larger (1), smaller (-1) or as usual (0). It stays for the next start.
+const sizes = [0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
+let size = Number(localStorage.getItem('zoom')) || 1;
+if (size !== 1) Window.SetZoom(size);
+export function zoom(step) {
+  const next = step ? sizes[sizes.indexOf(size) + step] ?? size : 1;
+  const left = size / next; // less room for everything
+  if (step > 0 && (innerWidth * left < 620 || innerHeight * left < 380)) return;
+  size = next;
+  localStorage.setItem('zoom', size);
+  Window.SetZoom(size);
+}

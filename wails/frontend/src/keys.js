@@ -1,5 +1,6 @@
 // Drives everything from the keyboard, with arrows or with the keys of nvim.
 import { useEffect, useRef } from 'preact/hooks';
+import { zoom } from './core.js';
 
 // For the window that lists them.
 export const help = [
@@ -16,10 +17,12 @@ export const help = [
   ['Ctrl+O, Ctrl+I, Alt+Left, Alt+Right', 'Back and forward'],
   ['Shift with j k or arrows', 'Take several folders or devices'],
   ['Ctrl+B', 'Hide or show the sidebar'],
+  ['Ctrl with +, - or 0', 'Everything larger, smaller or as usual'],
   ['Escape', 'Close'],
   ['?', 'This list'],
 ];
 
+const zooms = { '+': 1, '=': 1, '-': -1, 0: 0 };
 const plain = { j: 'ArrowDown', J: 'ArrowDown', k: 'ArrowUp', K: 'ArrowUp', h: 'ArrowLeft', l: 'ArrowRight', G: 'End' };
 const control = { d: 'PageDown', u: 'PageUp' };
 const whileTyping = { n: 'ArrowDown', p: 'ArrowUp' };
@@ -95,7 +98,8 @@ export function useKeys(actions) {
       const { step, back, forward, search, showHelp } = now.current;
       const [was] = [before, before = ''];
       let does;
-      if (isText(target)) {
+      if (ctrlKey && key in zooms) does = () => zoom(zooms[key]);
+      else if (isText(target)) {
         if (ctrlKey && whileTyping[key]) does = () => press(target, whileTyping[key]);
       } else if (ctrlKey) {
         if (control[key]) does = () => press(target, control[key]);

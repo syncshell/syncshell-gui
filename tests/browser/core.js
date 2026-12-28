@@ -14,3 +14,4 @@ export async function ask(name, args = {}) {
 }
 
 export const copy = async () => {};
+export const zoom = () => {};

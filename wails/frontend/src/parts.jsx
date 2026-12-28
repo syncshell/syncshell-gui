@@ -1,5 +1,5 @@
 // Small pieces that several pages use.
-import { Check, Copy, Info, Search, X } from 'lucide-preact';
+import { Check, Copy, Eye, EyeOff, Info, Search, X } from 'lucide-preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 
 import { copy } from './core.js';
@@ -40,8 +40,9 @@ export const InfoTip = ({ text }) => (
   <span class="more" tabIndex={0} role="img" aria-label={text} title={text}><Info size={14} /></span>
 );
 
-// One line, shortened in the middle. The whole ID shows on hover.
+// One line, shortened in the middle until the eye is clicked.
 export function ID({ id }) {
+  const [whole, setWhole] = useState(false);
   const [copied, setCopied] = useState(false);
   const onCopy = async () => {
     await copy(id);
@@ -50,11 +51,9 @@ export function ID({ id }) {
   };
   return (
     <span class="id">
-      <span class="short" tabIndex={0} aria-label={id}>
-        {id.slice(0, 7)}…{id.slice(-7)}
-        <span class="whole" aria-hidden="true">{id}</span>
-      </span>
-      <IconButton icon={copied ? Check : Copy} label={copied ? 'Copied' : 'Copy the ID'} onClick={onCopy} />
+      <span class="short" aria-label={id}>{whole ? id : `${id.slice(0, 7)}…${id.slice(-7)}`}</span>
+      <IconButton icon={whole ? EyeOff : Eye} label={whole ? 'Shorten the ID' : 'Show the whole ID'} onClick={() => setWhole(!whole)} />
+      <IconButton icon={copied ? Check : Copy} label={copied ? 'Copied' : 'Copy the whole ID'} onClick={onCopy} />
     </span>
   );
 }

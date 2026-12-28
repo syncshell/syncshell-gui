@@ -1,9 +1,11 @@
 // Settings and Advanced: values of Syncthing's configuration, and what the
 // buttons of this app open.
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { ExternalLink } from 'lucide-preact';
+import { useEffect, useId, useRef, useState } from 'preact/hooks';
 
 import { act, ask } from './core.js';
-import { Button, Dialog, InfoTip } from './parts.jsx';
+import notes from './notes.json';
+import { Button, Dialog, IconButton, InfoTip } from './parts.jsx';
 
 const field = (path, label, type) => ({ path, label, type });
 const settings = {
@@ -123,7 +125,8 @@ export function Settings({ name, state, close, setNotice }) {
       {!config && !error && <p class="empty">Reading</p>}
       {config && (advanced ? (
         <>
-          <p class="warning">Wrong values here can stop syncing.</p>
+          <p class="warning">Wrong values here can stop syncing. All of them are explained in
+            the <Button kind="link" title="docs.syncthing.net" onClick={() => act('open-docs', { id: 'options' })}>Syncthing documentation</Button>.</p>
           <select aria-label="Part" value={tab} onChange={({ target }) => leave(target.value, target)}>
             {Object.entries(parts).map(([key, { label }]) => <option key={key} value={key}>{label}</option>)}
           </select>
@@ -230,31 +233,51 @@ function Typed({ value, take, ...rest }) {
   );
 }
 
+// What a setting does. In Advanced, also the way to its place in the
+// documentation of Syncthing.
+function Note({ of }) {
+  const part = of.part.replace(/^(defaults\/)?(folder|device)s?(\/.*)?$/, '$2');
+  const name = `${part}.${of.key}`;
+  return (
+    <>
+      {notes[name] && of.inner !== 'unit' && <InfoTip text={notes[name]} />}
+      {!of.path && <IconButton icon={ExternalLink} kind="icon tiny" label={`${of.label} in the Syncthing documentation`}
+        onClick={() => act('open-docs', { id: name.toLowerCase() })} />}
+    </>
+  );
+}
+
 // The kind of field follows from the value. was is the saved one.
 function Setting({ of, value, was, set, edited }) {
   const secret = /password|apikey/i.test(of.key);
+  const id = useId();
   if (typeof value === 'boolean') {
-    return <label class="check"><input type="checkbox" checked={value} onChange={({ target }) => set(target.checked)} />{of.label}</label>;
+    return (
+      <div class="labeled">
+        <label class="check"><input type="checkbox" checked={value} onChange={({ target }) => set(target.checked)} />{of.label}</label>
+        <Note of={of} />
+      </div>
+    );
   }
   return (
-    <label class="field">
-      <span>{of.label}</span>
+    <div class="field">
+      <div class="labeled"><label for={id}>{of.label}</label><Note of={of} /></div>
       {of.type ? (
-        <select value={value} onChange={({ target }) => set(target.value)}>
+        <select id={id} value={value} onChange={({ target }) => set(target.value)}>
           {of.type.map((one) => <option key={one}>{one}</option>)}
         </select>
       ) : typeof value === 'number' ? (
-        <Typed type="number" step={of.path && !of.inner ? 1 : 'any'} min={of.path && 0} required value={value}
+        <Typed id={id} type="number" step={of.path && !of.inner ? 1 : 'any'} min={of.path && 0} required value={value}
           take={(text, valid) => set(valid ? Number(text) : undefined)} />
       ) : Array.isArray(value) ? (
-        <Typed value={value.join(', ')} spellcheck={false} take={(text) => {
+        <Typed id={id} value={value.join(', ')} spellcheck={false} take={(text) => {
           const list = text.split(of.path ? /[\s,]+/ : ',').map((one) => one.trim()).filter(Boolean); // addresses have no spaces
           set(was.length && was.every((one) => typeof one === 'number') ? list.map(Number) : list);
         }} />
       ) : secret ? (
-        <input type="password" autocomplete="off" value={edited ? value : ''} placeholder={value ? 'Set. Type to replace it' : 'Not set'}
+        <input id={id} type="password" autocomplete="off" value={edited ? value : ''} placeholder={value ? 'Set. Type to replace it' : 'Not set'}
           onInput={({ target }) => set(target.value || undefined)} />
-      ) : <input value={value} spellcheck={false} onInput={({ target }) => set(target.value)} />}
-    </label>
+      ) : <input id={id} value={value} spellcheck={false} onInput={({ target }) => set(target.value)} />}
+    </div>
   );
 }

@@ -109,7 +109,7 @@ func (e *Entry) say(text string, role Role) { e.Status, e.Help = Status{text, ro
 func (x exceptions) mark(rows map[string]*Entry, directory, folderKind string, now time.Time) {
 	failed := map[string]bool{}
 	for _, one := range x.failed {
-		failed[one.Path] = true
+		failed[one.Path] = !waitsForDevice(one)
 	}
 	needed := map[string]bool{}
 	below := map[string]*trouble{}
@@ -195,6 +195,13 @@ func (x exceptions) mark(rows map[string]*Entry, directory, folderKind string, n
 	}
 	for _, file := range x.failed {
 		one, inside := row(file.Path)
+		if waitsForDevice(file) {
+			if one != nil {
+				one.Sync = Warning
+				one.say("Waiting for a Device", Warning)
+			}
+			continue // what it is in counts it as out of sync
+		}
 		if inside != nil {
 			inside.failed++
 		}

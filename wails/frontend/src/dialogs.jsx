@@ -3,10 +3,10 @@
 import { Folder, File, Laptop } from 'lucide-preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 
-import { act, ask, copy } from './core.js';
+import { act, ask } from './core.js';
 import { searching, useFileSearch } from './files.jsx';
 import { help } from './keys.js';
-import { above, baseName, Button, Dialog, Path, problems, SearchField } from './parts.jsx';
+import { above, baseName, Button, Dialog, ID, Path, problems, SearchField } from './parts.jsx';
 import { questions } from './questions.js';
 import { search } from './search.js';
 import { Settings } from './settings.jsx';
@@ -50,16 +50,13 @@ function Problems({ state, close, openFolder }) {
 
 function ShowID({ state, close }) {
   const [picture, setPicture] = useState('');
-  const [copied, setCopied] = useState(false);
   useEffect(() => { ask('qr').then(setPicture, () => {}); }, []);
   const { id, name } = state.self;
   return (
-    <Dialog title={`ID of ${name}`} close={close} actions={(
-      <Button kind="primary" onClick={() => copy(id).then(() => setCopied(true))}>{copied ? 'Copied' : 'Copy'}</Button>
-    )}>
+    <Dialog title={`ID of ${name}`} close={close}>
       <p>Enter this ID on the other device, or scan it with the phone.</p>
       {picture && <img class="qr" src={`data:image/png;base64,${picture}`} alt="QR code of the ID" />}
-      <p class="path">{id}</p>
+      <ID id={id} />
     </Dialog>
   );
 }
@@ -77,7 +74,8 @@ function About({ state, close, setNotice }) {
     <Dialog title="Documentation & About" close={close} actions={(
       <>
         <Button onClick={() => open('')}>Website</Button>
-        <Button kind="primary" onClick={() => open('docs/')}>Documentation</Button>
+        <Button onClick={() => open('docs/')}>Documentation</Button>
+        <Button title="docs.syncthing.net" onClick={() => act('open-docs').then(setNotice)}>Syncthing Docs</Button>
       </>
     )}>
       <p>Syncthing keeps your folders the same on all your devices, without a cloud. Syncshell shows
@@ -94,7 +92,7 @@ function About({ state, close, setNotice }) {
 }
 
 const Keys = ({ close }) => (
-  <Dialog title="Keys" close={close} wide>
+  <Dialog title="Keybindings" close={close} wide>
     <dl class="keys">{help.map(([keys, text]) => <div key={keys}><dt>{keys}</dt><dd>{text}</dd></div>)}</dl>
   </Dialog>
 );

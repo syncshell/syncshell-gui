@@ -529,9 +529,9 @@ def inside(app, world, shots):
     keys("-k", "Down")
     wait("nor does one in an empty place", lambda: App.holds("nonsense"))
     keys("?")
-    wait("a dialog above the form", lambda: App.find("heading", "Keys"))
+    wait("a dialog above the form", lambda: App.find("heading", "Keybindings"))
     keys("-k", "Escape")
-    wait("dialog closed", lambda: not App.find("heading", "Keys"))
+    wait("dialog closed", lambda: not App.find("heading", "Keybindings"))
     wait("Escape closes only the dialog", lambda: App.holds("nonsense"), 3)
     App.click("entry", "Device ID")
     replace(laptop.id)
@@ -652,8 +652,29 @@ def inside(app, world, shots):
     wait("and gt again", lambda: App.find("heading", "Devices"))
     keys("-M", "ctrl", "o", "-m", "ctrl")
     wait("ctrl-o comes back", lambda: App.find("heading", "Folders"))
+    usual = App.find("list item", "Documents")[2]
+    keys("-M", "ctrl", "-k", "minus", "-m", "ctrl")
+    wait("everything smaller", lambda: App.find("list item", "Documents")[2] < usual)
+    keys("-M", "ctrl", "0", "-m", "ctrl")
+    wait("and as usual", lambda: App.find("list item", "Documents")[2] == usual)
     keys("?")
-    wait("the list of keys", lambda: App.find("heading", "Keys"))
+    wait("the list of keys", lambda: App.find("heading", "Keybindings"))
+    keys("-k", "Escape")
+
+    App.click("button", "Menu")
+    App.click("menu item", "Show ID")
+    App.click("button", "Show the whole ID")
+    wait("the whole ID", lambda: App.find("button", "Shorten the ID") and App.says(laptop.id))
+    App.click("button", "Copy the whole ID")
+    wait("copied", lambda: App.find("button", "Copied"))
+    keys("-k", "Escape")
+
+    App.click("button", "Menu")
+    App.click("menu item", "Advanced")
+    App.click("button", "Syncthing documentation")
+    wait("all options in the documentation", lambda: (world / "opened").read_text().endswith("/users/config.html\n"))
+    App.click("button", "Audit file in the Syncthing documentation")
+    wait("one option in the documentation", lambda: "config-option-options.auditfile" in (world / "opened").read_text())
     keys("-k", "Escape")
 
     App.click("button", "Menu")
@@ -662,6 +683,8 @@ def inside(app, world, shots):
     for name, link in (("TUI", "docs/tui/"), ("Documentation", "docs/"), ("Website", "")):
         App.click("button", name)
         wait(f"{name} opens our website", lambda: (world / "opened").read_text().endswith(f"\nhttps://syncshell.io/{link}\n"))
+    App.click("button", "Syncthing Docs")
+    wait("and those of Syncthing", lambda: (world / "opened").read_text().endswith("\nhttps://docs.syncthing.net/\n"))
     keys("-k", "Escape")
 
     # The file tree, with a file of each kind.

@@ -62,12 +62,14 @@ export function Settings({ name, state, close, setNotice }) {
       return { ...one, part, key, inner };
     });
 
-  const read = ({ part, key, inner }) => {
-    const value = changed[part]?.[key] ?? parts[part].at[key];
-    return inner ? value[inner] : value;
+  // With an inner one, only that is sent: the other half may have changed.
+  const saved = ({ part, key, inner }) => (inner ? parts[part].at[key][inner] : parts[part].at[key]);
+  const read = (one) => {
+    const value = changed[one.part]?.[one.key];
+    return (one.inner ? value?.[one.inner] : value) ?? saved(one);
   };
   const write = ({ part, key, inner }, value) => {
-    const next = inner ? { ...(changed[part]?.[key] ?? parts[part].at[key]), [inner]: value } : value;
+    const next = inner ? { ...changed[part]?.[key], [inner]: value } : value;
     setChanged({ ...changed, [part]: { ...changed[part], [key]: next } });
   };
   // The dialog can be closed while it saves. Then an error shows below the page,
@@ -80,16 +82,16 @@ export function Settings({ name, state, close, setNotice }) {
     phase.current = 'saving';
     setError('');
     const name = (id) => (advanced ? parts[id].label : places[id]);
-    const saved = [];
+    const done = [];
     for (const [id, values] of Object.entries(changed)) {
       const failed = await (id === 'app' ? act('app.settings', { values }) : act('config.patch', { id, values }));
       if (failed) {
-        const text = saved.length ? `Saved: ${saved.join(', ')}. Not saved: ${name(id)}. ${failed}` : failed;
+        const text = done.length ? `Saved: ${done.join(', ')}. Not saved: ${name(id)}. ${failed}` : failed;
         if (phase.current === 'left') return setNotice(text);
         phase.current = 'open';
         return setError(text);
       }
-      saved.push(name(id));
+      done.push(name(id));
     }
     if (phase.current !== 'left') close();
   };
@@ -126,7 +128,7 @@ export function Settings({ name, state, close, setNotice }) {
         )) : fields.map((one) => (one.part === 'app' ? (
           <Opens key={one.key} of={one} value={read(one)} set={(value) => write(one, value)} setWrong={setWrong} />
         ) : (
-          <Setting key={`${one.part}.${one.key}.${one.inner}`} of={one} value={read(one)} set={(value) => write(one, value)}
+          <Setting key={`${one.part}.${one.key}.${one.inner}`} of={one} value={read(one)} was={saved(one)} set={(value) => write(one, value)}
             edited={changed[one.part]?.[one.key] !== undefined} />
         )))}
       </form>
@@ -194,8 +196,16 @@ A Web UI that something else serves is opened by its address.`} /></div>
   );
 }
 
-// The kind of field follows from the value.
-function Setting({ of, value, set, edited }) {
+// Typed text is no value yet: "0." is not a number, and a list ends with a comma
+// while it grows. So the field shows the text until it is left.
+function Typed({ value, take, ...rest }) {
+  const [text, setText] = useState(null);
+  return <input {...rest} value={text ?? value} onBlur={() => setText(null)}
+    onInput={({ target }) => { setText(target.value); take(target.value); }} />;
+}
+
+// The kind of field follows from the value. was is the saved one.
+function Setting({ of, value, was, set, edited }) {
   const secret = /password|apikey/i.test(of.key);
   if (typeof value === 'boolean') {
     return <label class="check"><input type="checkbox" checked={value} onChange={({ target }) => set(target.checked)} />{of.label}</label>;
@@ -208,11 +218,11 @@ function Setting({ of, value, set, edited }) {
           {of.type.map((one) => <option key={one}>{one}</option>)}
         </select>
       ) : typeof value === 'number' ? (
-        <input type="number" step="any" required value={value} onInput={({ target }) => set(Number(target.value))} />
+        <Typed type="number" step="any" required value={value} take={(text) => set(text === '' ? was : Number(text))} />
       ) : Array.isArray(value) ? (
-        <input value={value.join(', ')} onChange={({ target }) => {
-          const list = target.value.split(',').map((one) => one.trim()).filter(Boolean);
-          set(value.every((one) => typeof one === 'number') && value.length ? list.map(Number) : list);
+        <Typed value={value.join(', ')} spellcheck={false} take={(text) => {
+          const list = text.split(',').map((one) => one.trim()).filter(Boolean);
+          set(was.length && was.every((one) => typeof one === 'number') ? list.map(Number) : list);
         }} />
       ) : secret ? (
         <input type="password" autocomplete="off" value={edited ? value : ''} placeholder={value ? 'Set. Type to replace it' : 'Not set'}

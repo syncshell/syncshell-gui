@@ -1,8 +1,9 @@
 // Activity, conflicts and notifications.
+import { X } from 'lucide-preact';
 import { useEffect, useState } from 'preact/hooks';
 
 import { ask } from './core.js';
-import { Button, problems, SearchField, State } from './parts.jsx';
+import { Button, IconButton, problems, SearchField, State } from './parts.jsx';
 import { search } from './search.js';
 
 export function Activity({ state, setNotice }) {
@@ -179,9 +180,10 @@ export function Toasts({ state, page, open }) {
   return (
     <div class="toasts" role="status">
       {shown.filter(({ key }) => cards.some((card) => card.key === key)).map((card) => (
-        <button key={card.key} class={card.error ? 'toast bad' : 'toast'} onClick={open}>
-          <strong>{card.title}</strong><small>{card.detail}</small>
-        </button>
+        <div key={card.key} class={card.error ? 'toast bad' : 'toast'}>
+          <button onClick={open}><strong>{card.title}</strong><small>{card.detail}</small></button>
+          <IconButton icon={X} label="Close" onClick={() => setShown((old) => old.filter((one) => one !== card))} />
+        </div>
       ))}
     </div>
   );

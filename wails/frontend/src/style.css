@@ -194,12 +194,14 @@ legend { padding: 0 0 4px; }
 .copies small { text-align: right; }
 .copies > span:first-child, .copies > span:nth-child(4n + 1) { color: var(--muted); }
 
-.toasts { position: fixed; right: 14px; bottom: 14px; z-index: 3; display: grid; gap: 8px; width: 300px; }
+.toasts { position: fixed; right: 14px; bottom: 14px; z-index: 3; display: grid; gap: 8px; width: 330px; }
 .toast {
-  display: grid; gap: 2px; padding: 9px 12px; text-align: left; background: var(--side); border: 1px solid var(--accent);
+  display: flex; align-items: flex-start; padding-right: 5px; background: var(--side); border: 1px solid var(--accent);
   border-radius: 8px; box-shadow: 0 8px 24px #0006; animation: rise 0.2s ease-out;
 }
 .toast.bad { border-color: var(--error); }
+.toast > button:first-child { flex: 1; min-width: 0; display: grid; gap: 2px; padding: 9px 6px 9px 12px; background: none; text-align: left; }
+.toast > .icon { flex: none; margin-top: 5px; }
 .toast small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
 

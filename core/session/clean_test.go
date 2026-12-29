@@ -36,6 +36,13 @@ func online(t *testing.T, prepare func(*fakeSyncthing), test func(*fakeSyncthing
 
 func nothing(*fakeSyncthing) {}
 
+// at changes or reads the fake while the core is asking it.
+func (f *fakeSyncthing) at(what func()) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	what()
+}
+
 // Cancel and Add again: the second one comes before the first is in the state.
 func TestASecondAddFindsTheFirst(t *testing.T) {
 	online(t, nothing, func(fake *fakeSyncthing, _ *session.Session, do func(string, session.Args) string) {
@@ -58,12 +65,18 @@ func TestASecondAddFindsTheFirst(t *testing.T) {
 func TestOnlyTheFolderInTheQuestionIsTouched(t *testing.T) {
 	for _, action := range []string{"folder.remove", "folder.revert", "folder.override"} {
 		online(t, nothing, func(fake *fakeSyncthing, _ *session.Session, do func(string, session.Args) string) {
-			docs := fake.find("folders", "docs")
-			shown := docs["path"].(string)
-			docs["path"], fake.writes = "/somewhere/else", nil
-			if got := do(action, session.Args{ID: "docs", Path: shown}); !strings.Contains(got, "taken its place") || len(fake.writes) > 0 {
-				t.Errorf("%s: %q, %v", action, got, fake.writes)
-			}
+			var shown string
+			fake.at(func() {
+				docs := fake.find("folders", "docs")
+				shown = docs["path"].(string)
+				docs["path"], fake.writes = "/somewhere/else", nil
+			})
+			got := do(action, session.Args{ID: "docs", Path: shown})
+			fake.at(func() {
+				if !strings.Contains(got, "taken its place") || len(fake.writes) > 0 {
+					t.Errorf("%s: %q, %v", action, got, fake.writes)
+				}
+			})
 			if got := do(action, session.Args{ID: "docs", Path: "/somewhere/else"}); got != "" {
 				t.Errorf("%s: %q", action, got)
 			}
@@ -97,9 +110,9 @@ func TestAnOfferCountsUntilItIsTakenBack(t *testing.T) {
 	// Dismissed here, and then the connection to Syncthing is lost: it still counts.
 	online(t, offer("remoteEncrypted"), func(fake *fakeSyncthing, _ *session.Session, do func(string, session.Args) string) {
 		do("request.dismiss", session.Args{ID: "new", DeviceID: phone})
-		fake.freeze()
+		fake.at(fake.freeze)
 		time.Sleep(time.Minute)
-		fake.thaw()
+		fake.at(fake.thaw)
 		time.Sleep(time.Minute)
 		if got := do("folder.add", add); !strings.Contains(got, "may only have this folder encrypted") {
 			t.Errorf("dismissed: %q", got)
@@ -107,8 +120,10 @@ func TestAnOfferCountsUntilItIsTakenBack(t *testing.T) {
 	})
 	// The other device took it back: nothing is left of it.
 	online(t, offer("remoteEncrypted"), func(fake *fakeSyncthing, _ *session.Session, do func(string, session.Args) string) {
-		fake.withdraw("new", phone)
-		fake.event("PendingFoldersChanged", object{})
+		fake.at(func() {
+			fake.withdraw("new", phone)
+			fake.event("PendingFoldersChanged", object{})
+		})
 		time.Sleep(5 * time.Second)
 		if got := do("folder.add", add); got != "" {
 			t.Errorf("taken back: %q", got)
@@ -119,8 +134,10 @@ func TestAnOfferCountsUntilItIsTakenBack(t *testing.T) {
 		if requests := s.State().Requests; !slices.ContainsFunc(requests, func(one session.Request) bool { return one.Encrypted }) {
 			t.Errorf("the page does not learn it: %+v", requests)
 		}
-		fake.withdraw("new", phone)
-		fake.event("PendingFoldersChanged", object{})
+		fake.at(func() {
+			fake.withdraw("new", phone)
+			fake.event("PendingFoldersChanged", object{})
+		})
 		time.Sleep(5 * time.Second)
 		encrypted := add
 		encrypted.Encrypted = true

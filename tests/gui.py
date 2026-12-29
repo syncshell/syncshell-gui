@@ -950,7 +950,8 @@ def inside(app, world, shots):
     wait("text setting saved", lambda: laptop.get("config/gui")["user"] == "ilse")
 
     # A letter that is typed and deleted again leaves the password as it is.
-    laptop.request("PATCH", "config/gui", {"password": "geheim"})
+    # Syncthing's web access starts again after the change before.
+    wait("its web access is back", lambda: laptop.request("PATCH", "config/gui", {"password": "geheim"}) or True)
     wait("a password", lambda: laptop.get("config/gui")["password"].startswith("$2"))
     password = laptop.get("config/gui")["password"]
     wait("connected again", lambda: not App.says("This is the last known state"))

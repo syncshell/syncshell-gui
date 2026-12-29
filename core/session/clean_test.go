@@ -5,8 +5,10 @@ package session_test
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -77,7 +79,10 @@ func TestOnlyTheFolderInTheQuestionIsTouched(t *testing.T) {
 					t.Errorf("%s: %q, %v", action, got, fake.writes)
 				}
 			})
-			if got := do(action, session.Args{ID: "docs", Path: "/somewhere/else"}); got != "" {
+			if got := do(action, session.Args{ID: "docs", Path: "/somewhere/else", Type: "Receive Encrypted"}); !strings.Contains(got, "taken its place") {
+				t.Errorf("%s of another type: %q", action, got)
+			}
+			if got := do(action, session.Args{ID: "docs", Path: "/somewhere/else", Type: "Send & Receive"}); got != "" {
 				t.Errorf("%s: %q", action, got)
 			}
 		})
@@ -187,6 +192,24 @@ func TestWhatAnOfferSaidStillCounts(t *testing.T) {
 		encrypted.Encrypted = true
 		if got := do("folder.add", encrypted); got != "" || fake.find("folders", "new")["type"] != "receiveencrypted" {
 			t.Errorf("%q, %v", got, fake.find("folders", "new"))
+		}
+	})
+}
+
+// The same directory by another way is still the same.
+func TestALinkIsNoOtherPlace(t *testing.T) {
+	root := t.TempDir()
+	real, link := filepath.Join(root, "real"), filepath.Join(root, "link")
+	if err := errors.Join(os.Mkdir(real, 0o700), os.Symlink(real, link)); err != nil {
+		t.Skip(err)
+	}
+	online(t, func(fake *fakeSyncthing) { fake.find("folders", "docs")["path"] = real }, func(_ *fakeSyncthing, s *session.Session, do func(string, session.Args) string) {
+		if got := do("folder.add", session.Args{Name: "New", Path: link}); !strings.Contains(got, "already syncs this directory") {
+			t.Errorf("%q", got)
+		}
+		inside, _ := json.Marshal(session.Question{Text: filepath.Join(link, "not/there/yet")})
+		if name, err := s.Ask(t.Context(), "folder.overlap", inside); err != nil || name == "" {
+			t.Errorf("inside: %v, %v", name, err)
 		}
 	})
 }

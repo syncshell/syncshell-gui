@@ -28,7 +28,8 @@ import (
 type Args struct {
 	ID       string   `json:"id"`       // folder or device
 	Name     string   `json:"name"`     // device name or folder label
-	Path     string   `json:"path"`     // new folder
+	Path     string   `json:"path"`     // new folder, or the one in a question
+	Type     string   `json:"type"`     // of the folder in a question
 	Paused   bool     `json:"paused"`   // pause or resume
 	Share    []string `json:"share"`    // devices to add to a folder
 	Unshare  []string `json:"unshare"`  // devices to remove from a folder
@@ -83,7 +84,11 @@ func (s *Session) Do(ctx context.Context, action string, raw json.RawMessage) er
 	if client == nil {
 		return errors.New("Not connected to Syncthing")
 	}
-	ctx, cancel := context.WithTimeout(ctx, actionTimeout)
+	if action == "folder.add" || action == "device.add" {
+		s.adding <- struct{}{} // a second click must find what the first one added
+		defer func() { <-s.adding }()
+	}
+	ctx, cancel := context.WithTimeout(ctx, actionTimeout) // the wait before does not count
 	defer cancel()
 	// What a dismissed offer said still holds.
 	s.mu.Lock()
@@ -100,10 +105,6 @@ func (s *Session) Do(ctx context.Context, action string, raw json.RawMessage) er
 	}
 	if len(args.Share) > 0 && state.Loading {
 		return errors.New("Syncthing has not said yet what is offered. Try again in a moment")
-	}
-	if action == "folder.add" || action == "device.add" {
-		s.adding <- struct{}{} // a second click must find what the first one added
-		defer func() { <-s.adding }()
 	}
 	err := run(ctx, client, state, action, args)
 	switch action {
@@ -145,14 +146,15 @@ func run(ctx context.Context, client *syncthing.Client, state State, action stri
 		}
 		return failed
 	case "devices.pause":
+		var failed error
 		for _, device := range state.Devices { // without this one
 			if device.Paused != args.Paused {
 				if err := setPaused(ctx, client, syncthing.Devices, device.ID, args.Paused); err != nil {
-					return err
+					failed = errors.New(device.Name + ": " + err.Error())
 				}
 			}
 		}
-		return nil
+		return failed
 	case "folder.override": // makes the others like this device
 		if err := sameFolder(ctx, client, args); err != nil {
 			return err
@@ -218,7 +220,7 @@ func sameFolder(ctx context.Context, client *syncthing.Client, args Args) error 
 		return err
 	}
 	for _, folder := range folders {
-		if folder.ID == args.ID && args.Path != "" && folder.Path != args.Path {
+		if folder.ID == args.ID && (args.Path != "" && folder.Path != args.Path || args.Type != "" && folderType(folder.Type) != args.Type) {
 			return errors.New("Another folder has taken its place. Look at it again")
 		}
 	}
@@ -346,13 +348,22 @@ func patchConfig(ctx context.Context, client *syncthing.Client, args Args) error
 	return client.PatchConfig(ctx, args.ID, args.Values)
 }
 
-// place makes two ways to write a location comparable.
+// place makes two ways to a location comparable, also through symbolic links. The
+// end of it may not exist yet.
 func place(path string) string {
 	if rest, home := strings.CutPrefix(path, "~"); home {
 		root, _ := os.UserHomeDir()
 		path = root + rest
 	}
-	return filepath.Clean(path)
+	path = filepath.Clean(path)
+	for above, end := path, ""; ; above, end = filepath.Dir(above), filepath.Join(filepath.Base(above), end) {
+		if real, err := filepath.EvalSymlinks(above); err == nil {
+			return filepath.Join(real, end)
+		}
+		if above == filepath.Dir(above) {
+			return path
+		}
+	}
 }
 
 // editFolder adds and removes single devices, so that changes made elsewhere

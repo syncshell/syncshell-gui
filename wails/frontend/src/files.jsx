@@ -56,11 +56,17 @@ export function FileTree({ state, tree, openFile, openFolder, openDevice }) {
 
   const wanted = useRef(); // what is chosen is listed, however many there are
   wanted.current = chosen;
-  const load = (id, path, name = '') => ask('files.list', { id, path,
-    text: name || (wanted.current?.id === id && above(wanted.current.path) === path ? baseName(wanted.current.path) : '') }).then(
-    (listing) => setListings((old) => ({ ...old, [keyOf(id, path)]: listing })),
-    (failed) => setListings((old) => ({ ...old, [keyOf(id, path)]: { entries: [], note: failed.message } })),
-  );
+  const onTheWay = (id, path) => { // also the directories above it
+    const inside = path && `${path}/`;
+    return wanted.current?.id === id && wanted.current.path.startsWith(inside) ? wanted.current.path.slice(inside.length).split('/')[0] : '';
+  };
+  const load = (id, path, name = '') => {
+    const text = name || onTheWay(id, path);
+    return ask('files.list', { id, path, text }).then(
+      (listing) => setListings((old) => ({ ...old, [keyOf(id, path)]: listing })),
+      (failed) => setListings((old) => ({ ...old, [keyOf(id, path)]: { entries: [], note: failed.message } })),
+    );
+  };
   const unfold = (id, path, name) => { setOpen((old) => new Set(old).add(keyOf(id, path))); return load(id, path, name); };
   const fold = (id, path) => setOpen((old) => { const next = new Set(old); next.delete(keyOf(id, path)); return next; });
   const toggle = (row) => (open.has(keyOf(row.id, row.path)) ? fold : unfold)(row.id, row.path);

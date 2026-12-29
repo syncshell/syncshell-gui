@@ -89,7 +89,7 @@ export function FolderForm({ form, state, online, save, close }) {
     let current = !folder;
     if (current) ask('folder.overlap', { text: location }).then((name) => current && setNear(name), () => {});
     return () => { current = false; };
-  }, [location, state.folders.length]);
+  }, [location, state.folders.map((one) => one.path).join('\n')]);
 
   return (
     <Frame title={folder ? t('Edit {name}', { name: folder.label }) : t('Add Folder')}

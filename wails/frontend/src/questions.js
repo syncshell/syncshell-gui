@@ -19,18 +19,18 @@ export const questions = {
     title: t('Remove {name}?', { name }), action: 'Remove Device', does: ['device.remove', { id }],
     text: [t('This device stops syncing with it.'), t('Files on both devices stay.')],
   }),
-  override: ({ id, label, path }) => ({
-    title: t('Override the changes in {name}?', { name: label }), action: 'Override Changes', does: ['folder.override', { id, path }],
+  override: ({ id, label, path, type }) => ({
+    title: t('Override the changes in {name}?', { name: label }), action: 'Override Changes', does: ['folder.override', { id, path, type }],
     text: [t('The folder on the other devices will be overwritten to become identical with this device.'),
       t('Files that are not here will be deleted on the other devices.')],
   }),
-  revert: ({ id, label, path }) => ({
-    title: t('Revert the local changes in {name}?', { name: label }), action: 'Revert Local Changes', does: ['folder.revert', { id, path }],
+  revert: ({ id, label, path, type }) => ({
+    title: t('Revert the local changes in {name}?', { name: label }), action: 'Revert Local Changes', does: ['folder.revert', { id, path, type }],
     text: [t('The folder on this device will be overwritten to become identical with the other devices.'),
       t('Files that were added here will be deleted.')],
   }),
-  unexpected: ({ id, label, path }) => ({
-    title: t('Delete what does not belong in {name}?', { name: label }), action: 'Delete Unexpected Items', does: ['folder.revert', { id, path }],
+  unexpected: ({ id, label, path, type }) => ({
+    title: t('Delete what does not belong in {name}?', { name: label }), action: 'Delete Unexpected Items', does: ['folder.revert', { id, path, type }],
     text: [t('Only encrypted data of other devices belongs in this folder. Everything else in it will be deleted.')],
   }),
   ignore: ({ kind, deviceID, deviceName, folderID, label }) => (kind === 'device' ? {

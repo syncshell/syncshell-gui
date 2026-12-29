@@ -177,7 +177,8 @@ function Everywhere({ state, close, openFolder, openDevice, showFile }) {
     const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
     if (step) setAt((list[chosen + step] ?? list[Math.max(0, chosen)])?.key ?? '');
     else if (event.key === 'Escape') close(); // WebKit keeps it for the field
-    else if (event.key === 'Enter' && waiting) setReturned(true);
+    // Folders and devices are found at once, only files have to be waited for.
+    else if (event.key === 'Enter' && waiting && list[chosen]?.icon !== Folder && list[chosen]?.icon !== Laptop) setReturned(true);
     else if (event.key === 'Enter' && list[chosen]) go(list[chosen]);
     else return;
     event.preventDefault();

@@ -159,6 +159,7 @@ B what else is asked | G7
   call qr = TestSettingsAndLogs
 
 C move and look | G8 G11
+  forms.jsx setShown(!shown) = the password can be read
   dialogs.jsx close = cancelled
   dialogs.jsx go(one) = shown in the tree
   files.jsx openDevice(one.id)
@@ -206,6 +207,3 @@ C move and look | G8 G11
   parts.jsx setWhole(!whole)
   key Escape = Escape in a field closes the form; Escape closes
   key ? = the list of keys
-
-C show a password
-  forms.jsx setShown(!shown) = the password can be read

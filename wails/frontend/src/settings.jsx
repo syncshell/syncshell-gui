@@ -104,10 +104,15 @@ export function Settings({ name, state, close, setNotice }) {
     // A number means what stood beside it. If somebody else has changed the unit,
     // the user has to see that first.
     const halves = Object.entries(changed).flatMap(([part, values]) => Object.entries(values)
-      .filter(([, value]) => typeof value === 'object' && !Array.isArray(value)).map(([key]) => [part, key]));
+      .filter(([key, value]) => typeof value === 'object' && !Array.isArray(value)
+        && Object.keys(value).length < Object.keys(parts[part].at[key]).length).map(([key]) => [part, key]));
     if (halves.length > 0) {
-      const now = await ask('config').catch(() => null);
-      const other = now && halves.find(([part, key]) => JSON.stringify(partsOf(now)[part].at[key]) !== JSON.stringify(parts[part].at[key]));
+      const now = await ask('config').catch((failed) => failed);
+      if (now instanceof Error) {
+        phase.current = 'open';
+        return setError(now.message);
+      }
+      const other = halves.find(([part, key]) => JSON.stringify(partsOf(now)[part].at[key]) !== JSON.stringify(parts[part].at[key]));
       if (other) {
         setConfig(now);
         setTab(places(other[0], [other[1]])[0]);
@@ -125,6 +130,11 @@ export function Settings({ name, state, close, setNotice }) {
       if (failed) {
         const text = done.length ? `${t('Saved: {parts}. Not saved: {others}.', { parts: done.join(', '), others: all.slice(done.length).map(([one]) => name(one)).join(', ') })} ${t(failed)}` : failed;
         if (phase.current === 'left') return setNotice(text);
+        // What is saved is no change any more, and not that of somebody else.
+        if (done.length > 0) {
+          await ask('config').then(setConfig, () => {});
+          setChanged(Object.fromEntries(all.slice(done.length)));
+        }
         phase.current = 'open';
         return setError(text);
       }
@@ -287,6 +297,7 @@ function Setting({ of, value, was, set, edited }) {
       <div class="labeled"><label for={id}>{t(of.label)}</label><Note of={of} /></div>
       {of.type ? (
         <select id={id} value={value} onChange={({ target }) => set(target.value)}>
+          {!of.type.includes(value) && <option value={value}>{value}</option>}
           {of.type.map((one) => <option key={one} value={one}>{names(one)}</option>)}
         </select>
       ) : typeof value === 'number' ? (

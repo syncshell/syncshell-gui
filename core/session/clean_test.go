@@ -84,6 +84,23 @@ func TestOnlyTheFolderInTheQuestionIsTouched(t *testing.T) {
 	}
 }
 
+// Syncthing reads and changes no single folder with a slash in its ID, but does this.
+func TestRevertAndOverrideWorkWithASlashInTheID(t *testing.T) {
+	add := func(fake *fakeSyncthing) {
+		fake.config["folders"] = append(fake.list("folders"), object{"id": "a/b", "label": "Slash", "path": "/data/slash", "devices": []any{}})
+	}
+	online(t, add, func(_ *fakeSyncthing, _ *session.Session, do func(string, session.Args) string) {
+		for _, action := range []string{"folder.revert", "folder.override"} {
+			if got := do(action, session.Args{ID: "a/b", Path: "/data/slash"}); got != "" {
+				t.Errorf("%s: %q", action, got)
+			}
+			if got := do(action, session.Args{ID: "a/b", Path: "/data/before"}); !strings.Contains(got, "taken its place") {
+				t.Errorf("%s of another one: %q", action, got)
+			}
+		}
+	})
+}
+
 func TestPauseAllDoesNotStopAtAFolderItCannotChange(t *testing.T) {
 	add := func(fake *fakeSyncthing) {
 		fake.config["folders"] = append([]any{object{"id": "a/b", "label": "Slash", "path": "/data/slash", "devices": []any{}}}, fake.list("folders")...)
@@ -116,6 +133,21 @@ func TestWhatAnOfferSaidStillCounts(t *testing.T) {
 		time.Sleep(time.Minute)
 		if got := do("folder.add", add); !strings.Contains(got, "may only have this folder encrypted") {
 			t.Errorf("dismissed: %q", got)
+		}
+	})
+	online(t, offer("remoteEncrypted"), func(_ *fakeSyncthing, _ *session.Session, do func(string, session.Args) string) {
+		do("request.ignore", session.Args{ID: "new", DeviceID: phone, Name: "New"})
+		time.Sleep(5 * time.Second)
+		if got := do("folder.add", add); !strings.Contains(got, "may only have this folder encrypted") {
+			t.Errorf("ignored: %q", got)
+		}
+	})
+	// The device changed its offer while the form was open.
+	online(t, offer("plain"), func(fake *fakeSyncthing, _ *session.Session, do func(string, session.Args) string) {
+		encrypted := add
+		encrypted.Encrypted = true
+		if got := do("folder.add", encrypted); got != "" || fake.find("folders", "new")["type"] == "receiveencrypted" {
+			t.Errorf("changed: %q, %v", got, fake.find("folders", "new"))
 		}
 	})
 	// Dismissed in the Web UI, or taken back: that looks the same, and sharing it
@@ -182,6 +214,11 @@ func TestOverlappingFolders(t *testing.T) {
 		}
 		if got := do("config.patch", session.Args{ID: "folders/docs", Values: map[string]any{"path": docs}}); got != "" {
 			t.Errorf("its own path: %q", got)
+		}
+		// The page escapes a plus, Go does not.
+		do("folder.add", session.Args{ID: "a+b", Name: "Plus", Path: "/data/plus"})
+		if got := do("config.patch", session.Args{ID: "folders/a%2Bb", Values: map[string]any{"path": "/data/plus/"}}); strings.Contains(got, "already syncs") {
+			t.Errorf("its own path, with a plus: %q", got)
 		}
 	})
 }

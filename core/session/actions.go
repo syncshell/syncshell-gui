@@ -210,11 +210,17 @@ func run(ctx context.Context, client *syncthing.Client, state State, action stri
 // sameFolder tells whether the folder is still the one that the question showed.
 // Another one can have its ID by now.
 func sameFolder(ctx context.Context, client *syncthing.Client, args Args) error {
-	folder, err := client.Read(ctx, syncthing.Folders, args.ID)
-	if err == nil && args.Path != "" && folder["path"] != args.Path {
-		return errors.New("Another folder has taken its place. Look at it again")
+	// All of them, because one with a slash in its ID cannot be read alone.
+	var folders []syncthing.Folder
+	if err := client.Get(ctx, "config/folders", nil, &folders); err != nil {
+		return err
 	}
-	return err
+	for _, folder := range folders {
+		if folder.ID == args.ID && args.Path != "" && folder.Path != args.Path {
+			return errors.New("Another folder has taken its place. Look at it again")
+		}
+	}
+	return nil
 }
 
 // setPaused changes nothing else. A PUT of all at once would be one request, but
@@ -281,7 +287,8 @@ func addFolder(ctx context.Context, client *syncthing.Client, state State, args 
 	folder["id"], folder["label"], folder["path"] = args.ID, args.Name, args.Path
 	folder["devices"] = members(nil, append([]string{state.Self.ID}, args.Share...), nil)
 	for _, id := range args.Share {
-		if args.Encrypted && id == args.DeviceID || state.offers[share{args.ID, id}].ReceiveEncrypted {
+		offer, offered := state.offers[share{args.ID, id}]
+		if offer.ReceiveEncrypted || !offered && args.Encrypted && id == args.DeviceID { // gone while its form was open
 			// The same as in the Web UI. As a plain folder, it would break the
 			// connection to that device for all other folders, too.
 			folder["type"], folder["ignorePerms"], folder["fsWatcherEnabled"] = "receiveencrypted", true, false
@@ -321,12 +328,15 @@ func overlaps(state State, path string) string {
 func patchConfig(ctx context.Context, client *syncthing.Client, args Args) error {
 	id, of := strings.CutPrefix(args.ID, "folders/")
 	if path, moved := args.Values["path"].(string); of && moved {
+		if plain, err := url.PathUnescape(id); err == nil {
+			id = plain
+		}
 		var folders []syncthing.Folder
 		if err := client.Get(ctx, "config/folders", nil, &folders); err != nil {
 			return err
 		}
 		for _, folder := range folders {
-			if url.PathEscape(folder.ID) != id && folder.ID != id && place(folder.Path) == place(path) {
+			if folder.ID != id && place(folder.Path) == place(path) {
 				return errors.New("\"" + folderName(folder) + "\" already syncs this directory")
 			}
 		}

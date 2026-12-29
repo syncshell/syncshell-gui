@@ -102,14 +102,29 @@ Everything is a single file from the
 finds the Syncthing of your user by itself. If none has ever run, it offers to
 start it.
 
-### Linux
+### Debian and Ubuntu
+
+From Debian 13 and Ubuntu 24.04 on, also for Linux Mint 22. Updates come with
+those of the system:
+
+```bash
+sudo mkdir -p /etc/apt/keyrings
+curl -fsSL https://syncshell.github.io/packages/syncshell.asc |
+  sudo tee /etc/apt/keyrings/syncshell.asc > /dev/null
+printf '%s %s\n' \
+  "deb [signed-by=/etc/apt/keyrings/syncshell.asc]" \
+  "https://syncshell.github.io/packages/deb stable main" |
+  sudo tee /etc/apt/sources.list.d/syncshell.list
+sudo apt update && sudo apt install syncshell-gui
+```
+
+### Other Linux systems
 
 Install WebKitGTK first:
 
 ```bash
 omarchy pkg add webkitgtk-6.0            # Omarchy
 sudo pacman -S webkitgtk-6.0             # Arch
-sudo apt install libwebkitgtk-6.0-4      # Debian, Ubuntu
 sudo dnf install webkitgtk6.0            # Fedora
 sudo zypper install libwebkitgtk-6_0-4   # openSUSE
 ```

@@ -1,0 +1,7 @@
+# G10: a folder that was there got replaced: POST config/folders {"devices":[{"deviceID":"HEREAAA-1","encryptionPassword":"","introducedBy":""},{"deviceID":"ATTICAA-2","encryptionPassword":"","introducedBy":""}],"id":"docs","label":"late","path":"/data/late","paused":false,"type":"sendreceive"} done=false known=false
+accept-late 58 0
+ignore 30 0
+remove-folder 28 300
+dismiss 93 1000
+settings 35 0
+pause-folder 22 1000

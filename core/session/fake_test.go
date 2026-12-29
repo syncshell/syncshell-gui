@@ -205,7 +205,8 @@ func (f *fakeSyncthing) guard(one write) {
 			}
 		}
 	case method == "POST" && path == "config/folders":
-		if id := one.body["id"].(string); f.find("folders", id) != nil && slices.Contains(d.knew, id) {
+		seen, looked := f.seen[d]
+		if id := one.body["id"].(string); f.find("folders", id) != nil && slices.Contains(d.knew, id) && (!looked || seen == text(f.config)) {
 			f.problems = append(f.problems, "a folder that was there got replaced: "+one.String())
 		}
 	}

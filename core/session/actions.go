@@ -268,7 +268,11 @@ func addFolder(ctx context.Context, client *syncthing.Client, state State, args 
 	if place(args.Path) == place(state.FolderRoot) {
 		return errors.New("New folders go into this directory. Choose one inside it")
 	}
-	var config syncthing.Config // as it is now
+	folder, err := client.Template(ctx, syncthing.Folders)
+	if err != nil {
+		return err
+	}
+	var config syncthing.Config // the last look before adding, which would replace a folder
 	if err := client.Get(ctx, "config", nil, &config); err != nil {
 		return err
 	}
@@ -279,10 +283,6 @@ func addFolder(ctx context.Context, client *syncthing.Client, state State, args 
 		if place(folder.Path) == place(args.Path) {
 			return errors.New("\"" + folderName(folder) + "\" already syncs this directory")
 		}
-	}
-	folder, err := client.Template(ctx, syncthing.Folders)
-	if err != nil {
-		return err
 	}
 	folder["id"], folder["label"], folder["path"] = args.ID, args.Name, args.Path
 	folder["devices"] = members(nil, append([]string{state.Self.ID}, args.Share...), nil)
@@ -448,16 +448,16 @@ func addDevice(ctx context.Context, client *syncthing.Client, state State, args 
 	if id == state.Self.ID {
 		return errors.New("This is the ID of this device")
 	}
+	device, err := client.Template(ctx, syncthing.Devices)
+	if err != nil {
+		return err
+	}
 	var devices []syncthing.Device
 	if err := client.Get(ctx, "config/devices", nil, &devices); err != nil {
 		return err
 	}
 	if slices.ContainsFunc(devices, func(device syncthing.Device) bool { return device.DeviceID == id }) {
 		return errors.New("This device is already in your list")
-	}
-	device, err := client.Template(ctx, syncthing.Devices)
-	if err != nil {
-		return err
 	}
 	device["deviceID"], device["name"] = id, args.Name // without one, it gets its own name when it connects
 	return client.Add(ctx, syncthing.Devices, device)

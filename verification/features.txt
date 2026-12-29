@@ -38,6 +38,7 @@ A add and accept a folder | G1 G2 G3 G6 G10
   forms.jsx Input set(event.target.value) = folder renamed; device renamed
   forms.jsx Change setChoices({ ...choices, [id]: event.target.checked }) = folder renamed
   forms.jsx submit = folder added; folder renamed; device renamed
+  forms.jsx setPasswords({ ...passwords, [id]: '' }) = shared encrypted
   call folder.add = TestAnEncryptedOfferIsAcceptedAsOne; TestEveryActionAgainstRealDaemons
 
 A edit a folder and its members | G3 G10
@@ -205,3 +206,6 @@ C move and look | G8 G11
   parts.jsx setWhole(!whole)
   key Escape = Escape in a field closes the form; Escape closes
   key ? = the list of keys
+
+C show a password
+  forms.jsx setShown(!shown) = the password can be read

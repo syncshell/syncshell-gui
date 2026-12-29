@@ -63,6 +63,10 @@ func TestNothingIsSharedWithoutThePasswordItNeeds(t *testing.T) {
 		{"it sends it so", "folder.edit", session.Args{ID: "docs", Share: []string{phone}}, object{"receiveEncrypted": true}, false, "but yours is not", ""},
 		{"it is not trusted", "folder.edit", session.Args{ID: "docs", Share: []string{phone}}, nil, true, "marked as untrusted", ""},
 		{"it is not trusted, but has the password", "folder.edit", session.Args{ID: "docs", Share: []string{phone}}, nil, true, "", "secret"},
+		{"the device expects it, and gets it", "folder.edit", session.Args{ID: "docs", Share: []string{phone}, Passwords: map[string]string{phone: "new"}}, object{"remoteEncrypted": true}, false, "", ""},
+		{"also in a new folder", "folder.add", session.Args{ID: "new", Name: "New", Path: "/data/new", Share: []string{phone}, Passwords: map[string]string{phone: "new"}}, object{"remoteEncrypted": true}, false, "", ""},
+		{"it is not trusted, and gets one", "folder.edit", session.Args{ID: "docs", Share: []string{phone}, Passwords: map[string]string{phone: "new"}}, nil, true, "", ""},
+		{"it sends the folder as it is", "folder.edit", session.Args{ID: "docs", Share: []string{phone}, Passwords: map[string]string{phone: "new"}}, object{}, false, "without a password", ""},
 		{"none of it", "folder.edit", session.Args{ID: "docs", Share: []string{phone}}, object{}, false, "", ""},
 	} {
 		synctest.Test(t, func(t *testing.T) {
@@ -91,6 +95,16 @@ func TestNothingIsSharedWithoutThePasswordItNeeds(t *testing.T) {
 			err := s.Do(t.Context(), one.action, args)
 			if (err == nil) != (one.want == "") || err != nil && !strings.Contains(err.Error(), one.want) {
 				t.Errorf("%s: %v", one.what, err)
+			}
+			if err == nil && one.args.Passwords != nil {
+				fake.at(func() {
+					folder := fake.find("folders", one.args.ID)
+					if !slices.ContainsFunc(folder["devices"].([]any), func(member any) bool {
+						return member.(object)["deviceID"] == phone && member.(object)["encryptionPassword"] == "new"
+					}) {
+						t.Errorf("%s: %v", one.what, folder["devices"])
+					}
+				})
 			}
 			if err != nil && len(fake.writes) > 0 {
 				t.Errorf("%s: refused, but %v", one.what, fake.writes)

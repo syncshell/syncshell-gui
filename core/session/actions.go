@@ -37,6 +37,8 @@ type Args struct {
 	Values map[string]any `json:"values"`
 	// Encrypted is what an offer said when its form was opened. It may be gone.
 	Encrypted bool `json:"encrypted"`
+	// Passwords are for new members that get the folder encrypted, by device.
+	Passwords map[string]string `json:"passwords"`
 }
 
 const (
@@ -285,7 +287,7 @@ func addFolder(ctx context.Context, client *syncthing.Client, state State, args 
 		}
 	}
 	folder["id"], folder["label"], folder["path"] = args.ID, args.Name, args.Path
-	folder["devices"] = members(nil, append([]string{state.Self.ID}, args.Share...), nil)
+	folder["devices"] = members(nil, append([]string{state.Self.ID}, args.Share...), nil, args.Passwords)
 	for _, id := range args.Share {
 		offer, offered := state.offers[share{args.ID, id}]
 		if offer.ReceiveEncrypted || !offered && args.Encrypted && id == args.DeviceID { // gone while its form was open
@@ -361,7 +363,7 @@ func editFolder(ctx context.Context, client *syncthing.Client, state State, args
 		return err
 	}
 	current, _ := folder["devices"].([]any)
-	folder["devices"] = members(current, args.Share, args.Unshare)
+	folder["devices"] = members(current, args.Share, args.Unshare, args.Passwords)
 	if err := needsPassword(state, args, folder); err != nil {
 		return err
 	}
@@ -381,21 +383,24 @@ func needsPassword(state State, args Args, folder map[string]any) error {
 	for _, entry := range devices {
 		member, _ := entry.(map[string]any)
 		id, _ := member["deviceID"].(string)
-		if member["encryptionPassword"] != "" || !slices.Contains(args.Share, id) {
+		password := args.Passwords[id] != ""
+		if !password && member["encryptionPassword"] != "" || !slices.Contains(args.Share, id) {
 			continue // it has one, or nobody asked for it now
 		}
 		offer, offered := state.offers[share{args.ID, id}]
 		for _, device := range state.Devices {
 			switch {
 			case device.ID != id:
-			case offer.RemoteEncrypted && !encrypted:
-				return errors.New(device.Name + " may only have this folder encrypted. Share it in the Web UI, which asks for the password")
+			case offer.RemoteEncrypted && !encrypted && !password:
+				return errors.New(device.Name + " may only have this folder encrypted. Choose Encrypt beside it and enter a password")
 			case offer.ReceiveEncrypted && !encrypted:
 				return errors.New(device.Name + " sends this folder encrypted, but yours is not")
 			case offered && encrypted && !offer.ReceiveEncrypted && !offer.RemoteEncrypted:
 				return errors.New(device.Name + " sends this folder as it is, but yours is encrypted")
-			case device.untrusted && !encrypted:
-				return errors.New(device.Name + " is marked as untrusted. Share it in the Web UI, which asks for the password")
+			case offered && password && !offer.RemoteEncrypted:
+				return errors.New(device.Name + " sends this folder as it is. Share it without a password")
+			case device.Untrusted && !encrypted && !password:
+				return errors.New(device.Name + " is marked as untrusted. Choose Encrypt beside it and enter a password")
 			}
 		}
 	}
@@ -403,11 +408,14 @@ func needsPassword(state State, args Args, folder map[string]any) error {
 }
 
 // members keeps the entries of all devices that stay.
-func members(current []any, share, unshare []string) []any {
+func members(current []any, share, unshare []string, passwords map[string]string) []any {
 	result := []any{}
 	for _, entry := range current {
 		member, _ := entry.(map[string]any)
 		id, _ := member["deviceID"].(string)
+		if password := passwords[id]; password != "" {
+			member["encryptionPassword"] = password
+		}
 		if !slices.Contains(unshare, id) {
 			result = append(result, entry)
 		}
@@ -416,7 +424,7 @@ func members(current []any, share, unshare []string) []any {
 	for _, id := range share {
 		// All fields, or Syncthing takes them from a removed device in this place,
 		// even its encryption password.
-		result = append(result, map[string]any{"deviceID": id, "encryptionPassword": "", "introducedBy": ""})
+		result = append(result, map[string]any{"deviceID": id, "encryptionPassword": passwords[id], "introducedBy": ""})
 	}
 	return result
 }

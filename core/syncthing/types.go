@@ -31,7 +31,8 @@ type Folder struct {
 
 // FolderDevice is one folder-sharing relationship.
 type FolderDevice struct {
-	DeviceID string `json:"deviceID"`
+	DeviceID           string `json:"deviceID"`
+	EncryptionPassword string `json:"encryptionPassword"`
 }
 
 // Device is a configured peer.

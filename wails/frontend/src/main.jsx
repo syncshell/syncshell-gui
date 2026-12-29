@@ -170,9 +170,10 @@ function App() {
     return !error;
   };
   const accept = (request) => {
-    if (request.known) return run('folder.edit', { id: request.folderID, share: [request.deviceID] });
-    open(request.kind === 'folder' ? 'Folders' : 'Devices');
-    setForm({ kind: request.kind, add: true, request, key: request.key });
+    const { known, password, folderID, deviceID, kind, key } = request;
+    if (known && !password) return run('folder.edit', { id: folderID, share: [deviceID] });
+    open(kind === 'folder' ? 'Folders' : 'Devices');
+    setForm({ kind, add: !known, id: known ? folderID : undefined, request, key });
   };
   const shared = { state, online, run, setForm, setDialog, setNotice, openFolder, openDevice, openTree, openFile, showFile };
   const chosen = form?.add ? [] : ids;

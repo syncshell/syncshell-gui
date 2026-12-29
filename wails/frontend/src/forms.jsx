@@ -1,8 +1,9 @@
+import { Eye, EyeOff } from 'lucide-preact';
 import { useEffect, useId, useState } from 'preact/hooks';
 
 import { ask } from './core.js';
 import { t } from './i18n.js';
-import { Button, focus } from './parts.jsx';
+import { Button, focus, IconButton } from './parts.jsx';
 
 function Field({ label, value, set, hint, first, fixed }) {
   const id = useId();
@@ -34,6 +35,22 @@ function Frame({ title, save, ready, online, submit, close, children }) {
   );
 }
 
+function Password({ device, value, set }) {
+  const id = useId();
+  const [shown, setShown] = useState(false);
+  return (
+    <div class="field password">
+      <label for={id}>{t('Password for {name}', { name: device })}</label>
+      <div>
+        <input id={id} ref={focus} type={shown ? 'text' : 'password'} autocomplete="new-password" spellcheck={false} value={value}
+          aria-describedby={`${id}-hint`} onInput={(event) => set(event.target.value)} />
+        <IconButton icon={shown ? EyeOff : Eye} label={t(shown ? 'Hide the password' : 'Show the password')} onClick={() => setShown(!shown)} />
+      </div>
+      <small id={`${id}-hint`}>{t('{name} gets the files encrypted and cannot read them. Without this password, nobody can open them there.', { name: device })}</small>
+    </div>
+  );
+}
+
 export function FolderForm({ form, state, online, save, close }) {
   const folder = state.folders.find(({ id }) => id === form.id);
   const offer = form.request;
@@ -42,21 +59,30 @@ export function FolderForm({ form, state, online, save, close }) {
   const [path, setPath] = useState(null); // null: follows the name
   const before = folder?.shares.map(({ id }) => id) ?? (offer ? [offer.deviceID] : []);
   // Only what the user set, so it holds even if the sharing changes meanwhile.
-  const [choices, setChoices] = useState({}); // device -> shared
+  const [choices, setChoices] = useState(folder && offer ? { [offer.deviceID]: true } : {}); // device -> shared
+  const [passwords, setPasswords] = useState({}); // device -> what it gets the folder encrypted with
   // A name comes from another device. ".." would share what is above.
   const location = path ?? state.folderRoot + name.trim().replace(/[/\\]/g, '_').replace(/^\.+$/, '_');
   const isShared = (id) => choices[id] ?? before.includes(id);
   const chosen = (shared) => Object.keys(choices).filter((id) => choices[id] === shared);
 
+  // Who gets the folder now can get it encrypted, unless it sends it, or it is
+  // stored encrypted here already.
+  const wants = (id) => !!offer?.password && offer.deviceID === id;
+  const joins = (id) => isShared(id) && !offer?.encrypted && folder?.type !== 'Receive Encrypted'
+    && (wants(id) || !before.includes(id));
+  const secret = ({ id, untrusted }) => (joins(id) ? passwords[id] ?? (untrusted || wants(id) ? '' : undefined) : undefined);
+  const secrets = Object.fromEntries(state.devices.map((one) => [one.id, secret(one)]).filter(([, one]) => one !== undefined));
+
   const submit = () => (folder
     ? save('folder.edit', {
       id: folder.id, name: name.trim() === was.trim() ? '' : name,
-      share: chosen(true), unshare: chosen(false),
+      share: chosen(true), unshare: chosen(false), passwords: secrets,
     })
     : save('folder.add', {
       id: offer?.folderID ?? '', name, path: location,
       share: state.devices.map(({ id }) => id).filter(isShared),
-      deviceID: offer?.deviceID, encrypted: offer?.encrypted,
+      deviceID: offer?.deviceID, encrypted: offer?.encrypted, passwords: secrets,
     }));
   const [near, setNear] = useState(''); // a folder that shares files with this location
   useEffect(() => {
@@ -67,7 +93,7 @@ export function FolderForm({ form, state, online, save, close }) {
 
   return (
     <Frame title={folder ? t('Edit {name}', { name: folder.label }) : t('Add Folder')}
-      save={t(folder ? 'Save' : 'Add')} ready={name.trim() && (folder || location.trim())}
+      save={t(folder ? 'Save' : 'Add')} ready={name.trim() && (folder || location.trim()) && Object.values(secrets).every(Boolean)}
       {...{ online, submit, close }}>
       <Field label={t('Name')} value={name} set={setName} first />
       {!folder && <Field label={t('Location')} value={location} set={setPath}
@@ -77,10 +103,17 @@ export function FolderForm({ form, state, online, save, close }) {
         <legend>{t('Share With')}</legend>
         {state.devices.length === 0 && <p class="empty">{t('No devices yet.')}</p>}
         {state.devices.map(({ id, name: device }) => (
-          <label key={id} class="check">
-            <input type="checkbox" checked={isShared(id)}
-              onChange={(event) => setChoices({ ...choices, [id]: event.target.checked })} />{device}
-          </label>
+          <div key={id} class="member">
+            <label class="check">
+              <input type="checkbox" checked={isShared(id)}
+                onChange={(event) => setChoices({ ...choices, [id]: event.target.checked })} />{device}
+            </label>
+            {isShared(id) && folder?.shares.some((one) => one.id === id && one.encrypted) && <small>{t('Encrypted')}</small>}
+            {joins(id) && secrets[id] === undefined && (
+              <Button kind="link" aria-label={t('Encrypt for {name}', { name: device })} onClick={() => setPasswords({ ...passwords, [id]: '' })}>{t('Encrypt')}</Button>
+            )}
+            {secrets[id] !== undefined && <Password device={device} value={secrets[id]} set={(value) => setPasswords({ ...passwords, [id]: value })} />}
+          </div>
         ))}
       </fieldset>
     </Frame>

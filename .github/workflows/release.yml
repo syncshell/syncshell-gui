@@ -51,11 +51,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cat >notes.md <<'NOTES'
-          Beta. One file for each system, see [Install](https://github.com/syncshell/syncshell-gui#install).
+          One file for each system, see [Install](https://github.com/syncshell/syncshell-gui#install).
           It needs a Syncthing on the same computer and, on Linux, WebKitGTK.
           NOTES
           gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "$GITHUB_REF_NAME (beta)" --notes-file notes.md
+            --title "$GITHUB_REF_NAME" --notes-file notes.md
 
   # For later, when releases are rare: tells the Omarchy plugin, which then opens a
   # pull request with these files. Off until this repository has the variable

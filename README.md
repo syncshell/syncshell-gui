@@ -36,7 +36,7 @@
 Syncshell is a small desktop app for
 [Syncthing](https://github.com/syncthing/syncthing). It shows folders, devices,
 files and their sync state, and handles requests and conflicts. It talks to the
-Syncthing that already runs on your computer. The app is in beta.
+Syncthing that already runs on your computer.
 
 It belongs to the [Syncshell family](https://syncshell.io), like the
 [plugin for Linux shells](https://github.com/syncshell/syncshell), but does not

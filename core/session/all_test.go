@@ -4,6 +4,7 @@
 package session_test
 
 import (
+	"encoding/json"
 	"io"
 	"net/http"
 	"os"

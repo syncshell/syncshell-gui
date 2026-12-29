@@ -102,69 +102,8 @@ Everything is a single file from the
 finds the Syncthing of your user by itself. If none has ever run, it offers to
 start it.
 
-### Debian and Ubuntu
-
-From Debian 13 and Ubuntu 24.04 on, also for Linux Mint 22. Updates come with
-those of the system:
-
-```bash
-sudo mkdir -p /etc/apt/keyrings
-curl -fsSL https://syncshell.github.io/packages/syncshell.asc |
-  sudo tee /etc/apt/keyrings/syncshell.asc > /dev/null
-printf '%s %s\n' \
-  "deb [signed-by=/etc/apt/keyrings/syncshell.asc]" \
-  "https://syncshell.github.io/packages/deb stable main" |
-  sudo tee /etc/apt/sources.list.d/syncshell.list
-sudo apt update && sudo apt install syncshell-gui
-```
-
-If you installed the single file before, remove `~/.local/bin/syncshell-gui`, or
-the old one keeps starting.
-
-### Other Linux systems
-
-Install WebKitGTK first:
-
-```bash
-omarchy pkg add webkitgtk-6.0            # Omarchy
-sudo pacman -S webkitgtk-6.0             # Arch
-sudo dnf install webkitgtk6.0            # Fedora
-sudo zypper install libwebkitgtk-6_0-4   # openSUSE
-```
-
-Then get the program, for x86_64 or aarch64. With [mise](https://mise.jdx.dev),
-which Omarchy brings along, one command installs and one removes it. It offers a
-new release after 24 hours:
-
-```bash
-mise use -g github:syncshell/syncshell-gui
-mise unuse -g github:syncshell/syncshell-gui
-```
-
-Or by hand:
-
-```bash
-url=https://github.com/syncshell/syncshell-gui/releases/latest/download
-curl -fLO "$url/syncshell-gui-linux-$(uname -m)" -fLO "$url/SHA256SUMS"
-sha256sum --check --ignore-missing SHA256SUMS
-install -Dm755 "syncshell-gui-linux-$(uname -m)" ~/.local/bin/syncshell-gui
-```
-
-### macOS
-
-```bash
-url=https://github.com/syncshell/syncshell-gui/releases/latest/download
-curl -fL "$url/syncshell-gui-macos-$(uname -m)" -o syncshell-gui
-chmod +x syncshell-gui && ./syncshell-gui
-```
-
-The program is not signed by Apple. Downloaded with a browser instead of `curl`,
-macOS refuses to open it at first.
-
-### Windows
-
-Download `syncshell-gui-windows-x86_64.exe` from the release and start it. It is
-not signed either, so Windows warns before the first start.
+The [website](https://syncshell.io/docs/desktop/#install) shows how to install
+it on Debian and Ubuntu, other Linux systems, macOS and Windows.
 
 ### Look around first
 
@@ -181,19 +120,7 @@ it yourself, with Go, Node.js, GTK and WebKitGTK: `make wails`.
 The app can be used without a mouse, with arrows or with the keys of Neovim.
 Press `?` for this list.
 
-| Key                       | Action                                         |
-| ------------------------- | ---------------------------------------------- |
-| `h` `j` `k` `l`           | move in lists and between parts of the window  |
-| `gg`, `G`                 | first, last                                    |
-| `Ctrl+D`, `Ctrl+U`        | further down, up                               |
-| `Return`                  | open, with `Ctrl` in the file browser          |
-| `/`, `Escape`             | search on this page, leave the search          |
-| `Ctrl+K`                  | search files, folders and devices              |
-| `gt`, `gT`                | next, previous page. Also `Ctrl+1` to `Ctrl+6` |
-| `Ctrl+O`, `Ctrl+I`        | back, forward. Also `Alt` with left, right     |
-| `Shift` with `j`, `k`     | take several folders or devices                |
-| `Ctrl+B`                  | hide or show the sidebar                       |
-| `Ctrl` with `+`, `-`, `0` | everything larger, smaller, as usual           |
+The [website](https://syncshell.io/docs/desktop/#keybindings) has it too.
 
 ## Settings
 
@@ -205,42 +132,15 @@ The app is light or dark like your desktop, and on Omarchy it takes the colors
 of the active theme. To choose one yourself, open **Settings**, **General**,
 **Appearance**.
 
-The app speaks the language of your system, and **Settings**, **General** has all
-of them: Arabic, Belarusian, Bengali, Chinese (simplified and traditional),
-English, French, German, Hindi, Indonesian, Italian, Portuguese (Brazil),
-Russian, Spanish, Turkish, Ukrainian and Urdu. Most are translated by a machine,
-with the terms of Syncthing's own translations. If something is wrong,
-[tell us](https://github.com/syncshell/syncshell-gui/issues) or correct it in
-`wails/frontend/src/languages`.
+The languages are on the [website](https://syncshell.io/docs/desktop/#settings).
 
 ## Bring your own TUI or Web UI
 
 **Open TUI** and **Open Web UI** are not tied to Syncshell. Choose what they
 open in the settings.
 
-- **Any TUI:** enter a command or the path of a program, with arguments if you
-  like, for example [stui](https://github.com/corcoran/stui) or
-  [syncthingtui](https://github.com/Evidlo/syncthingtui) instead of
-  [Syncshell TUI](https://github.com/syncshell/syncshell-tui). The app checks
-  that the program is there before it saves.
-- **Any Web UI that Syncthing serves:** the app lists what your Syncthing knows,
-  the classic one and all others. Syncthing calls them themes, but each one can
-  be a [completely different GUI](https://docs.syncthing.net/users/faq.html).
-- **Any other Web UI:** enter its address.
-
-If you make your own Web UI for Syncthing, put it into a directory of its own in
-Syncthing's GUI override directory, with an `index.html`, and restart Syncthing:
-
-```text
-$ syncthing --paths
-GUI override directory:
-        ~/.local/state/syncthing/gui
-
-~/.local/state/syncthing/gui/my-web-ui/index.html
-```
-
-Then `my-web-ui` is in the list. It talks to the same
-[REST API](https://docs.syncthing.net/dev/rest.html) as all the others.
+The [website](https://syncshell.io/docs/desktop/#bring-your-own-tui-or-web-ui)
+shows how, also with a Web UI you made yourself.
 
 ## Security and license
 

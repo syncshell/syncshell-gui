@@ -1,5 +1,6 @@
 #!/bin/bash
-# Makes the packages for Debian and Ubuntu out of the programs of a release.
+# Makes the packages for Debian, Ubuntu (.deb) and Fedora (.rpm) out of the programs
+# of a release. Who publishes them, signs them.
 # The same version always gives the same bytes.
 # usage: deb.sh <version> <new directory>
 set -eu
@@ -31,14 +32,20 @@ description: |
   Shows folders, devices, files and their sync state, and handles requests and
   conflicts.
 # The program loads it at run time and does not name it.
-depends: [libwebkitgtk-6.0-4]
+overrides:
+  deb: { depends: [libwebkitgtk-6.0-4] }
+  rpm: { depends: [webkitgtk6.0] }
 recommends: [syncthing]
+rpm: { buildhost: github.com }
 contents:
   - { src: $work/syncshell-gui-linux-${pair#*=}, dst: /usr/bin/syncshell-gui, file_info: { mode: 0755 } }
   - { src: wails/linux/syncshell-gui.desktop, dst: /usr/share/applications/syncshell-gui.desktop, file_info: { mode: 0644 } }
   - { src: wails/linux/syncshell-gui.svg, dst: /usr/share/icons/hicolor/scalable/apps/syncshell-gui.svg, file_info: { mode: 0644 } }
-  - { src: $work/copyright, dst: /usr/share/doc/syncshell-gui/copyright, file_info: { mode: 0644 } }
+  - { src: $work/copyright, dst: /usr/share/doc/syncshell-gui/copyright, packager: deb, file_info: { mode: 0644 } }
+  - { src: $work/copyright, dst: /usr/share/licenses/syncshell-gui/LICENSE, packager: rpm, file_info: { mode: 0644 } }
 YAML
-  go run github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.2 package --config "$work/nfpm.yaml" --packager deb \
-    --target "$out/syncshell-gui_${version}_linux_${pair%=*}.deb" >/dev/null
+  for kind in deb rpm; do
+    go run github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.2 package --config "$work/nfpm.yaml" --packager $kind \
+      --target "$out/syncshell-gui_${version}_linux_${pair%=*}.$kind" >/dev/null
+  done
 done

@@ -86,3 +86,49 @@ jobs:
         with:
           name: picture-${{ matrix.name }}
           path: picture
+
+  fedora:
+    needs: build
+    runs-on: ubuntu-latest
+    container:
+      image: fedora:latest
+      options: --shm-size=1g
+    env:
+      WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS: '1'
+      GSK_RENDERER: cairo
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: deb
+          path: deb
+      - name: Install it
+        run: |
+          dnf install -qy ./deb/*_amd64.rpm
+          syncshell-gui -version
+      - name: Start it
+        shell: bash
+        run: |
+          dnf install -qy xorg-x11-server-Xvfb ImageMagick dbus-x11 dejavu-sans-fonts desktop-file-utils >/dev/null
+          desktop-file-validate /usr/share/applications/syncshell-gui.desktop
+          export HOME=/tmp/home DISPLAY=:9 GDK_BACKEND=x11
+          mkdir -p $HOME picture
+          syncthing --version
+          syncthing serve --no-browser >/tmp/syncthing.log 2>&1 &
+          sleep 8
+          Xvfb :9 -screen 0 1100x720x24 >/dev/null 2>&1 &
+          sleep 2
+          dbus-run-session -- syncshell-gui >app.log 2>&1 &
+          app=$!
+          sleep 20
+          magick import -window root picture/fedora.png
+          tail -5 app.log
+          kill -0 $app
+      - name: Remove it
+        run: |
+          dnf remove -qy syncshell-gui
+          ! find /usr -name '*syncshell-gui*' | grep .
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: picture-fedora
+          path: picture

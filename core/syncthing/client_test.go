@@ -4,6 +4,7 @@
 package syncthing
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -35,5 +36,16 @@ func TestARefusalIsNoAnswer(t *testing.T) {
 	want := "secret /qr/?text=A+B|secret /rest/system/status?|secret /themes.json?"
 	if got := strings.Join(asked, "|"); got != want {
 		t.Errorf("asked for %s", got)
+	}
+}
+
+// Ubuntu 24.04 and Debian 13 still have Syncthing 1, where the level is a number.
+func TestLinesOfTheLogBeforeSyncthing2(t *testing.T) {
+	for _, level := range []string{`2`, `"WARN"`} {
+		var line Line
+		text := `{"when":"2026-12-29T12:00:00Z","message":"no space","level":` + level + `}`
+		if err := json.Unmarshal([]byte(text), &line); err != nil || line.Message != "no space" {
+			t.Errorf("%s: %v, %+v", level, err, line)
+		}
 	}
 }

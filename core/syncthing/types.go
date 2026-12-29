@@ -143,7 +143,7 @@ type Event struct {
 // Line is one line of the log.
 type Line struct {
 	When    time.Time `json:"when"`
-	Level   string    `json:"level"`
+	Level   any       `json:"level"` // a word, but a number before Syncthing 2
 	Message string    `json:"message"`
 }
 

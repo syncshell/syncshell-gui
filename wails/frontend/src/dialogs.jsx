@@ -124,7 +124,7 @@ function Logs({ close }) {
       <pre class="log" ref={box} tabIndex={0} onScroll={({ target }) => {
         atEnd.current = target.scrollHeight - target.scrollTop - target.clientHeight < 20;
       }}>
-        {lines.map((line) => `${line.when.slice(0, 19).replace('T', ' ')}  ${line.level ?? ''}  ${line.message}`).join('\n')}
+        {lines.map((line) => `${line.when.slice(0, 19).replace('T', ' ')}  ${typeof line.level === 'string' ? `${line.level}  ` : ''}${line.message}`).join('\n')}
       </pre>
     </Dialog>
   );

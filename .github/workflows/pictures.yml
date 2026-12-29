@@ -1,0 +1,48 @@
+name: pictures
+
+# The light pictures of the README, taken in a real window of Windows.
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev]
+    paths: [tests/shots_windows.py, .github/workflows/pictures.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '24'
+      - name: Build
+        shell: bash
+        run: |
+          (cd wails/frontend && npm ci --no-audit --no-fund >/dev/null && npm run --silent build -- --logLevel warn)
+          mkdir programs
+          CGO_ENABLED=0 go build -tags production -trimpath -ldflags '-s -w -H windowsgui' -o programs/syncshell-gui.exe ./wails
+          go build -o programs/fixture.exe ./core/cmd/fixture
+          curl -fsSLo s.zip https://github.com/syncthing/syncthing/releases/download/v2.1.7/syncthing-windows-amd64-v2.1.7.zip
+          unzip -qj s.zip '*/syncthing.exe' -d programs
+          pip install --quiet pillow
+      - name: Take them
+        shell: pwsh
+        env:
+          PYTHONUTF8: '1'
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          $env:PATH = "$PWD\programs;$env:PATH"
+          python tests/shots_windows.py programs/syncshell-gui.exe pictures
+          if ($LASTEXITCODE) { exit 1 }
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: pictures
+          path: pictures

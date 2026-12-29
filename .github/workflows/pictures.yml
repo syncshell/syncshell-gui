@@ -22,7 +22,9 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
           node-version: '24'
+      # A tool and no check: a run without pictures is no failure.
       - name: Build
+        continue-on-error: true
         shell: bash
         run: |
           (cd wails/frontend && npm ci --no-audit --no-fund >/dev/null && npm run --silent build -- --logLevel warn)
@@ -30,9 +32,11 @@ jobs:
           CGO_ENABLED=0 go build -tags production -trimpath -ldflags '-s -w -H windowsgui' -o programs/syncshell-gui.exe ./wails
           go build -o programs/fixture.exe ./core/cmd/fixture
           curl -fsSLo s.zip https://github.com/syncthing/syncthing/releases/download/v2.1.7/syncthing-windows-amd64-v2.1.7.zip
-          unzip -qj s.zip '*/syncthing.exe' -d programs
+          7z e s.zip -oprograms syncthing.exe -r >/dev/null
+          test -f programs/syncthing.exe
           pip install --quiet pillow
       - name: Take them
+        continue-on-error: true
         shell: pwsh
         env:
           PYTHONUTF8: '1'

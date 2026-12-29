@@ -258,8 +258,12 @@ func TestAnOwnWebUI(t *testing.T) {
 	if all := known(); !slices.Contains(all, "mine=mine") {
 		t.Fatalf("known = %v", all)
 	}
-	l.do("config.patch", session.Args{ID: "gui", Values: map[string]any{"theme": "mine"}})
-	l.wait("my page", func(s session.State) bool { // its web server starts again
+	// Its web server starts again, which can cut off its own answer.
+	change, _ := json.Marshal(session.Args{ID: "gui", Values: map[string]any{"theme": "mine"}})
+	if err := l.Session.Do(t.Context(), "config.patch", change); err != nil && !strings.Contains(err.Error(), "may still have been made") {
+		t.Fatal(err)
+	}
+	l.wait("my page", func(s session.State) bool {
 		response, err := http.Get(s.WebUI)
 		if err != nil {
 			return false

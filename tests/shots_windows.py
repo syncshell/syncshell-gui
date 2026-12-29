@@ -46,7 +46,8 @@ def page(number):
 def shot(window, path):
     frame = wintypes.RECT()
     dwm.DwmGetWindowAttribute(window, 9, ctypes.byref(frame), ctypes.sizeof(frame))  # without the shadow
-    picture = ImageGrab.grab((frame.left, frame.top, frame.right, frame.bottom)).convert("RGBA")
+    # Its outermost line lets the desktop through.
+    picture = ImageGrab.grab((frame.left + 1, frame.top + 1, frame.right - 1, frame.bottom - 1)).convert("RGBA")
     # What is behind the round corners does not belong to the window.
     mask = Image.new("L", [side * 4 for side in picture.size])
     ImageDraw.Draw(mask).rounded_rectangle((0, 0, mask.width - 1, mask.height - 1), 8 * 4, fill=255)

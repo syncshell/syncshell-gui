@@ -94,7 +94,7 @@ progress::-webkit-progress-value { background: var(--info); transition: width 0.
 @media (max-height: 389px) { .rates, .rates + hr { display: none; } }
 .nav:hover, .nav[aria-current='true'] { background: var(--raised); }
 .badge { background: var(--accent); color: var(--onAccent); border-radius: 9px; padding: 0 7px; font-size: var(--small); }
-.connection { margin-top: auto; padding: 0 6px; display: grid; gap: 6px; }
+.connection { margin-top: auto; padding: 0 6px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 /* An error color can be read on the background, so the reverse can, too. */
 button.status { background: var(--muted); color: var(--bg); font-weight: 600; padding-inline: 2px; }
 button.status.error { background: var(--error); }

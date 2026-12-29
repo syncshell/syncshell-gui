@@ -102,12 +102,14 @@ export function Settings({ name, state, close, setNotice }) {
     const name = (id) => (advanced ? parts[id].label : places(id, Object.keys(changed[id])).map((one) => t(one)).join(', '));
     // A number means what stood beside it. If somebody else has changed the unit,
     // the user has to see that first.
-    const halves = Object.entries(changed).flatMap(([part, values]) => Object.keys(values)
-      .filter((key) => fields.some((one) => one.part === part && one.key === key && one.inner)).map((key) => [part, key]));
+    const halves = Object.entries(changed).flatMap(([part, values]) => Object.entries(values)
+      .filter(([, value]) => typeof value === 'object' && !Array.isArray(value)).map(([key]) => [part, key]));
     if (halves.length > 0) {
       const now = await ask('config').catch(() => null);
-      if (now && halves.some(([part, key]) => JSON.stringify(partsOf(now)[part].at[key]) !== JSON.stringify(parts[part].at[key]))) {
+      const other = now && halves.find(([part, key]) => JSON.stringify(partsOf(now)[part].at[key]) !== JSON.stringify(parts[part].at[key]));
+      if (other) {
         setConfig(now);
+        setTab(places(other[0], [other[1]])[0]);
         phase.current = 'open';
         return setError('Somebody else has changed this meanwhile. Look at it and save again');
       }

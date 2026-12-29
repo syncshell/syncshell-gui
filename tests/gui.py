@@ -970,7 +970,7 @@ def inside(app, world, shots):
     time.sleep(0.5)
     wait("a click beside typed settings keeps them", lambda: App.holds("default, https://127.0.0.1:22"), 2)
     App.click("button", "Save")
-    wait("a unit of somebody else is shown first", lambda: App.says("Somebody else has changed this meanwhile"))
+    wait("a unit of somebody else is shown first", lambda: App.says("Somebody else has changed this meanwhile") and App.find("entry", "Minimum free disk space"))
     App.click("button", "Save")
     wait("list saved", lambda: laptop.get("config/options")["globalAnnounceServers"] == ["default", "https://127.0.0.1:22"])
     wait("number saved, and not the old unit", lambda: laptop.get("config/options")["minHomeDiskFree"] == {"value": 2.75, "unit": "GB"})

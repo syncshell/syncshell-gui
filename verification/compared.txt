@@ -2,7 +2,7 @@ a5f5ddb1d55e Changes main.jsx:run
 b5ecc21c78d7 Changes lists.jsx:Form
 362e8e47fed2 Changes dialogs.jsx:Dialogs
 46c1c5f09157 Changes dialogs.jsx:Question
-7b1f34136596 Changes settings.jsx:save
+02bb128a8010 Changes settings.jsx:save
 3364c824d86c Changes questions.js:questions
 3f67e1c10690 Changes Session.Do
 4aa4290c9a60 Changes run

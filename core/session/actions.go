@@ -83,16 +83,14 @@ func (s *Session) Do(ctx context.Context, action string, raw json.RawMessage) er
 	}
 	ctx, cancel := context.WithTimeout(ctx, actionTimeout)
 	defer cancel()
-	// What a dismissed offer said still holds. One that the device took back is
-	// gone from the list by itself.
+	// What a dismissed offer said still holds.
 	s.mu.Lock()
-	if offer, ok := state.offers[share{args.ID, args.DeviceID}]; ok && action == "request.dismiss" {
-		if s.dismissed == nil {
-			s.dismissed = map[share]syncthing.FolderOffer{}
+	if from := (share{args.ID, args.DeviceID}); action == "request.dismiss" {
+		if offer, ok := state.offers[from]; ok {
+			s.remember(from, offer)
 		}
-		s.dismissed[share{args.ID, args.DeviceID}] = offer
 	}
-	offers := maps.Clone(s.dismissed)
+	offers := maps.Clone(s.said)
 	s.mu.Unlock()
 	if offers != nil {
 		maps.Copy(offers, state.offers)

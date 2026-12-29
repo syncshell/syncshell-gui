@@ -4,7 +4,7 @@ b5ecc21c78d7 Changes lists.jsx:Form
 46c1c5f09157 Changes dialogs.jsx:Question
 02bb128a8010 Changes settings.jsx:save
 3364c824d86c Changes questions.js:questions
-3f67e1c10690 Changes Session.Do
+af6c72bb6179 Changes Session.Do
 4aa4290c9a60 Changes run
 a39b759ea0e1 Changes restore
 be28f81ebcef Link Session.Run
@@ -14,7 +14,7 @@ c1f475bd7939 Link pollEvents
 ca6cab8e9a07 Link data.load
 a06020459179 Link data.apply
 7419562e5f7f Link data.forget
-ac7bef0ad919 Link Session.publish
+b4aa19a90e17 Link Session.publish
 2c35b065679d Link Session.update
 60dd49381a36 Offer data.requests
 4be5eee12893 Offer addFolder

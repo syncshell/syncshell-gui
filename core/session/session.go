@@ -64,8 +64,8 @@ type Session struct {
 	settings settings
 	read     int                   // how often the names of files were read in the background
 	special  map[string]exceptions // folder: what is not in sync
-	// What offers said that were dismissed here. The folder can still be shared.
-	dismissed map[share]syncthing.FolderOffer
+	// What offers said that may be gone now. The folder can still be shared.
+	said map[share]syncthing.FolderOffer
 
 	indexing sync.Mutex
 	index    *files.Index // nil until somebody asks for it
@@ -111,7 +111,22 @@ func (s *Session) paint(colors *theme.Theme) {
 func (s *Session) publish(state State, client *syncthing.Client) {
 	s.update(func(shown *State) {
 		*shown, s.client, s.started, s.failure = state, client, time.Time{}, ""
+		// Sharing a folder as it is with a device that wants it encrypted breaks the
+		// connection. Whether such an offer was taken back or dismissed somewhere
+		// else, Syncthing does not say.
+		for from, offer := range state.offers {
+			if _, known := s.said[from]; known || offer.RemoteEncrypted {
+				s.remember(from, offer)
+			}
+		}
 	})
+}
+
+func (s *Session) remember(from share, offer syncthing.FolderOffer) {
+	if s.said == nil {
+		s.said = map[share]syncthing.FolderOffer{}
+	}
+	s.said[from] = offer
 }
 
 // update is the only way to a new state. change runs with s.mu held. What does

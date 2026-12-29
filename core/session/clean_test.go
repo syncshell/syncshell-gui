@@ -100,7 +100,7 @@ func TestPauseAllDoesNotStopAtAFolderItCannotChange(t *testing.T) {
 	})
 }
 
-func TestAnOfferCountsUntilItIsTakenBack(t *testing.T) {
+func TestWhatAnOfferSaidStillCounts(t *testing.T) {
 	offer := func(kind string) func(*fakeSyncthing) {
 		return func(fake *fakeSyncthing) {
 			fake.folders = object{"new": object{"offeredBy": object{phone: object{"label": "New", kind: true}}}}
@@ -118,15 +118,27 @@ func TestAnOfferCountsUntilItIsTakenBack(t *testing.T) {
 			t.Errorf("dismissed: %q", got)
 		}
 	})
-	// The other device took it back: nothing is left of it.
+	// Dismissed in the Web UI, or taken back: that looks the same, and sharing it
+	// as it is could break the connection.
 	online(t, offer("remoteEncrypted"), func(fake *fakeSyncthing, _ *session.Session, do func(string, session.Args) string) {
 		fake.at(func() {
 			fake.withdraw("new", phone)
 			fake.event("PendingFoldersChanged", object{})
 		})
 		time.Sleep(5 * time.Second)
-		if got := do("folder.add", add); got != "" {
-			t.Errorf("taken back: %q", got)
+		if got := do("folder.add", add); !strings.Contains(got, "may only have this folder encrypted") {
+			t.Errorf("gone: %q", got)
+		}
+	})
+	// Any other offer that was taken back is forgotten.
+	online(t, offer("receiveEncrypted"), func(fake *fakeSyncthing, _ *session.Session, do func(string, session.Args) string) {
+		fake.at(func() {
+			fake.withdraw("new", phone)
+			fake.event("PendingFoldersChanged", object{})
+		})
+		time.Sleep(5 * time.Second)
+		if got := do("folder.add", add); got != "" || fake.find("folders", "new")["type"] == "receiveencrypted" {
+			t.Errorf("taken back: %q, %v", got, fake.find("folders", "new"))
 		}
 	})
 	// Its form was open when it went.

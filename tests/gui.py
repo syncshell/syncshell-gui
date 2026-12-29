@@ -787,6 +787,7 @@ def inside(app, world, shots):
     wait("a refusal shows, and not behind the question", lambda: App.says("A file with the original name exists")
          and not App.find("heading", "Rename the copy back?"))
     (here / "lost.txt").unlink()
+    App.click("button", "Check Again")  # it may have been seen while it was there
     App.click("button", "Rename Back")
     App.click("button", "Rename Copy")
     wait("has its name back", lambda: (here / "lost.txt").exists())

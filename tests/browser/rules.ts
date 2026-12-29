@@ -53,7 +53,13 @@ const truth = extract((s) => {
 const listed = () => {
   const { folders, searching } = page.current;
   if (!folders || page.current.offline || truth.current.lists.length === 0) return null;
-  return truth.current.lists.some((there) => (searching ? folders.every((one) => there.map(plainText).includes(plainText(one))) : same(there, folders)));
+  const shown = folders.map(plainText), lists = truth.current.lists.map((one) => one.map(plainText));
+  // "Resume All" goes through states that are gone before the next look. So
+  // between two looks, each folder may already be new or still be old.
+  const times = (one: string, all: string[]) => all.filter((other) => other === one).length;
+  const between = (old: string[], next: string[]) => shown.every((one) => times(one, shown) <= Math.max(times(one, old), times(one, next)))
+    && (searching || old.every((one) => !next.includes(one) || shown.includes(one)));
+  return lists.some((there, at) => between(lists[at - 1] ?? there, there) && (searching || at > 0 || same(there, shown)));
 };
 // Breaks when something was wrong for so long. A verdict of null means that it
 // could not be seen just then. That does not end the time: otherwise every rule

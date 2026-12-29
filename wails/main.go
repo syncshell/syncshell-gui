@@ -85,13 +85,22 @@ func main() {
 	})
 	// The color of the window until the page is there, or it would flash white.
 	var background application.RGBA
-	if colors := theme.Now(); colors != nil {
-		background.Alpha = 255
-		_, _ = fmt.Sscanf(colors.Bg, "#%02x%02x%02x", &background.Red, &background.Green, &background.Blue)
+	look := session.Appearance()
+	bg := theme.Plain[look]
+	if colors := theme.Now(); colors != nil && bg == "" {
+		bg = colors.Bg
 	}
+	if bg != "" {
+		background.Alpha = 255
+		_, _ = fmt.Sscanf(bg, "#%02x%02x%02x", &background.Red, &background.Green, &background.Blue)
+	}
+	// The bar at the top is the system's and only listens when a window opens.
+	bar := map[string]application.Theme{"light": application.Light, "dark": application.Dark}[look]
+	mac := map[string]application.MacAppearanceType{"light": application.NSAppearanceNameAqua, "dark": application.NSAppearanceNameDarkAqua}[look]
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title: "Syncshell", Width: 1080, Height: 680, MinWidth: 860, MinHeight: 480,
-		URL: "/", BackgroundColour: background,
+		URL: "/?" + look, BackgroundColour: background,
+		Windows: application.WindowsWindow{Theme: bar}, Mac: application.MacWindow{Appearance: mac},
 	})
 	if err := app.Run(); err != nil {
 		log.Fatal(err)

@@ -393,6 +393,10 @@
  "Connections": "Koneksi",
  "Language": "Bahasa",
  "As in the system": "Sesuai sistem",
+ "Appearance": "Tampilan",
+ "System": "Sistem",
+ "Light": "Terang",
+ "Dark": "Gelap",
  "Minimum free disk space": "Ruang penyimpanan kosong minimum",
  "Unit": "Satuan",
  "Open the Web UI when Syncthing starts": "Buka Web UI saat Syncthing dimulai",
@@ -639,5 +643,6 @@
  "Delete Unexpected Items": "Hapus Item Tak Terduga",
  "Delete what does not belong in {name}?": "Hapus yang tidak semestinya ada di {name}?",
  "Only encrypted data of other devices belongs in this folder. Everything else in it will be deleted.": "Folder ini hanya untuk data terenkripsi dari perangkat lain. Semua isi lainnya akan dihapus.",
- "Somebody else has changed this meanwhile. Look at it and save again": "Orang lain telah mengubah ini sementara itu. Periksa lalu simpan lagi"
+ "Somebody else has changed this meanwhile. Look at it and save again": "Orang lain telah mengubah ini sementara itu. Periksa lalu simpan lagi",
+ "System takes the colors of your desktop, on Omarchy those of its theme.": "“Sistem” memakai warna desktop Anda, di Omarchy warna temanya."
 }

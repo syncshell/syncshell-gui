@@ -15,7 +15,7 @@ ca6cab8e9a07 Link data.load
 a06020459179 Link data.apply
 7419562e5f7f Link data.forget
 b4aa19a90e17 Link Session.publish
-2c35b065679d Link Session.update
+99f88751e41f Link Session.update
 60dd49381a36 Offer data.requests
 2e4cd8834850 Offer addFolder
 d119f370b1ba Offer editFolder

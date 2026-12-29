@@ -32,6 +32,9 @@ type Theme struct {
 	Info     string `json:"info"`
 }
 
+// Plain is the background of the app's own colors, for the window before its page.
+var Plain = map[string]string{"light": "#ffffff", "dark": "#181a20"}
+
 const (
 	readable = 4.5 // contrast of small text, WCAG AA
 	visible  = 3   // contrast of borders and marks

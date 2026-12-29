@@ -140,6 +140,9 @@ func (s *Session) update(change func(*State)) {
 	state.Revision, state.Version, state.Theme, state.Names = s.state.Revision, s.Version, s.theme, s.read
 	state.TUI, state.WebUI = s.settings.TUI, s.settings.webUI(state.Connection.WebURL)
 	state.Language, state.SystemLanguages = s.settings.Language, systemLanguages()
+	if state.Appearance = s.settings.Appearance; state.Appearance != "" {
+		state.Theme = nil // that of the desktop is not wanted
+	}
 	changed := !reflect.DeepEqual(state, s.state)
 	if changed {
 		state.Revision++

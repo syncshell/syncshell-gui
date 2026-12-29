@@ -1080,24 +1080,35 @@ def inside(app, world, shots):
     keys("-k", "BackSpace")
     App.click("button", "Save")
     wait("without a path the button is off", lambda: App.find("button", "Open TUI", enabled=False))
-    def language(steps, menu_name, settings, choice, save):
+    def choose(steps, menu_name, settings, choice, save):
         App.click(menu, menu_name)
         App.click("menu item", settings)
         App.click("combo box", choice)
         keys(*steps, "-k", "Return")
         App.click("button", save)
 
-    language(["-k", "Home", *["-k", "Down"] * 5], "Menu", "Settings", "Language", "Save")
+    choose(["-k", "Home", *["-k", "Down"] * 5], "Menu", "Settings", "Language", "Save")
     wait("the window speaks German", lambda: App.find("button", "Geräte") and App.find("button", "Web UI öffnen"))
-    language(["-k", "Down", "-k", "Down"], "Menü", "Einstellungen", "Sprache", "Speichern")
+    choose(["-k", "Down", "-k", "Down"], "Menü", "Einstellungen", "Sprache", "Speichern")
     wait("and French", lambda: App.find("button", "Appareils"))
     App.click(menu, "Menu")
     App.click("menu item", "Paramètres")
     App.click("button", "Signaler une erreur")
     wait("where mistakes are reported", lambda: (world / "opened").read_text().endswith("/syncshell-gui/issues\n"))
     keys("-k", "Escape")
-    language(["-k", "Home"], "Menu", "Paramètres", "Langue", "Enregistrer")
+    choose(["-k", "Home"], "Menu", "Paramètres", "Langue", "Enregistrer")
     wait("and that of the system again", lambda: App.find("button", "Devices") and '"language"' not in kept.read_text())
+
+    def ground():
+        return tuple(subprocess.run(["grim", "-t", "ppm", "-g", "700,700 1x1", "-"], capture_output=True, check=True).stdout[-3:])
+
+    before, light, dark = ground(), (255, 255, 255), (0x18, 0x1a, 0x20)
+    choose(["-k", "Home", "-k", "Down"], "Menu", "Settings", "Appearance", "Save")
+    wait("light", lambda: ground() == light)
+    choose(["-k", "Home"], "Menu", "Settings", "Appearance", "Save")
+    wait("as the desktop again", lambda: ground() == before and '"appearance"' not in kept.read_text())
+    choose(["-k", "End"], "Menu", "Settings", "Appearance", "Save")
+    wait("dark", lambda: ground() == dark)
 
     App.click(menu, "Menu")
     App.click("menu item", "Logs")
@@ -1142,6 +1153,7 @@ def inside(app, world, shots):
     App.pid = process.pid
     wait("opened without syncthing", lambda: App.says("Syncthing does not answer. Trying again."))
     assert not App.says("No folders yet") and not App.says("Add a folder"), "it knows nothing about folders"
+    assert ground() == dark, "it starts as it was chosen"
     process.terminate()
     process.wait(5)
     print("PASS", Path(app).name)

@@ -1,4 +1,5 @@
 {
+  "app.appearance": "System takes the colors of your desktop, on Omarchy those of its theme.",
   "options.alwaysLocalNets": "Networks that count as local, for example 10.1.0.0/16. Several are separated by commas.",
   "options.announceLANAddresses": "Tells the global discovery servers your addresses in the local network, too.",
   "options.auditEnabled": "Writes every event of Syncthing into an audit file.",

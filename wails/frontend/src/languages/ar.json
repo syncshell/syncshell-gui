@@ -505,6 +505,10 @@
  "Connections": "الاتصالات",
  "Language": "اللغة",
  "As in the system": "لغة النظام",
+ "Appearance": "المظهر",
+ "System": "النظام",
+ "Light": "فاتح",
+ "Dark": "داكن",
  "Minimum free disk space": "الحد الأدنى لمساحة القرص الحرة",
  "Unit": "الوحدة",
  "Open the Web UI when Syncthing starts": "فتح Web UI عند بدء تشغيل Syncthing",
@@ -751,5 +755,6 @@
  "Delete Unexpected Items": "حذف العناصر غير المتوقعة",
  "Delete what does not belong in {name}?": "حذف ما لا ينتمي إلى {name}؟",
  "Only encrypted data of other devices belongs in this folder. Everything else in it will be deleted.": "لا ينبغي أن يحتوي هذا المجلد إلا على بيانات مشفرة من أجهزة أخرى. سيُحذف كل ما عداها فيه.",
- "Somebody else has changed this meanwhile. Look at it and save again": "غيّر شخص آخر هذا في هذه الأثناء. راجعه ثم احفظ مجددًا"
+ "Somebody else has changed this meanwhile. Look at it and save again": "غيّر شخص آخر هذا في هذه الأثناء. راجعه ثم احفظ مجددًا",
+ "System takes the colors of your desktop, on Omarchy those of its theme.": "يأخذ خيار «النظام» ألوان سطح المكتب، وعلى Omarchy ألوان سمته."
 }

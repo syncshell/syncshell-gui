@@ -438,6 +438,10 @@
  "Connections": "کنکشنز",
  "Language": "زبان",
  "As in the system": "سسٹم کے مطابق",
+ "Appearance": "ظاہری شکل",
+ "System": "سسٹم",
+ "Light": "ہلکا",
+ "Dark": "گہرا",
  "Minimum free disk space": "ڈسک پر کم از کم خالی جگہ",
  "Unit": "یونٹ",
  "Open the Web UI when Syncthing starts": "Syncthing شروع ہونے پر Web UI کھولیں",
@@ -684,5 +688,6 @@
  "Delete Unexpected Items": "غیر متوقع آئٹمز حذف کریں",
  "Delete what does not belong in {name}?": "جو {name} میں نہیں ہونا چاہیے، اسے حذف کریں؟",
  "Only encrypted data of other devices belongs in this folder. Everything else in it will be deleted.": "اس فولڈر میں صرف دوسری ڈیوائسز کا انکرپٹڈ ڈیٹا ہونا چاہیے۔ اس میں موجود باقی سب کچھ حذف ہو جائے گا۔",
- "Somebody else has changed this meanwhile. Look at it and save again": "اس دوران کسی اور نے اسے بدل دیا ہے۔ اسے دیکھیں اور دوبارہ محفوظ کریں"
+ "Somebody else has changed this meanwhile. Look at it and save again": "اس دوران کسی اور نے اسے بدل دیا ہے۔ اسے دیکھیں اور دوبارہ محفوظ کریں",
+ "System takes the colors of your desktop, on Omarchy those of its theme.": "”سسٹم“ آپ کے ڈیسک ٹاپ کے رنگ لیتا ہے، Omarchy پر اس کی تھیم کے۔"
 }

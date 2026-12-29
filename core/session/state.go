@@ -55,6 +55,7 @@ type State struct {
 	// the system that it knows.
 	Language        string   `json:"language"`
 	SystemLanguages []string `json:"systemLanguages,omitempty"`
+	Appearance      string   `json:"appearance"` // "light", "dark", or "": as in the system
 	// Version of the program that shows all this.
 	Version string `json:"version"`
 }

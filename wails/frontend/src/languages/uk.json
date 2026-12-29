@@ -463,6 +463,10 @@
  "Connections": "З’єднання",
  "Language": "Мова",
  "As in the system": "Як у системі",
+ "Appearance": "Вигляд",
+ "System": "Система",
+ "Light": "Світлий",
+ "Dark": "Темний",
  "Minimum free disk space": "Мінімальний вільний простір на диску",
  "Unit": "Одиниця",
  "Open the Web UI when Syncthing starts": "Відкривати Web UI під час запуску Syncthing",
@@ -709,5 +713,6 @@
  "Delete Unexpected Items": "Видалити неочікувані елементи",
  "Delete what does not belong in {name}?": "Видалити зайве з «{name}»?",
  "Only encrypted data of other devices belongs in this folder. Everything else in it will be deleted.": "У цій папці мають бути лише зашифровані дані інших пристроїв. Усе інше в ній буде видалено.",
- "Somebody else has changed this meanwhile. Look at it and save again": "Хтось інший тим часом змінив це значення. Перевірте його та збережіть ще раз"
+ "Somebody else has changed this meanwhile. Look at it and save again": "Хтось інший тим часом змінив це значення. Перевірте його та збережіть ще раз",
+ "System takes the colors of your desktop, on Omarchy those of its theme.": "«Система» бере кольори вашої стільниці, а в Omarchy — кольори його теми."
 }

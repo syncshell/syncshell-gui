@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/syncshell/syncshell-gui/core/theme"
 )
 
 func install(t *testing.T, path, script string) {
@@ -62,6 +64,13 @@ func TestOpenTUI(t *testing.T) {
 	save := func(values string) error { return s.Do(t.Context(), "app.settings", []byte(`{"values":`+values+`}`)) }
 	if err := save(`{"language":"de"}`); err != nil || s.State().Language != "de" || readSettings().Language != "de" {
 		t.Errorf("language: %q, %v", s.State().Language, err)
+	}
+	s.paint(&theme.Theme{Bg: "#2e3440"})
+	for _, one := range []struct{ value, kept string }{{"light", "light"}, {"pink", "light"}, {"dark", "dark"}, {"", ""}} {
+		err := save(`{"appearance":"` + one.value + `"}`)
+		if state := s.State(); err != nil || state.Appearance != one.kept || Appearance() != one.kept || (state.Theme == nil) != (one.kept != "") {
+			t.Errorf("appearance %q: %q, theme %v, %v", one.value, state.Appearance, state.Theme, err)
+		}
 	}
 	spaced := filepath.Join(home, "my tools", "other tui")
 	install(t, spaced, "")

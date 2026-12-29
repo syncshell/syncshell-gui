@@ -33,8 +33,12 @@ type settings struct {
 	TUI   string  `json:"tui"`             // the command that "Open TUI" starts
 	WebUI *string `json:"webUI,omitempty"` // nil: where Syncthing has it
 
-	Language string `json:"language,omitempty"` // empty: that of the system
+	Language   string `json:"language,omitempty"`   // empty: that of the system
+	Appearance string `json:"appearance,omitempty"` // "light", "dark", or empty: as in the system
 }
+
+// Appearance is what the window needs to know before it opens.
+func Appearance() string { return readSettings().Appearance }
 
 func settingsPath() string {
 	root, _ := os.UserConfigDir()
@@ -95,6 +99,9 @@ func (s *Session) saveSettings(ctx context.Context, values map[string]any) error
 	}
 	if language, ok := values["language"].(string); ok {
 		next.Language = language
+	}
+	if appearance, ok := values["appearance"].(string); ok && slices.Contains([]string{"", "light", "dark"}, appearance) {
+		next.Appearance = appearance
 	}
 	text, _ := json.MarshalIndent(next, "", "  ")
 	if err := os.MkdirAll(filepath.Dir(settingsPath()), 0o700); err != nil {

@@ -393,6 +393,10 @@
  "Connections": "連線",
  "Language": "語言",
  "As in the system": "與系統相同",
+ "Appearance": "外觀",
+ "System": "系統",
+ "Light": "淺色",
+ "Dark": "深色",
  "Minimum free disk space": "最低可用磁碟空間",
  "Unit": "單位",
  "Open the Web UI when Syncthing starts": "Syncthing 啟動時開啟 Web UI",
@@ -639,5 +643,6 @@
  "Delete Unexpected Items": "刪除非預期項目",
  "Delete what does not belong in {name}?": "刪除不屬於「{name}」的內容？",
  "Only encrypted data of other devices belongs in this folder. Everything else in it will be deleted.": "此資料夾中只應有其他裝置的加密資料。其中的其他所有內容都將被刪除。",
- "Somebody else has changed this meanwhile. Look at it and save again": "期間有其他人變更了此項。請查看後重新儲存"
+ "Somebody else has changed this meanwhile. Look at it and save again": "期間有其他人變更了此項。請查看後重新儲存",
+ "System takes the colors of your desktop, on Omarchy those of its theme.": "「系統」使用桌面的顏色，在 Omarchy 上則使用其主題的顏色。"
 }

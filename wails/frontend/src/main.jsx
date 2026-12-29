@@ -19,8 +19,12 @@ import './style.css';
 const css = (mode) =>
   Object.entries(tokens[mode]).map(([name, value]) => `--${name}:${value}`).join(';');
 document.head.append(Object.assign(document.createElement('style'), {
-  textContent: `:root{color-scheme:light dark;${css('light')}} @media(prefers-color-scheme:dark){:root{${css('dark')}}}`,
+  textContent: `:root{color-scheme:light dark;${css('light')}} @media(prefers-color-scheme:dark){:root{${css('dark')}}}
+    ${['light', 'dark'].map((mode) => `:root[data-look=${mode}]{color-scheme:${mode};${css(mode)}}`).join('')}`,
 }));
+// The window says it in its address, or it would first flash in the other one.
+const look = (mode) => { document.documentElement.dataset.look = mode; };
+look(location.search.slice(1));
 
 // The web view's own menu, with Reload and the like, is only for copying text.
 addEventListener('contextmenu', (event) => {
@@ -50,11 +54,12 @@ function App() {
 
   const theme = state?.theme;
   useLayoutEffect(() => {
-    if (!theme) return;
+    if (!state) return;
+    look(state.appearance);
     const { style } = document.documentElement;
-    for (const [name, value] of Object.entries(theme)) style.setProperty(`--${name}`, value);
-    style.colorScheme = theme.dark ? 'dark' : 'light';
-  }, [JSON.stringify(theme)]);
+    for (const name of Object.keys(tokens.light)) style.setProperty(`--${name}`, theme?.[name] ?? '');
+    style.colorScheme = theme ? (theme.dark ? 'dark' : 'light') : '';
+  }, [state?.appearance, JSON.stringify(theme)]);
 
   const [spoken, setSpoken] = useState(null);
   const wanted = state && [state.language, state.systemLanguages].join();

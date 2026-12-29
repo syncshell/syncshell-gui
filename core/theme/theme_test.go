@@ -4,6 +4,7 @@
 package theme
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -42,6 +43,19 @@ func readableOrFail(t *testing.T, name string, theme *Theme) {
 	}
 	if got := value(t, theme.OnAccent).contrast(value(t, theme.Accent)); got < readable {
 		t.Errorf("%s: words on the accent have a contrast of %.1f", name, got)
+	}
+}
+
+func TestThePlainBackgroundsAreThoseOfThePage(t *testing.T) {
+	var tokens map[string]map[string]string
+	source, err := os.ReadFile("../../design/tokens.json")
+	if err != nil || json.Unmarshal(source, &tokens) != nil || len(tokens) != len(Plain) {
+		t.Fatal(err)
+	}
+	for name, colors := range tokens {
+		if Plain[name] != colors["bg"] {
+			t.Errorf("%s: %s instead of %s", name, Plain[name], colors["bg"])
+		}
 	}
 }
 

@@ -12,6 +12,7 @@ const field = (path, label, type) => ({ path, label, type });
 const settings = {
   General: [
     field('app.language', 'Language', ['', ...Object.keys(languages)]),
+    field('app.appearance', 'Appearance', ['', 'light', 'dark']),
     field('options.minHomeDiskFree.value', 'Minimum free disk space'),
     field('options.minHomeDiskFree.unit', 'Unit', ['%', 'kB', 'MB', 'GB', 'TB']),
     field('options.startBrowser', 'Open the Web UI when Syncthing starts'),
@@ -58,7 +59,7 @@ export function Settings({ name, state, close, setNotice }) {
   const [error, setError] = useState('');
   const [wrong, setWrong] = useState(''); // why the one field that is checked does not work
   useEffect(() => { ask('config').then(setConfig, (failed) => setError(failed.message)); }, []);
-  const parts = config ? { ...partsOf(config), ...(!advanced && { app: { at: { language: state.language, tui: state.tui, webUI: state.webUI } } }) } : {};
+  const parts = config ? { ...partsOf(config), ...(!advanced && { app: { at: { language: state.language, appearance: state.appearance, tui: state.tui, webUI: state.webUI } } }) } : {};
   const fields = !config ? [] : advanced
     ? Object.keys(parts[tab].at).filter((key) => simple(parts[tab].at[key]) && key !== 'id' && key !== 'deviceID').sort().map((key) => ({ part: tab, key, label: spaced(key) }))
     : settings[tab].map((one) => {
@@ -271,6 +272,7 @@ function Note({ of }) {
 // The kind of field follows from the value. was is the saved one.
 function Setting({ of, value, was, set, edited }) {
   const secret = /password|apikey/i.test(of.key);
+  const names = (one) => languages[one] ?? { '': of.key === 'language' ? t('As in the system') : t('System'), light: t('Light'), dark: t('Dark') }[one] ?? one;
   const id = useId();
   if (typeof value === 'boolean') {
     return (
@@ -285,7 +287,7 @@ function Setting({ of, value, was, set, edited }) {
       <div class="labeled"><label for={id}>{t(of.label)}</label><Note of={of} /></div>
       {of.type ? (
         <select id={id} value={value} onChange={({ target }) => set(target.value)}>
-          {of.type.map((one) => <option key={one} value={one}>{of.key === 'language' ? languages[one] ?? t('As in the system') : one}</option>)}
+          {of.type.map((one) => <option key={one} value={one}>{names(one)}</option>)}
         </select>
       ) : typeof value === 'number' ? (
         <Typed id={id} type="number" step={of.path && !of.inner ? 1 : 'any'} min={of.path && 0} required value={value}

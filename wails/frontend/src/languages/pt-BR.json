@@ -449,6 +449,10 @@
  "Connections": "Conexões",
  "Language": "Idioma",
  "As in the system": "Igual ao do sistema",
+ "Appearance": "Aparência",
+ "System": "Sistema",
+ "Light": "Claro",
+ "Dark": "Escuro",
  "Minimum free disk space": "Espaço livre mínimo no disco",
  "Unit": "Unidade",
  "Open the Web UI when Syncthing starts": "Abrir a Web UI quando o Syncthing iniciar",
@@ -695,5 +699,6 @@
  "Delete Unexpected Items": "Excluir itens inesperados",
  "Delete what does not belong in {name}?": "Excluir o que não pertence a {name}?",
  "Only encrypted data of other devices belongs in this folder. Everything else in it will be deleted.": "Nesta pasta só devem ficar dados criptografados de outros dispositivos. Todo o resto do conteúdo será excluído.",
- "Somebody else has changed this meanwhile. Look at it and save again": "Outra pessoa alterou isto nesse meio-tempo. Confira e salve de novo"
+ "Somebody else has changed this meanwhile. Look at it and save again": "Outra pessoa alterou isto nesse meio-tempo. Confira e salve de novo",
+ "System takes the colors of your desktop, on Omarchy those of its theme.": "“Sistema” usa as cores da sua área de trabalho; no Omarchy, as do tema."
 }

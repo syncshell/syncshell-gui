@@ -118,6 +118,9 @@ printf '%s %s\n' \
 sudo apt update && sudo apt install syncshell-gui
 ```
 
+If you installed the single file before, remove `~/.local/bin/syncshell-gui`, or
+the old one keeps starting.
+
 ### Other Linux systems
 
 Install WebKitGTK first:

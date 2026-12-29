@@ -19,7 +19,7 @@ check() {
   { SECONDS=0; if limited "$limit" "$@" > "$out/$name" 2>&1; then echo ok; else echo FAILED; fi > "$out/$name.result"
     echo "$SECONDS" > "$out/$name.time"; } &
 }
-limited() { export -f "$2" 2> /dev/null; timeout --kill-after=10 "$1" bash -c '"$@"' _ "${@:2}"; }
+limited() { export -f "$2" 2> /dev/null; timeout --kill-after=10 $(($1 * ${PATIENCE:-1})) bash -c '"$@"' _ "${@:2}"; }
 
 formatting() { local files; files=$(gofmt -l core wails tests verification); echo "$files"; [ -z "$files" ]; }
 vet() { go vet ./core/... ./wails ./tests/... ./verification && go vet -tags models ./verification; }

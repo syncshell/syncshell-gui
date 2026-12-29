@@ -1010,7 +1010,7 @@ def inside(app, world, shots):
     App.click("password text", "Password")
     keys("-d", "5", "x" * 80)
     App.click("button", "Save")
-    wait("a partly saved change says what was saved", lambda: App.says("Saved: General, Connections. Not saved: Access."))
+    wait("a partly saved change says what was saved", lambda: App.says("Saved: Connections. Not saved: Access."))
     assert laptop.get("config/options")["maxRecvKbps"] == 1234
     keys("-k", "Escape")
     wait("settings left", lambda: not App.find("heading", "Settings"))

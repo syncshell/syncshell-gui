@@ -1,0 +1,88 @@
+name: deb
+
+# Makes the packages of a release, and installs them where they shall run, with
+# the Syncthing that comes along. Publishing them is not done here.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: A released version, such as 0.2.0
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        with:
+          go-version-file: go.mod
+      - run: scripts/deb.sh "$VERSION" "$RUNNER_TEMP/deb"
+        env:
+          VERSION: ${{ inputs.version }}
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: deb
+          path: ${{ runner.temp }}/deb
+
+  install:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: ubuntu, image: 'ubuntu:24.04', runner: ubuntu-latest, arch: amd64 }
+          - { name: ubuntu-arm, image: 'ubuntu:24.04', runner: ubuntu-24.04-arm, arch: arm64 }
+          - { name: debian, image: 'debian:13', runner: ubuntu-latest, arch: amd64 }
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    container:
+      image: ${{ matrix.image }}
+      options: --shm-size=1g
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      # A container is no place for WebKit's own sandbox.
+      WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS: '1'
+      GSK_RENDERER: cairo
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: deb
+          path: deb
+      - name: Install it
+        run: |
+          apt-get update -q
+          apt-get install -qy ./deb/*_${{ matrix.arch }}.deb
+          syncshell-gui -version
+      - name: Start it
+        shell: bash
+        run: |
+          apt-get install -qy xvfb imagemagick dbus-x11 fonts-dejavu desktop-file-utils >/dev/null
+          desktop-file-validate /usr/share/applications/syncshell-gui.desktop
+          export HOME=/tmp/home DISPLAY=:9 GDK_BACKEND=x11
+          mkdir -p $HOME picture
+          syncthing --version
+          syncthing serve --no-browser >/tmp/syncthing.log 2>&1 &
+          sleep 8
+          Xvfb :9 -screen 0 1100x720x24 >/dev/null 2>&1 &
+          sleep 2
+          dbus-run-session -- syncshell-gui >app.log 2>&1 &
+          app=$!
+          sleep 20
+          import -window root "picture/${{ matrix.name }}.png"
+          tail -5 app.log
+          kill -0 $app
+      - name: Remove it
+        run: |
+          apt-get purge -qy syncshell-gui
+          ! find /usr -name '*syncshell-gui*' | grep .
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: picture-${{ matrix.name }}
+          path: picture

@@ -37,7 +37,7 @@ func (d *data) view(now time.Time) State {
 		Self:       d.self(now),
 		FolderRoot: d.folderRoot(),
 		Requests:   d.requests(now),
-		offers:     d.remember(),
+		offers:     d.offers(),
 		Notices:    d.notices(now),
 		Transfers:  d.transferList(),
 		Changes:    d.changeList(now),
@@ -159,6 +159,8 @@ func (d *data) folder(folder syncthing.Folder, now time.Time) Folder {
 	case folder.Paused:
 	case folder.Type == "sendonly" && state.NeedTotalItems > 0:
 		view.Settle = "override"
+	case state.ReceiveOnlyTotalItems > 0 && folder.Type == "receiveencrypted":
+		view.Settle = "unexpected"
 	case state.ReceiveOnlyTotalItems > 0:
 		view.Settle = "revert"
 	}
@@ -379,17 +381,13 @@ func (d *data) notices(now time.Time) []Notice {
 	return notices
 }
 
-// remember keeps what an offer said after it is gone: the folder can still be
-// shared with that device in a form.
-func (d *data) remember() map[share]syncthing.FolderOffer {
+func (d *data) offers() map[share]syncthing.FolderOffer {
 	offers := map[share]syncthing.FolderOffer{}
-	maps.Copy(offers, d.offers)
 	for folder, pending := range d.PendingFolders {
 		for device, offer := range pending.OfferedBy {
 			offers[share{folder, device}] = offer
 		}
 	}
-	d.offers = offers
 	return offers
 }
 
@@ -416,7 +414,7 @@ func (d *data) requests(now time.Time) []Request {
 			requests = append(requests, Request{
 				Key: "folder:" + deviceID + ":" + folderID, Kind: "folder",
 				DeviceID: deviceID, DeviceName: d.deviceName(deviceID),
-				FolderID: folderID, Label: label, Known: known,
+				FolderID: folderID, Label: label, Known: known, Encrypted: offer.ReceiveEncrypted,
 				Title:  d.deviceName(deviceID) + " wants to share \"" + label + "\"",
 				Detail: detail,
 			})

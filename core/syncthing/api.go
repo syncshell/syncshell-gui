@@ -209,7 +209,7 @@ func (c *Client) Template(ctx context.Context, kind Kind) (map[string]any, error
 // Read reads one complete folder or device.
 func (c *Client) Read(ctx context.Context, kind Kind, id string) (map[string]any, error) {
 	var document map[string]any
-	err := c.Get(ctx, entry(kind, id), nil, &document)
+	err := c.entry(ctx, http.MethodGet, kind, id, nil, &document)
 	return document, err
 }
 
@@ -223,13 +223,13 @@ func (c *Client) Add(ctx context.Context, kind Kind, document map[string]any) er
 func (c *Client) Patch(
 	ctx context.Context, kind Kind, id string, fields map[string]any,
 ) error {
-	return c.request(ctx, http.MethodPatch, entry(kind, id), nil, fields, nil)
+	return c.entry(ctx, http.MethodPatch, kind, id, fields, nil)
 }
 
 // Delete removes a folder or device from the configuration. Files on
 // disk are not touched.
 func (c *Client) Delete(ctx context.Context, kind Kind, id string) error {
-	return c.request(ctx, http.MethodDelete, entry(kind, id), nil, nil, nil)
+	return c.entry(ctx, http.MethodDelete, kind, id, nil, nil)
 }
 
 // DismissPending drops a device offer, or a folder offer if folderID is set.
@@ -251,8 +251,13 @@ func (c *Client) NormalizeDeviceID(ctx context.Context, deviceID string) (string
 	return result.ID, err
 }
 
-func entry(kind Kind, id string) string {
-	return "config/" + string(kind) + "s/" + url.PathEscape(id)
+// entry reads or changes one folder or device. Syncthing's address for it takes
+// no slash, also not as %2F.
+func (c *Client) entry(ctx context.Context, method string, kind Kind, id string, body, result any) error {
+	if strings.Contains(id, "/") {
+		return errors.New("Its ID has a slash, so only the Web UI can change it")
+	}
+	return c.request(ctx, method, "config/"+string(kind)+"s/"+url.PathEscape(id), nil, body, result)
 }
 
 // Post asks for something that has no body.

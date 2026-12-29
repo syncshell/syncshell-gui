@@ -743,5 +743,13 @@
  "Ctrl+O, Ctrl+I, Alt+Left, Alt+Right": "Ctrl+O, Ctrl+I, Alt+سهم أيسر, Alt+سهم أيمن",
  "Ctrl+B": "Ctrl+B",
  "Escape": "Esc",
- "What is paused is not synced until you resume it.": "ما هو موقوف مؤقتًا لا تتم مزامنته حتى تستأنفه."
+ "What is paused is not synced until you resume it.": "ما هو موقوف مؤقتًا لا تتم مزامنته حتى تستأنفه.",
+ "Syncthing has not said yet what is offered. Try again in a moment": "لم يذكر Syncthing بعد ما هو معروض. أعد المحاولة بعد لحظات",
+ "Another folder has taken its place. Look at it again": "حلّ مجلد آخر محله. تحقق منه مجددًا",
+ "Its ID has a slash, so only the Web UI can change it": "يحتوي معرّفه على شرطة مائلة، لذا لا يمكن تغييره إلا من Web UI",
+ "This location and that of \"{name}\" overlap. Files in both go to the devices of both.": "يتداخل هذا الموقع مع موقع «{name}». الملفات الموجودة في كليهما تُرسل إلى أجهزة المجلدين.",
+ "Delete Unexpected Items": "حذف العناصر غير المتوقعة",
+ "Delete what does not belong in {name}?": "حذف ما لا ينتمي إلى {name}؟",
+ "Only encrypted data of other devices belongs in this folder. Everything else in it will be deleted.": "لا ينبغي أن يحتوي هذا المجلد إلا على بيانات مشفرة من أجهزة أخرى. سيُحذف كل ما عداها فيه.",
+ "Somebody else has changed this meanwhile. Look at it and save again": "غيّر شخص آخر هذا في هذه الأثناء. راجعه ثم احفظ مجددًا"
 }

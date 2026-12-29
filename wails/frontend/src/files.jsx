@@ -54,19 +54,22 @@ export function FileTree({ state, tree, openFile, openFolder, openDevice }) {
   const { hits, waiting, error } = useFileSearch(query, state);
   const current = useRef();
 
-  const load = (id, path) => ask('files.list', { id, path }).then(
+  const wanted = useRef(); // what is chosen is listed, however many there are
+  wanted.current = chosen;
+  const load = (id, path, name = '') => ask('files.list', { id, path,
+    text: name || (wanted.current?.id === id && above(wanted.current.path) === path ? baseName(wanted.current.path) : '') }).then(
     (listing) => setListings((old) => ({ ...old, [keyOf(id, path)]: listing })),
     (failed) => setListings((old) => ({ ...old, [keyOf(id, path)]: { entries: [], note: failed.message } })),
   );
-  const unfold = (id, path) => { setOpen((old) => new Set(old).add(keyOf(id, path))); return load(id, path); };
+  const unfold = (id, path, name) => { setOpen((old) => new Set(old).add(keyOf(id, path))); return load(id, path, name); };
   const fold = (id, path) => setOpen((old) => { const next = new Set(old); next.delete(keyOf(id, path)); return next; });
   const toggle = (row) => (open.has(keyOf(row.id, row.path)) ? fold : unfold)(row.id, row.path);
 
   // Opens all directories above a file and chooses it.
   const reveal = async (id, path, dir = !path) => {
     setQuery('');
-    await unfold(id, '');
-    for (let at = path.indexOf('/'); at > 0; at = path.indexOf('/', at + 1)) await unfold(id, path.slice(0, at));
+    const names = path ? path.split('/') : [];
+    for (let at = 0; at <= Math.max(0, names.length - 1); at++) await unfold(id, names.slice(0, at).join('/'), names[at]);
     setChosen({ id, path, dir });
     if (!path) setTimeout(() => current.current?.scrollIntoView({ block: 'start' })); // to see what is in it
   };
@@ -122,6 +125,9 @@ export function FileTree({ state, tree, openFile, openFolder, openDevice }) {
       if (open.has(key)) add(folder.id, '', 1);
     }
   }
+
+  const itsRow = rows.find((row) => chosen && row.key === keyOf(chosen.id, chosen.path) && row.dir !== undefined);
+  useEffect(() => { if (itsRow && !!itsRow.dir !== !!chosen.dir) setChosen({ ...chosen, dir: !!itsRow.dir }); }, [itsRow?.dir]);
 
   const latest = useRef(); // a held key is faster than the state
   latest.current = chosen;

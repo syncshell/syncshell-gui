@@ -1,5 +1,6 @@
-import { useId, useState } from 'preact/hooks';
+import { useEffect, useId, useState } from 'preact/hooks';
 
+import { ask } from './core.js';
 import { t } from './i18n.js';
 import { Button, focus } from './parts.jsx';
 
@@ -55,7 +56,14 @@ export function FolderForm({ form, state, online, save, close }) {
     : save('folder.add', {
       id: offer?.folderID ?? '', name, path: location,
       share: state.devices.map(({ id }) => id).filter(isShared),
+      deviceID: offer?.deviceID, encrypted: offer?.encrypted,
     }));
+  const [near, setNear] = useState(''); // a folder that shares files with this location
+  useEffect(() => {
+    let current = !folder;
+    if (current) ask('folder.overlap', { text: location }).then((name) => current && setNear(name), () => {});
+    return () => { current = false; };
+  }, [location, state.folders.length]);
 
   return (
     <Frame title={folder ? t('Edit {name}', { name: folder.label }) : t('Add Folder')}
@@ -64,6 +72,7 @@ export function FolderForm({ form, state, online, save, close }) {
       <Field label={t('Name')} value={name} set={setName} first />
       {!folder && <Field label={t('Location')} value={location} set={setPath}
         hint={t('Created if it does not exist.')} />}
+      {!folder && near && <p class="warning">{t('This location and that of "{name}" overlap. Files in both go to the devices of both.', { name: near })}</p>}
       <fieldset>
         <legend>{t('Share With')}</legend>
         {state.devices.length === 0 && <p class="empty">{t('No devices yet.')}</p>}

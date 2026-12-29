@@ -138,7 +138,8 @@ B files and conflicts | G7
   lists.jsx openTree(id) = the files behind the button; TestFilesOfAFolder
   files.jsx toggle(row) = TestFilesOfAFolder; ignored
   pages.jsx load('conflicts.recheck') = TestAnOlderReadDoesNotReplaceANewerOne
-  call files.list = TestFilesOfAFolder; TestLocalChangesInAReceiveOnlyFolder
+  call folder.overlap = TestOverlappingFolders; an overlap is told
+  call files.list = TestAFileBehindTheFirstThousandIsListed; TestFilesOfAFolder; TestLocalChangesInAReceiveOnlyFolder
   call files.info = TestFilesOfAFolder; both versions
   call files.search = TestFilesOfAFolder; found
   call conflicts = TestConflictGetsItsNameBack; no conflict left
@@ -163,6 +164,7 @@ C move and look | G8 G11
   files.jsx openFolder(id)
   files.jsx reveal(id, path, dir)
   forms.jsx close = the error goes with its form
+  settings.jsx Input { touched.current = true; } = a click beside typed settings keeps them
   lists.jsx open(share.id) = a name leads to its device
   lists.jsx setUnfolded(!unfolded) = folded
   lists.jsx { setMenu(null); go(menu.id); } = its files

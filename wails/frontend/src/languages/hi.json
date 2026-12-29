@@ -673,5 +673,13 @@
  "Ctrl+O, Ctrl+I, Alt+Left, Alt+Right": "Ctrl+O, Ctrl+I, Alt+बायां ऐरो, Alt+दायां ऐरो",
  "Ctrl+B": "Ctrl+B",
  "Escape": "Esc",
- "What is paused is not synced until you resume it.": "जो पॉज़ है, वह तब तक सिंक नहीं होगा जब तक आप उसे फिर से शुरू नहीं करते।"
+ "What is paused is not synced until you resume it.": "जो पॉज़ है, वह तब तक सिंक नहीं होगा जब तक आप उसे फिर से शुरू नहीं करते।",
+ "Syncthing has not said yet what is offered. Try again in a moment": "Syncthing ने अभी नहीं बताया कि क्या शेयर किया जा रहा है। थोड़ी देर में फिर कोशिश करें",
+ "Another folder has taken its place. Look at it again": "इसकी जगह कोई दूसरा फ़ोल्डर आ गया है। इसे दोबारा देखें",
+ "Its ID has a slash, so only the Web UI can change it": "इसकी ID में स्लैश है, इसलिए इसे सिर्फ़ Web UI में बदला जा सकता है",
+ "This location and that of \"{name}\" overlap. Files in both go to the devices of both.": "यह जगह और “{name}” की जगह आपस में मिलती हैं। जो फ़ाइलें दोनों में हैं, वे दोनों फ़ोल्डर के डिवाइसों पर जाती हैं।",
+ "Delete Unexpected Items": "अनपेक्षित आइटम डिलीट करें",
+ "Delete what does not belong in {name}?": "जो {name} में नहीं होना चाहिए, उसे डिलीट करें?",
+ "Only encrypted data of other devices belongs in this folder. Everything else in it will be deleted.": "इस फ़ोल्डर में सिर्फ़ बाकी डिवाइसों का एन्क्रिप्टेड डेटा होना चाहिए। इसमें मौजूद बाकी सब कुछ डिलीट हो जाएगा।",
+ "Somebody else has changed this meanwhile. Look at it and save again": "इस बीच किसी और ने इसे बदल दिया है। इसे देखें और फिर से सेव करें"
 }

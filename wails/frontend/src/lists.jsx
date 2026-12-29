@@ -169,7 +169,7 @@ function FolderDetails({ folder, online, run, setForm, openDevice, setDialog, op
           onClick={() => setDialog({ name: 'removeFolder', of: folder })}>{t('Remove')}</Button>
         {folder.settle && (
           <Button disabled={!online} onClick={() => setDialog({ name: folder.settle, of: folder })}>
-            {t(folder.settle === 'override' ? 'Override Changes' : 'Revert Local Changes')}
+            {t({ override: 'Override Changes', revert: 'Revert Local Changes', unexpected: 'Delete Unexpected Items' }[folder.settle])}
           </Button>
         )}
       </div>

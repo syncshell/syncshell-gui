@@ -17,7 +17,7 @@ const Rate = ({ icon: Icon, label, value, moving }) => (
 export function Sidebar({ state, page, open, run, setDialog, narrow, setNarrow, back, forward }) {
   const { connection, self } = state;
   const waiting = notifications(state).length;
-  const attention = problems(state).length > 0;
+  const attention = connection.online && problems(state).length > 0;
   return (
     <nav class="sidebar">
       {!narrow && <Divider name="sidebar" />}

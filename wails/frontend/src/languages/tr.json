@@ -670,5 +670,13 @@
  "Ctrl+O, Ctrl+I, Alt+Left, Alt+Right": "Ctrl+O, Ctrl+I, Alt+Sol Ok, Alt+Sağ Ok",
  "Ctrl+B": "Ctrl+B",
  "Escape": "Esc",
- "What is paused is not synced until you resume it.": "Duraklatılanlar, siz devam ettirene kadar eşitlenmez."
+ "What is paused is not synced until you resume it.": "Duraklatılanlar, siz devam ettirene kadar eşitlenmez.",
+ "Syncthing has not said yet what is offered. Try again in a moment": "Syncthing nelerin sunulduğunu henüz bildirmedi. Biraz sonra yeniden deneyin",
+ "Another folder has taken its place. Look at it again": "Yerini başka bir klasör aldı. Yeniden bakın",
+ "Its ID has a slash, so only the Web UI can change it": "ID'sinde eğik çizgi var, bu yüzden yalnızca Web UI değiştirebilir",
+ "This location and that of \"{name}\" overlap. Files in both go to the devices of both.": "Bu konum ile “{name}” klasörünün konumu çakışıyor. İkisinde de bulunan dosyalar her iki klasörün cihazlarına gider.",
+ "Delete Unexpected Items": "Beklenmeyen Öğeleri Sil",
+ "Delete what does not belong in {name}?": "{name} içine ait olmayanlar silinsin mi?",
+ "Only encrypted data of other devices belongs in this folder. Everything else in it will be deleted.": "Bu klasörde yalnızca diğer cihazların şifreli verileri bulunmalıdır. İçindeki diğer her şey silinecek.",
+ "Somebody else has changed this meanwhile. Look at it and save again": "Bu arada başka biri bunu değiştirdi. Kontrol edip yeniden kaydedin"
 }

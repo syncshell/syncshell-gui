@@ -70,7 +70,7 @@ def inside(app, world, shots, theme):
     colors.mkdir(parents=True)
     shutil.copy(f"/usr/share/omarchy/themes/{theme}/colors.toml", colors)
     App.mouse = Mouse()
-    process = subprocess.Popen([app, "-config", world / "laptop/home/config.xml"], env={**os.environ, "HOME": str(home)})
+    process = subprocess.Popen([app, "-config", world / "laptop/home/config.xml"], env={**os.environ, "HOME": str(home), "XDG_CONFIG_HOME": str(home / "config")})
     App.pid = process.pid
     wait("out of sync", lambda: App.find("list item", "Documents Out of Sync"))
     wait("failed", lambda: App.find("list item", "Scans Failed Items"))

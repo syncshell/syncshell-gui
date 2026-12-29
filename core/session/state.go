@@ -28,20 +28,20 @@ type Status struct {
 // State is everything a front end draws. All texts are final, so that every
 // front end shows the same words. Lists are never null.
 type State struct {
-	Revision   uint64                          `json:"revision"`
-	Loading    bool                            `json:"loading"` // lists other than folders and devices may still be empty
-	Names      int                             `json:"names"`   // how often the names of files were read, for who asked before
-	Connection Connection                      `json:"connection"`
-	FirstStart FirstStart                      `json:"firstStart"`
-	Self       Self                            `json:"self"`
-	Requests   []Request                       `json:"requests"`
-	offers     map[share]syncthing.FolderOffer // also those that are gone
-	Notices    []Notice                        `json:"notices"`
-	Folders    []Folder                        `json:"folders"`
-	Devices    []Device                        `json:"devices"`
-	Now        Status                          `json:"now"` // what is going on, in one line
-	Transfers  []Transfer                      `json:"transfers"`
-	Changes    []Change                        `json:"changes"`
+	Revision   uint64     `json:"revision"`
+	Loading    bool       `json:"loading"` // lists other than folders and devices may still be empty
+	Names      int        `json:"names"`   // how often the names of files were read, for who asked before
+	Connection Connection `json:"connection"`
+	FirstStart FirstStart `json:"firstStart"`
+	Self       Self       `json:"self"`
+	Requests   []Request  `json:"requests"`
+	offers     map[share]syncthing.FolderOffer
+	Notices    []Notice   `json:"notices"`
+	Folders    []Folder   `json:"folders"`
+	Devices    []Device   `json:"devices"`
+	Now        Status     `json:"now"` // what is going on, in one line
+	Transfers  []Transfer `json:"transfers"`
+	Changes    []Change   `json:"changes"`
 	// FolderRoot is where new folders go unless the user says otherwise. It
 	// ends with a separator, so that a front end only appends the name.
 	FolderRoot string `json:"folderRoot"`
@@ -121,8 +121,9 @@ type Request struct {
 	Label      string `json:"label"`
 	// Known means the offered folder exists here. Accepting it is an edit
 	// that shares it with the device.
-	Known   bool   `json:"known"`
-	address string // of a device
+	Known     bool   `json:"known"`
+	Encrypted bool   `json:"encrypted"` // the folder is stored encrypted here
+	address   string // of a device
 }
 
 // Folder is one row and its details.
@@ -137,7 +138,8 @@ type Folder struct {
 	Local  string `json:"local"` // "yes", or "old" if something differs
 	Sync   Role   `json:"sync"`  // whether its files are in sync, whatever goes on
 	// Settle is what solves it if this device and the others stay different on
-	// purpose: "override" the others, "revert" this one, or "".
+	// purpose: "override" the others, "revert" this one, delete what is
+	// "unexpected" among encrypted data, or "".
 	Settle   string      `json:"settle"`
 	Percent  int         `json:"percent"`
 	Paused   bool        `json:"paused"`

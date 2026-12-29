@@ -282,7 +282,8 @@
   "Share With": "",
   "Rename {name}": "",
   "Add Device": "",
-  "Shown in Syncthing on the other device.": ""
+  "Shown in Syncthing on the other device.": "",
+  "This location and that of \"{name}\" overlap. Files in both go to the devices of both.": "a warning below the location of a new folder"
  },
  "Page Activity": {
   "Search recent changes": "",
@@ -373,7 +374,10 @@
   "Ignore Folder": "",
   "The device is not added, and Syncthing will not ask again.": "",
   "The Web UI can undo it, in its settings.": "",
-  "The folder is not added, and Syncthing will not ask again if {name} offers it.": ""
+  "The folder is not added, and Syncthing will not ask again if {name} offers it.": "",
+  "Delete Unexpected Items": "receive encrypted folder: button. Syncthing's words",
+  "Delete what does not belong in {name}?": "",
+  "Only encrypted data of other devices belongs in this folder. Everything else in it will be deleted.": ""
  },
  "Windows of the menu: ID, search, problems, documentation, keys": {
   "All is well again.": "",
@@ -541,6 +545,10 @@
   "{name} was not found": "",
   "{error}. Choose another command in the settings": "before it stands why the program did not start",
   "The terminal could not be started": "",
-  "No terminal was found": ""
+  "No terminal was found": "",
+  "Syncthing has not said yet what is offered. Try again in a moment": "",
+  "Another folder has taken its place. Look at it again": "",
+  "Its ID has a slash, so only the Web UI can change it": "a folder; stands behind its name or alone",
+  "Somebody else has changed this meanwhile. Look at it and save again": ""
  }
 }

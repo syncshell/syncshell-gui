@@ -53,6 +53,7 @@ type Session struct {
 
 	publishing sync.Mutex    // keeps OnState in order
 	again      chan struct{} // read again after a change that has no event
+	adding     chan struct{} // one new folder or device after the other
 
 	mu       sync.Mutex
 	state    State
@@ -63,6 +64,8 @@ type Session struct {
 	settings settings
 	read     int                   // how often the names of files were read in the background
 	special  map[string]exceptions // folder: what is not in sync
+	// What offers said that were dismissed here. The folder can still be shared.
+	dismissed map[share]syncthing.FolderOffer
 
 	indexing sync.Mutex
 	index    *files.Index // nil until somebody asks for it
@@ -80,7 +83,7 @@ func (s *Session) State() State {
 
 // Run connects, follows and reconnects until ctx ends.
 func (s *Session) Run(ctx context.Context) {
-	s.settings, s.again = readSettings(), make(chan struct{}, 1)
+	s.settings, s.again, s.adding = readSettings(), make(chan struct{}, 1), make(chan struct{}, 1)
 	s.update(func(state *State) { *state = emptyState() })
 	go theme.Follow(ctx.Done(), s.paint)
 	for ctx.Err() == nil {
@@ -254,10 +257,9 @@ type data struct {
 	previous   syncthing.Connections // for the transfer rates
 	status     map[string]folderState
 	completion map[share]syncthing.Completion
-	transfers  map[string]map[string]transfer  // folder, path
-	changes    []syncthing.Event               // oldest first
-	offers     map[share]syncthing.FolderOffer // the last ones, also if they are gone
-	early      bool                            // only the names are there yet
+	transfers  map[string]map[string]transfer // folder, path
+	changes    []syncthing.Event              // oldest first
+	early      bool                           // only the names are there yet
 }
 
 type folderState struct {

@@ -687,5 +687,13 @@
  "Ctrl+O, Ctrl+I, Alt+Left, Alt+Right": "Ctrl+O, Ctrl+I, Alt+Esquerda, Alt+Direita",
  "Ctrl+B": "Ctrl+B",
  "Escape": "Esc",
- "What is paused is not synced until you resume it.": "O que está em pausa não é sincronizado até você retomar."
+ "What is paused is not synced until you resume it.": "O que está em pausa não é sincronizado até você retomar.",
+ "Syncthing has not said yet what is offered. Try again in a moment": "O Syncthing ainda não informou o que está sendo oferecido. Tente de novo em instantes",
+ "Another folder has taken its place. Look at it again": "Outra pasta tomou o lugar dela. Confira de novo",
+ "Its ID has a slash, so only the Web UI can change it": "O ID contém uma barra, por isso só a Web UI pode alterá-la",
+ "This location and that of \"{name}\" overlap. Files in both go to the devices of both.": "Este local e o de “{name}” se sobrepõem. Os arquivos que estão nos dois vão para os dispositivos das duas pastas.",
+ "Delete Unexpected Items": "Excluir itens inesperados",
+ "Delete what does not belong in {name}?": "Excluir o que não pertence a {name}?",
+ "Only encrypted data of other devices belongs in this folder. Everything else in it will be deleted.": "Nesta pasta só devem ficar dados criptografados de outros dispositivos. Todo o resto do conteúdo será excluído.",
+ "Somebody else has changed this meanwhile. Look at it and save again": "Outra pessoa alterou isto nesse meio-tempo. Confira e salve de novo"
 }

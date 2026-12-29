@@ -214,7 +214,7 @@ def record(app, file, home):
     laptop, _, _ = shots.fill(home)
     App.mouse = Mouse()
     process = subprocess.Popen([app, "-dist", DIST, "-config", home / "laptop/home/config.xml", "-world", file],
-                               env={**os.environ, "HOME": str(home / "home")})
+                               env={**os.environ, "HOME": str(home / "home"), "XDG_CONFIG_HOME": str(home / "config")})
     App.pid = process.pid
     wait("all states", lambda: App.find("list item", "Documents Out of Sync") and App.find("list item", "Scans Failed Items"), 40)
     gui.page(6)

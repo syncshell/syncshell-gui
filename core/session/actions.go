@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net"
 	"net/http"
 	"net/url"
@@ -34,6 +35,8 @@ type Args struct {
 	DeviceID string   `json:"deviceID"` // who sent a request
 	// Values are the changed fields of the part of the configuration in ID.
 	Values map[string]any `json:"values"`
+	// Encrypted is what an offer said when its form was opened. It may be gone.
+	Encrypted bool `json:"encrypted"`
 }
 
 const (
@@ -80,6 +83,28 @@ func (s *Session) Do(ctx context.Context, action string, raw json.RawMessage) er
 	}
 	ctx, cancel := context.WithTimeout(ctx, actionTimeout)
 	defer cancel()
+	// What a dismissed offer said still holds. One that the device took back is
+	// gone from the list by itself.
+	s.mu.Lock()
+	if offer, ok := state.offers[share{args.ID, args.DeviceID}]; ok && action == "request.dismiss" {
+		if s.dismissed == nil {
+			s.dismissed = map[share]syncthing.FolderOffer{}
+		}
+		s.dismissed[share{args.ID, args.DeviceID}] = offer
+	}
+	offers := maps.Clone(s.dismissed)
+	s.mu.Unlock()
+	if offers != nil {
+		maps.Copy(offers, state.offers)
+		state.offers = offers
+	}
+	if len(args.Share) > 0 && state.Loading {
+		return errors.New("Syncthing has not said yet what is offered. Try again in a moment")
+	}
+	if action == "folder.add" || action == "device.add" {
+		s.adding <- struct{}{} // a second click must find what the first one added
+		defer func() { <-s.adding }()
+	}
 	err := run(ctx, client, state, action, args)
 	switch action {
 	case "conflict.restore":
@@ -110,14 +135,15 @@ func run(ctx context.Context, client *syncthing.Client, state State, action stri
 	case "folder.pause":
 		return setPaused(ctx, client, syncthing.Folders, args.ID, args.Paused)
 	case "folders.pause":
+		var failed error // one of them must not keep the others from it
 		for _, folder := range state.Folders {
 			if folder.Paused != args.Paused {
 				if err := setPaused(ctx, client, syncthing.Folders, folder.ID, args.Paused); err != nil {
-					return err
+					failed = errors.New(folder.Label + ": " + err.Error())
 				}
 			}
 		}
-		return nil
+		return failed
 	case "devices.pause":
 		for _, device := range state.Devices { // without this one
 			if device.Paused != args.Paused {
@@ -128,10 +154,19 @@ func run(ctx context.Context, client *syncthing.Client, state State, action stri
 		}
 		return nil
 	case "folder.override": // makes the others like this device
+		if err := sameFolder(ctx, client, args); err != nil {
+			return err
+		}
 		return client.Post(ctx, "db/override", url.Values{"folder": {args.ID}})
 	case "folder.revert": // makes this device like the others
+		if err := sameFolder(ctx, client, args); err != nil {
+			return err
+		}
 		return client.Post(ctx, "db/revert", url.Values{"folder": {args.ID}})
 	case "folder.remove":
+		if err := sameFolder(ctx, client, args); err != nil {
+			return err
+		}
 		return client.Delete(ctx, syncthing.Folders, args.ID)
 	case "folder.rescan":
 		return rescan(ctx, client, args.ID)
@@ -151,7 +186,7 @@ func run(ctx context.Context, client *syncthing.Client, state State, action stri
 	case "device.remove":
 		return client.Delete(ctx, syncthing.Devices, args.ID)
 	case "config.patch":
-		return client.PatchConfig(ctx, args.ID, args.Values)
+		return patchConfig(ctx, client, args)
 	case "errors.clear":
 		return client.Post(ctx, "system/error/clear", nil)
 	case "syncthing.restart":
@@ -172,6 +207,16 @@ func run(ctx context.Context, client *syncthing.Client, state State, action stri
 		return client.DismissPending(ctx, args.DeviceID, args.ID)
 	}
 	return errors.New("Unknown action " + action)
+}
+
+// sameFolder tells whether the folder is still the one that the question showed.
+// Another one can have its ID by now.
+func sameFolder(ctx context.Context, client *syncthing.Client, args Args) error {
+	folder, err := client.Read(ctx, syncthing.Folders, args.ID)
+	if err == nil && args.Path != "" && folder["path"] != args.Path {
+		return errors.New("Another folder has taken its place. Look at it again")
+	}
+	return err
 }
 
 // setPaused changes nothing else. A PUT of all at once would be one request, but
@@ -219,12 +264,16 @@ func addFolder(ctx context.Context, client *syncthing.Client, state State, args 
 	if place(args.Path) == place(state.FolderRoot) {
 		return errors.New("New folders go into this directory. Choose one inside it")
 	}
-	for _, folder := range state.Folders {
+	var config syncthing.Config // as it is now
+	if err := client.Get(ctx, "config", nil, &config); err != nil {
+		return err
+	}
+	for _, folder := range config.Folders {
 		if folder.ID == args.ID { // Add would overwrite it
 			return errors.New("This folder is already in your list")
 		}
 		if place(folder.Path) == place(args.Path) {
-			return errors.New("\"" + folder.Label + "\" already syncs this directory")
+			return errors.New("\"" + folderName(folder) + "\" already syncs this directory")
 		}
 	}
 	folder, err := client.Template(ctx, syncthing.Folders)
@@ -234,7 +283,7 @@ func addFolder(ctx context.Context, client *syncthing.Client, state State, args 
 	folder["id"], folder["label"], folder["path"] = args.ID, args.Name, args.Path
 	folder["devices"] = members(nil, append([]string{state.Self.ID}, args.Share...), nil)
 	for _, id := range args.Share {
-		if state.offers[share{args.ID, id}].ReceiveEncrypted {
+		if args.Encrypted && id == args.DeviceID || state.offers[share{args.ID, id}].ReceiveEncrypted {
 			// The same as in the Web UI. As a plain folder, it would break the
 			// connection to that device for all other folders, too.
 			folder["type"], folder["ignorePerms"], folder["fsWatcherEnabled"] = "receiveencrypted", true, false
@@ -249,6 +298,42 @@ func addFolder(ctx context.Context, client *syncthing.Client, state State, args 
 		return err
 	}
 	return client.Add(ctx, syncthing.Folders, folder)
+}
+
+// overlaps names a folder that lies in this path or contains it. Files in both
+// go to the devices of both.
+func overlaps(state State, path string) string {
+	path = strings.TrimSpace(path)
+	if path == "" {
+		return ""
+	}
+	within := func(a, b string) bool {
+		inside, err := filepath.Rel(place(b), place(a))
+		return err == nil && inside != "." && filepath.IsLocal(inside)
+	}
+	for _, folder := range state.Folders {
+		if within(path, folder.Path) || within(folder.Path, path) {
+			return folder.Label
+		}
+	}
+	return ""
+}
+
+// patchConfig changes values in Advanced and the settings.
+func patchConfig(ctx context.Context, client *syncthing.Client, args Args) error {
+	id, of := strings.CutPrefix(args.ID, "folders/")
+	if path, moved := args.Values["path"].(string); of && moved {
+		var folders []syncthing.Folder
+		if err := client.Get(ctx, "config/folders", nil, &folders); err != nil {
+			return err
+		}
+		for _, folder := range folders {
+			if url.PathEscape(folder.ID) != id && folder.ID != id && place(folder.Path) == place(path) {
+				return errors.New("\"" + folderName(folder) + "\" already syncs this directory")
+			}
+		}
+	}
+	return client.PatchConfig(ctx, args.ID, args.Values)
 }
 
 // place makes two ways to write a location comparable.
@@ -355,7 +440,11 @@ func addDevice(ctx context.Context, client *syncthing.Client, state State, args 
 	if id == state.Self.ID {
 		return errors.New("This is the ID of this device")
 	}
-	if slices.ContainsFunc(state.Devices, func(device Device) bool { return device.ID == id }) {
+	var devices []syncthing.Device
+	if err := client.Get(ctx, "config/devices", nil, &devices); err != nil {
+		return err
+	}
+	if slices.ContainsFunc(devices, func(device syncthing.Device) bool { return device.DeviceID == id }) {
 		return errors.New("This device is already in your list")
 	}
 	device, err := client.Template(ctx, syncthing.Devices)

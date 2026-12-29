@@ -61,6 +61,8 @@ func (s *Session) Ask(ctx context.Context, name string, raw json.RawMessage) (an
 		return s.list(ctx, client, state, q)
 	case "files.info":
 		return info(ctx, client, state, q)
+	case "folder.overlap":
+		return overlaps(state, q.Text), nil
 	case "files.search":
 		return s.names(ctx, state).Search(q.Text, q.ID, hitLimit), nil
 	case "conflicts":

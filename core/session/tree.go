@@ -301,7 +301,12 @@ func (s *Session) list(ctx context.Context, client *syncthing.Client, state Stat
 		return cmp.Or(compareNames(a.Name, b.Name), cmp.Compare(a.Name, b.Name))
 	})
 	if listing.More = len(listing.Entries) - entryLimit; listing.More > 0 {
-		listing.Entries = listing.Entries[:entryLimit]
+		all := listing.Entries
+		listing.Entries = all[:entryLimit:entryLimit]
+		// What somebody looks for is there, wherever it stands.
+		if at := slices.IndexFunc(all, func(one Entry) bool { return one.Name == q.Text }); at >= entryLimit {
+			listing.Entries, listing.More = append(listing.Entries, all[at]), listing.More-1
+		}
 	}
 	return listing, nil
 }

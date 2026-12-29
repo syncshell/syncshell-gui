@@ -631,5 +631,13 @@
  "Ctrl+O, Ctrl+I, Alt+Left, Alt+Right": "Ctrl+O, Ctrl+I, Alt+Kiri, Alt+Kanan",
  "Ctrl+B": "Ctrl+B",
  "Escape": "Esc",
- "What is paused is not synced until you resume it.": "Yang dijeda tidak disinkronkan sampai Anda melanjutkannya."
+ "What is paused is not synced until you resume it.": "Yang dijeda tidak disinkronkan sampai Anda melanjutkannya.",
+ "Syncthing has not said yet what is offered. Try again in a moment": "Syncthing belum memberi tahu apa yang ditawarkan. Coba lagi sebentar lagi",
+ "Another folder has taken its place. Look at it again": "Folder lain telah menggantikannya. Periksa lagi",
+ "Its ID has a slash, so only the Web UI can change it": "ID-nya mengandung garis miring, jadi hanya Web UI yang dapat mengubahnya",
+ "This location and that of \"{name}\" overlap. Files in both go to the devices of both.": "Lokasi ini dan lokasi “{name}” tumpang tindih. Berkas yang ada di keduanya dikirim ke perangkat kedua folder.",
+ "Delete Unexpected Items": "Hapus Item Tak Terduga",
+ "Delete what does not belong in {name}?": "Hapus yang tidak semestinya ada di {name}?",
+ "Only encrypted data of other devices belongs in this folder. Everything else in it will be deleted.": "Folder ini hanya untuk data terenkripsi dari perangkat lain. Semua isi lainnya akan dihapus.",
+ "Somebody else has changed this meanwhile. Look at it and save again": "Orang lain telah mengubah ini sementara itu. Periksa lalu simpan lagi"
 }

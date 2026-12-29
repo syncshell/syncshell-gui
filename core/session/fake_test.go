@@ -286,6 +286,8 @@ func (f *fakeSyncthing) answer(what string, query map[string][]string, body obje
 	switch what {
 	case "GET config":
 		return http.StatusOK, f.config
+	case "GET config/folders", "GET config/devices":
+		return http.StatusOK, f.config[parts[1]]
 	case "PUT config":
 		f.config = body
 		f.event("ConfigSaved", object{})

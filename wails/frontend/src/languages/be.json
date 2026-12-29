@@ -701,5 +701,13 @@
  "Ctrl+O, Ctrl+I, Alt+Left, Alt+Right": "Ctrl+O, Ctrl+I, Alt+Улева, Alt+Управа",
  "Ctrl+B": "Ctrl+B",
  "Escape": "Esc",
- "What is paused is not synced until you resume it.": "Тое, што на паўзе, не сінхранізуецца, пакуль вы гэта не ўзновіце."
+ "What is paused is not synced until you resume it.": "Тое, што на паўзе, не сінхранізуецца, пакуль вы гэта не ўзновіце.",
+ "Syncthing has not said yet what is offered. Try again in a moment": "Syncthing яшчэ не паведаміў, што прапануюць іншыя прылады. Паспрабуйце яшчэ раз праз імгненне",
+ "Another folder has taken its place. Look at it again": "Яе месца заняла іншая папка. Праверце яшчэ раз",
+ "Its ID has a slash, so only the Web UI can change it": "У яе ID ёсць касая рыса, таму змяніць яе можна толькі ў Web UI",
+ "This location and that of \"{name}\" overlap. Files in both go to the devices of both.": "Гэта размяшчэнне і размяшчэнне папкі «{name}» перасякаюцца. Агульныя файлы атрымаюць прылады абедзвюх папак.",
+ "Delete Unexpected Items": "Выдаліць нечаканыя элементы",
+ "Delete what does not belong in {name}?": "Выдаліць лішняе з «{name}»?",
+ "Only encrypted data of other devices belongs in this folder. Everything else in it will be deleted.": "У гэтай папцы павінны быць толькі зашыфраваныя даныя іншых прылад. Усё астатняе ў ёй будзе выдалена.",
+ "Somebody else has changed this meanwhile. Look at it and save again": "Нехта іншы тым часам змяніў гэта значэнне. Праверце яго і захавайце яшчэ раз"
 }

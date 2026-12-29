@@ -631,5 +631,13 @@
  "Ctrl+O, Ctrl+I, Alt+Left, Alt+Right": "Ctrl+O, Ctrl+I, Alt+向左鍵, Alt+向右鍵",
  "Ctrl+B": "Ctrl+B",
  "Escape": "Esc",
- "What is paused is not synced until you resume it.": "已暫停的項目在您繼續之前不會同步。"
+ "What is paused is not synced until you resume it.": "已暫停的項目在您繼續之前不會同步。",
+ "Syncthing has not said yet what is offered. Try again in a moment": "Syncthing 尚未告知有哪些共享請求。請稍後再試",
+ "Another folder has taken its place. Look at it again": "它的位置已被另一個資料夾取代。請重新查看",
+ "Its ID has a slash, so only the Web UI can change it": "其 ID 含有斜線，因此只能在 Web UI 中變更",
+ "This location and that of \"{name}\" overlap. Files in both go to the devices of both.": "此位置與「{name}」的位置重疊。同時位於兩者中的檔案會傳送到兩個資料夾的裝置。",
+ "Delete Unexpected Items": "刪除非預期項目",
+ "Delete what does not belong in {name}?": "刪除不屬於「{name}」的內容？",
+ "Only encrypted data of other devices belongs in this folder. Everything else in it will be deleted.": "此資料夾中只應有其他裝置的加密資料。其中的其他所有內容都將被刪除。",
+ "Somebody else has changed this meanwhile. Look at it and save again": "期間有其他人變更了此項。請查看後重新儲存"
 }

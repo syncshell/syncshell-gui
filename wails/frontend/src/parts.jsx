@@ -79,12 +79,13 @@ export function SearchField({ label, value, set, onKeyDown, first }) {
 }
 
 // A window inside the window. Escape closes it.
-export function Dialog({ title, close, wide, field, children, actions }) {
+// A click beside it does so only while keep is not set.
+export function Dialog({ title, close, wide, field, keep, children, actions }) {
   const dialog = useRef();
   useEffect(() => dialog.current.showModal(), []);
   return (
     <dialog ref={dialog} class={wide ? 'wide' : ''} aria-label={title} onClose={close}
-      onMouseDown={(event) => event.target === dialog.current && close()}>
+      onMouseDown={(event) => event.target === dialog.current && !keep?.current && close()}>
       <header><h2>{title}</h2><IconButton icon={X} label={t('Close')} onClick={close} /></header>
       <div class="body" tabIndex={-1} autofocus={!field}>{children}</div>
       {actions && <footer class="actions">{actions}</footer>}

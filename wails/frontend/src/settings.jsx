@@ -32,8 +32,9 @@ const settings = {
   TUI: [{ ...field('app.tui', 'Command to open a TUI'), normal: 'syncshell-tui', empty: 'Type path to TUI' }],
 };
 
-// Where the settings of one part are, for the user.
-const places = { options: ['General', 'Connections'], gui: ['Access'], app: ['General', 'Web UI', 'TUI'] };
+// The tabs where these settings are. The theme is the choice of the Web UI.
+const places = (part, keys) => [...new Set(keys.map((key) => (part === 'gui' && key === 'theme' ? 'Web UI'
+  : Object.keys(settings).find((tab) => settings[tab].some(({ path }) => `${path}.`.startsWith(`${part}.${key}.`))))))];
 
 // Every part of the configuration that can be changed on its own.
 const partsOf = (config) => ({
@@ -89,13 +90,28 @@ export function Settings({ name, state, close, setNotice }) {
   // The dialog can be closed while it saves. Then an error shows below the page,
   // and what was opened after it stays open.
   const phase = useRef('open'); // 'saving', 'left'
+  // Something was typed, which a click beside the dialog must not throw away. As a
+  // state, it would draw a choice again before its change arrives.
+  const touched = useRef(false);
   useEffect(() => () => { phase.current = 'left'; }, []);
   const save = async (event) => {
     event.preventDefault();
     if (phase.current !== 'open') return;
     phase.current = 'saving';
     setError('');
-    const name = (id) => (advanced ? parts[id].label : places[id].map((one) => t(one)).join(', '));
+    const name = (id) => (advanced ? parts[id].label : places(id, Object.keys(changed[id])).map((one) => t(one)).join(', '));
+    // A number means what stood beside it. If somebody else has changed the unit,
+    // the user has to see that first.
+    const halves = Object.entries(changed).flatMap(([part, values]) => Object.keys(values)
+      .filter((key) => fields.some((one) => one.part === part && one.key === key && one.inner)).map((key) => [part, key]));
+    if (halves.length > 0) {
+      const now = await ask('config').catch(() => null);
+      if (now && halves.some(([part, key]) => JSON.stringify(partsOf(now)[part].at[key]) !== JSON.stringify(parts[part].at[key]))) {
+        setConfig(now);
+        phase.current = 'open';
+        return setError('Somebody else has changed this meanwhile. Look at it and save again');
+      }
+    }
     const done = [];
     // Those of this app come first, because they can be refused, and the web
     // access last, because Syncthing restarts it then.
@@ -116,7 +132,7 @@ export function Settings({ name, state, close, setNotice }) {
   const count = Object.values(changed).reduce((sum, values) => sum + Object.keys(values).length, 0);
 
   return (
-    <Dialog title={t(advanced ? 'Advanced' : 'Settings')} close={close} wide actions={(
+    <Dialog title={t(advanced ? 'Advanced' : 'Settings')} close={close} keep={touched} wide actions={(
       <>
         <Button onClick={close}>{t('Cancel')}</Button>
         <Button type="submit" kind="primary" form="settings" disabled={count === 0 || !!wrong}>{t('Save')}</Button>
@@ -140,7 +156,7 @@ export function Settings({ name, state, close, setNotice }) {
           ))}
         </div>
       ))}
-      <form id="settings" onSubmit={save}>
+      <form id="settings" onSubmit={save} onInput={() => { touched.current = true; }}>
         {tab === 'Web UI' && !advanced ? fields.map((one) => (
           <WhichWebUI key="webUI" of={one} own={state.connection.webURL} value={read(one)} set={(value) => write(one, value)}
             theme={read({ part: 'gui', key: 'theme' })} setTheme={(value) => write({ part: 'gui', key: 'theme' }, value)}

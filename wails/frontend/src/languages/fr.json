@@ -683,5 +683,13 @@
  "Ctrl+O, Ctrl+I, Alt+Left, Alt+Right": "Ctrl+O, Ctrl+I, Alt+Gauche, Alt+Droite",
  "Ctrl+B": "Ctrl+B",
  "Escape": "Échap",
- "What is paused is not synced until you resume it.": "Ce qui est en pause n’est pas synchronisé tant que vous ne l’avez pas réactivé."
+ "What is paused is not synced until you resume it.": "Ce qui est en pause n’est pas synchronisé tant que vous ne l’avez pas réactivé.",
+ "Syncthing has not said yet what is offered. Try again in a moment": "Syncthing n’a pas encore indiqué ce qui est proposé. Réessayez dans un instant",
+ "Another folder has taken its place. Look at it again": "Un autre dossier a pris sa place. Vérifiez-le à nouveau",
+ "Its ID has a slash, so only the Web UI can change it": "Son ID contient une barre oblique : seule la Web UI peut le modifier",
+ "This location and that of \"{name}\" overlap. Files in both go to the devices of both.": "Cet emplacement et celui de « {name} » se recoupent. Les fichiers communs vont aux appareils des deux dossiers.",
+ "Delete Unexpected Items": "Supprimer les éléments inattendus",
+ "Delete what does not belong in {name}?": "Supprimer ce qui n’a pas sa place dans {name} ?",
+ "Only encrypted data of other devices belongs in this folder. Everything else in it will be deleted.": "Seules des données chiffrées d’autres appareils ont leur place dans ce dossier. Tout le reste de son contenu sera supprimé.",
+ "Somebody else has changed this meanwhile. Look at it and save again": "Quelqu’un d’autre a modifié ce réglage entre-temps. Vérifiez-le et enregistrez à nouveau"
 }

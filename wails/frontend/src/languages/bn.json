@@ -670,5 +670,13 @@
  "Ctrl+O, Ctrl+I, Alt+Left, Alt+Right": "Ctrl+O, Ctrl+I, Alt+Left, Alt+Right",
  "Ctrl+B": "Ctrl+B",
  "Escape": "Esc",
- "What is paused is not synced until you resume it.": "যা পজ করা আছে, আপনি আবার চালু না করা পর্যন্ত তা সিঙ্ক হবে না।"
+ "What is paused is not synced until you resume it.": "যা পজ করা আছে, আপনি আবার চালু না করা পর্যন্ত তা সিঙ্ক হবে না।",
+ "Syncthing has not said yet what is offered. Try again in a moment": "কী শেয়ার করতে চাওয়া হচ্ছে, Syncthing এখনো জানায়নি। একটু পরে আবার চেষ্টা করুন",
+ "Another folder has taken its place. Look at it again": "এর জায়গায় অন্য একটি ফোল্ডার এসেছে। আবার দেখে নিন",
+ "Its ID has a slash, so only the Web UI can change it": "এর ID-তে স্ল্যাশ আছে, তাই শুধু Web UI থেকে এটি বদলানো যায়",
+ "This location and that of \"{name}\" overlap. Files in both go to the devices of both.": "এই অবস্থান আর “{name}”-এর অবস্থান একে অপরের মধ্যে পড়ে। যেসব ফাইল দুটিতেই আছে, সেগুলো দুই ফোল্ডারের ডিভাইসেই যায়।",
+ "Delete Unexpected Items": "অপ্রত্যাশিত আইটেম মুছুন",
+ "Delete what does not belong in {name}?": "{name}-এ যা থাকার কথা নয়, তা মুছবেন?",
+ "Only encrypted data of other devices belongs in this folder. Everything else in it will be deleted.": "এই ফোল্ডারে শুধু অন্য ডিভাইসের এনক্রিপ্টেড ডেটা থাকার কথা। এর ভেতরের বাকি সবকিছু মুছে যাবে।",
+ "Somebody else has changed this meanwhile. Look at it and save again": "এর মধ্যে অন্য কেউ এটি বদলে দিয়েছে। দেখে নিয়ে আবার সেভ করুন"
 }

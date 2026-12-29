@@ -84,11 +84,7 @@ func (s *Session) Do(ctx context.Context, action string, raw json.RawMessage) er
 	if client == nil {
 		return errors.New("Not connected to Syncthing")
 	}
-	if action == "folder.add" || action == "device.add" {
-		s.adding <- struct{}{} // a second click must find what the first one added
-		defer func() { <-s.adding }()
-	}
-	ctx, cancel := context.WithTimeout(ctx, actionTimeout) // the wait before does not count
+	ctx, cancel := context.WithTimeout(ctx, actionTimeout)
 	defer cancel()
 	// What a dismissed offer said still holds.
 	s.mu.Lock()
@@ -105,6 +101,10 @@ func (s *Session) Do(ctx context.Context, action string, raw json.RawMessage) er
 	}
 	if len(args.Share) > 0 && state.Loading {
 		return errors.New("Syncthing has not said yet what is offered. Try again in a moment")
+	}
+	if action == "folder.add" || action == "device.add" {
+		s.adding <- struct{}{} // a second click must find what the first one added
+		defer func() { <-s.adding }()
 	}
 	err := run(ctx, client, state, action, args)
 	switch action {

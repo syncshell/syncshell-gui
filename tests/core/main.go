@@ -1,8 +1,8 @@
 // Copyright (C) 2026 The Syncshell Authors.
 // SPDX-License-Identifier: MIT
 
-// Command syncshell-desktop-core serves one session over JSON lines, for
-// front ends that are not written in Go. It ends when its input ends.
+// Command core serves one session over JSON lines, without a window. The budget
+// counts with it what the core gives to the page. It ends when its input ends.
 //
 //	in:  {"id":"1","action":"folder.pause","args":{"id":"docs","paused":true}}
 //	out: {"type":"state","state":{...}}

@@ -1137,7 +1137,7 @@ def main():
     shots = Path(sys.argv[2] if len(sys.argv) > 2 else temporary / "shots").resolve()
     shots.mkdir(parents=True, exist_ok=True)
     world = temporary / "world"
-    port = os.environ.get("PORT") or ("18700" if app.name == "syncshell-rune" else "18710")  # so that several can run at once
+    port = os.environ.get("PORT") or "18710"  # so that several can run at once
     fixture = subprocess.Popen(
         [app.with_name("fixture"), "-root", world, "-port", port], stdout=subprocess.PIPE, text=True)
     try:

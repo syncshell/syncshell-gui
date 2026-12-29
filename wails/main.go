@@ -15,6 +15,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"github.com/syncshell/syncshell-gui/core/session"
+	"github.com/syncshell/syncshell-gui/core/theme"
 )
 
 //go:embed all:frontend/dist
@@ -82,9 +83,15 @@ func main() {
 		Mac:      application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
 		Linux:    application.LinuxOptions{ApplicationID: "io.syncshell.desktop.wails"},
 	})
+	// The color of the window until the page is there, or it would flash white.
+	var background application.RGBA
+	if colors := theme.Now(); colors != nil {
+		background.Alpha = 255
+		_, _ = fmt.Sscanf(colors.Bg, "#%02x%02x%02x", &background.Red, &background.Green, &background.Blue)
+	}
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title: "Syncshell", Width: 1080, Height: 680, MinWidth: 860, MinHeight: 480,
-		URL: "/",
+		URL: "/", BackgroundColour: background,
 	})
 	if err := app.Run(); err != nil {
 		log.Fatal(err)

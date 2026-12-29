@@ -1,5 +1,6 @@
 import { useId, useState } from 'preact/hooks';
 
+import { t } from './i18n.js';
 import { Button, focus } from './parts.jsx';
 
 function Field({ label, value, set, hint, first, fixed }) {
@@ -25,7 +26,7 @@ function Frame({ title, save, ready, online, submit, close, children }) {
       <h2>{title}</h2>
       {children}
       <div class="actions">
-        <Button onClick={close}>Cancel</Button>
+        <Button onClick={close}>{t('Cancel')}</Button>
         <Button type="submit" kind="primary" disabled={!online || !ready}>{save}</Button>
       </div>
     </form>
@@ -36,17 +37,19 @@ export function FolderForm({ form, state, online, save, close }) {
   const folder = state.folders.find(({ id }) => id === form.id);
   const offer = form.request;
   const [name, setName] = useState(folder?.label ?? offer?.label ?? '');
+  const [was] = useState(name); // somebody else may rename it meanwhile
   const [path, setPath] = useState(null); // null: follows the name
   const before = folder?.shares.map(({ id }) => id) ?? (offer ? [offer.deviceID] : []);
   // Only what the user set, so it holds even if the sharing changes meanwhile.
   const [choices, setChoices] = useState({}); // device -> shared
-  const location = path ?? state.folderRoot + name.trim().replace(/[/\\]/g, '_');
+  // A name comes from another device. ".." would share what is above.
+  const location = path ?? state.folderRoot + name.trim().replace(/[/\\]/g, '_').replace(/^\.+$/, '_');
   const isShared = (id) => choices[id] ?? before.includes(id);
   const chosen = (shared) => Object.keys(choices).filter((id) => choices[id] === shared);
 
   const submit = () => (folder
     ? save('folder.edit', {
-      id: folder.id, name,
+      id: folder.id, name: name.trim() === was.trim() ? '' : name,
       share: chosen(true), unshare: chosen(false),
     })
     : save('folder.add', {
@@ -55,15 +58,15 @@ export function FolderForm({ form, state, online, save, close }) {
     }));
 
   return (
-    <Frame title={folder ? `Edit ${folder.label}` : 'Add Folder'}
-      save={folder ? 'Save' : 'Add'} ready={name.trim() && (folder || location.trim())}
+    <Frame title={folder ? t('Edit {name}', { name: folder.label }) : t('Add Folder')}
+      save={t(folder ? 'Save' : 'Add')} ready={name.trim() && (folder || location.trim())}
       {...{ online, submit, close }}>
-      <Field label="Name" value={name} set={setName} first />
-      {!folder && <Field label="Location" value={location} set={setPath}
-        hint="Created if it does not exist." />}
+      <Field label={t('Name')} value={name} set={setName} first />
+      {!folder && <Field label={t('Location')} value={location} set={setPath}
+        hint={t('Created if it does not exist.')} />}
       <fieldset>
-        <legend>Share With</legend>
-        {state.devices.length === 0 && <p class="empty">No devices yet.</p>}
+        <legend>{t('Share With')}</legend>
+        {state.devices.length === 0 && <p class="empty">{t('No devices yet.')}</p>}
         {state.devices.map(({ id, name: device }) => (
           <label key={id} class="check">
             <input type="checkbox" checked={isShared(id)}
@@ -80,16 +83,17 @@ export function DeviceForm({ form, state, online, save, close }) {
   const offer = form.request;
   const [id, setID] = useState(offer?.deviceID ?? '');
   const [name, setName] = useState(device?.name ?? offer?.deviceName ?? '');
+  const [was] = useState(name); // somebody else may rename it meanwhile
   const submit = () => (device
-    ? save('device.rename', { id: device.id, name })
+    ? name.trim() === was.trim() ? close() : save('device.rename', { id: device.id, name })
     : save('device.add', { id, name }));
   return (
-    <Frame title={device ? `Rename ${device.name}` : 'Add Device'}
-      save={device ? 'Save' : 'Add'} ready={device ? name.trim() : id.trim()}
+    <Frame title={device ? t('Rename {name}', { name: device.name }) : t('Add Device')}
+      save={t(device ? 'Save' : 'Add')} ready={device ? name.trim() : id.trim()}
       {...{ online, submit, close }}>
-      {!device && <Field label="Device ID" value={id} set={setID} first={!offer} fixed={!!offer}
-        hint="Shown in Syncthing on the other device." />}
-      <Field label="Name" value={name} set={setName}
+      {!device && <Field label={t('Device ID')} value={id} set={setID} first={!offer} fixed={!!offer}
+        hint={t('Shown in Syncthing on the other device.')} />}
+      <Field label={t('Name')} value={name} set={setName}
         first={!!device || !!offer} />
     </Frame>
   );

@@ -4,6 +4,7 @@
 package session
 
 import (
+	"cmp"
 	"context"
 	"crypto/tls"
 	"encoding/json"
@@ -31,6 +32,8 @@ var knownTUIs = []string{defaultTUI, "stui", "synctui", "syncthingtui"}
 type settings struct {
 	TUI   string  `json:"tui"`             // the command that "Open TUI" starts
 	WebUI *string `json:"webUI,omitempty"` // nil: where Syncthing has it
+
+	Language string `json:"language,omitempty"` // empty: that of the system
 }
 
 func settingsPath() string {
@@ -42,6 +45,21 @@ func readSettings() settings {
 	found := settings{TUI: defaultTUI}
 	if source, err := os.ReadFile(settingsPath()); err == nil {
 		_ = json.Unmarshal(source, &found)
+	}
+	return found
+}
+
+// systemLanguages are those of the environment, the best first, by the rules of
+// gettext. WebKitGTK would always say English. macOS and Windows have none here,
+// but their web views know.
+func systemLanguages() []string {
+	locale := cmp.Or(os.Getenv("LC_ALL"), os.Getenv("LC_MESSAGES"), os.Getenv("LANG"))
+	var found []string
+	for one := range strings.SplitSeq(cmp.Or(os.Getenv("LANGUAGE"), locale), ":") {
+		one, _, _ = strings.Cut(one, ".")
+		if one, _, _ = strings.Cut(one, "@"); one != "" && locale != "C" && locale != "POSIX" && one != "C" {
+			found = append(found, one)
+		}
 	}
 	return found
 }
@@ -75,6 +93,9 @@ func (s *Session) saveSettings(ctx context.Context, values map[string]any) error
 			next.WebUI = nil // so that it follows when Syncthing moves
 		}
 	}
+	if language, ok := values["language"].(string); ok {
+		next.Language = language
+	}
 	text, _ := json.MarshalIndent(next, "", "  ")
 	if err := os.MkdirAll(filepath.Dir(settingsPath()), 0o700); err != nil {
 		return err
@@ -82,9 +103,7 @@ func (s *Session) saveSettings(ctx context.Context, values map[string]any) error
 	if err := os.WriteFile(settingsPath(), append(text, '\n'), 0o600); err != nil {
 		return err
 	}
-	s.show(func(state *State) {
-		s.settings, state.TUI, state.WebUI = next, next.TUI, next.webUI(state.Connection.WebURL)
-	})
+	s.update(func(*State) { s.settings = next })
 	return nil
 }
 

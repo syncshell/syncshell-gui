@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/syncshell/syncshell-gui/core/session"
 )
@@ -31,7 +32,21 @@ func TestAllAtOnceAndIgnore(t *testing.T) {
 	l.wait("a visible pause of all", says("All Folders Paused"))
 	l.do("folders.pause", session.Args{})
 	l.wait("all folders again", says("Up to Date"))
+	scans := func() string {
+		var stats map[string]struct{ LastScan string }
+		if err := world.Laptop.API(t.Context(), "GET", "stats/folder", nil, &stats); err != nil {
+			t.Fatal(err)
+		}
+		return stats["documents"].LastScan
+	}
+	before := scans()
+	time.Sleep(1100 * time.Millisecond) // it counts in seconds
 	l.do("folders.rescan", session.Args{})
+	for end := time.Now().Add(20 * time.Second); scans() == before; time.Sleep(50 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("the folder was not scanned")
+		}
+	}
 	l.do("devices.pause", session.Args{Paused: true})
 	l.wait("all devices paused", says("All Devices Paused"))
 	var devices []struct {
@@ -49,7 +64,12 @@ func TestAllAtOnceAndIgnore(t *testing.T) {
 	l.do("devices.pause", session.Args{})
 	l.wait("all devices again", says("Up to Date"))
 
-	// Ignored means that they no longer ask, although they keep trying.
+	// Ignored means that they no longer ask, although they keep trying. What was
+	// ignored before stays ignored.
+	older := []any{map[string]any{"id": "older", "label": "Older", "time": "2026-12-01T12:00:00Z"}}
+	if err := world.Laptop.API(t.Context(), "PATCH", "config/devices/"+server, map[string]any{"ignoredFolders": older}, nil); err != nil {
+		t.Fatal(err)
+	}
 	l.wait("both to ask", func(s session.State) bool { return len(s.Requests) == 2 })
 	l.do("request.ignore", session.Args{DeviceID: phone, Name: "phone"})
 	l.do("request.ignore", session.Args{DeviceID: server, ID: "photos", Name: "Photos"})
@@ -70,7 +90,12 @@ func TestAllAtOnceAndIgnore(t *testing.T) {
 		t.Errorf("config = %+v", config)
 	}
 	for _, one := range config.Devices {
-		if one.DeviceID == server && (len(one.IgnoredFolders) != 1 || one.IgnoredFolders[0].ID != "photos") {
+		names := []string{}
+		for _, folder := range one.IgnoredFolders {
+			names = append(names, folder.ID)
+		}
+		slices.Sort(names)
+		if one.DeviceID == server && !slices.Equal(names, []string{"older", "photos"}) {
 			t.Errorf("ignored folders = %+v", one)
 		}
 	}
@@ -150,10 +175,12 @@ func TestNothingTouchesTheVersioning(t *testing.T) {
 	if _, has := params()["cleanoutDays"]; has {
 		t.Fatal("the test needs a folder without this parameter")
 	}
-	l.do("folders.pause", session.Args{Paused: true})
-	l.do("folders.pause", session.Args{})
-	l.do("devices.pause", session.Args{Paused: true})
-	l.do("devices.pause", session.Args{})
+	for _, all := range []string{"Folders", "Devices"} {
+		action := strings.ToLower(all) + ".pause"
+		l.do(action, session.Args{Paused: true})
+		l.wait("all paused", func(s session.State) bool { return s.Connection.Status.Text == "All "+all+" Paused" })
+		l.do(action, session.Args{})
+	}
 	l.refused("versioning", "request.ignore", session.Args{DeviceID: phone, Name: "phone"})
 	if now := params(); len(now) != 1 || now["keep"] != "9" {
 		t.Errorf("versioning = %v", now)
@@ -175,13 +202,22 @@ func TestANewMemberGetsNothingFromARemovedOne(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	api("PATCH", map[string]any{"devices": []member{{DeviceID: world.Laptop.ID}, {server, "secret", server}}}, nil)
+	// Syncthing sorts the members by ID and gives a new one what was in its place.
+	// IDs are random here, so both of the old ones have something to take over.
+	api("PATCH", map[string]any{"devices": []member{{world.Laptop.ID, "own", server}, {server, "secret", server}}}, nil)
+	api("GET", nil, &folder)
+	for _, one := range folder.Devices {
+		if one.EncryptionPassword == "" || one.IntroducedBy == "" {
+			t.Fatalf("nothing to take over: %+v", folder.Devices)
+		}
+	}
+	folder.Devices = nil
 	l.do("folder.edit", session.Args{ID: "documents", Share: []string{phone}, Unshare: []string{server}})
 	api("GET", nil, &folder)
 	found := false
 	for _, one := range folder.Devices {
 		found = found || one.DeviceID == phone
-		if one.DeviceID == server || one.EncryptionPassword != "" || one.IntroducedBy != "" {
+		if one.DeviceID == server || one.DeviceID == phone && (one.EncryptionPassword != "" || one.IntroducedBy != "") {
 			t.Errorf("member = %+v", one)
 		}
 	}

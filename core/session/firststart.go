@@ -19,17 +19,16 @@ var startTimeout = 30 * time.Second
 const about = "Syncthing syncs your folders in the background. Syncshell shows and controls it."
 
 // firstStart says what to show after a failed connection. Only a Syncthing
-// that never ran on this computer counts, not one that is stopped.
+// that never ran on this computer counts, not one that is stopped. The caller
+// holds s.mu.
 func (s *Session) firstStart(err error) FirstStart {
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	if !s.started.IsZero() {
 		if time.Since(s.started) < startTimeout {
 			return FirstStart{Text: "Starting Syncthing...", Detail: about, Installed: true, Starting: true}
 		}
 		s.started, s.failure = time.Time{}, "It did not answer in time."
 	}
-	if s.ConfigPath != "" || !errors.Is(err, syncthing.ErrNeverRan) {
+	if !errors.Is(err, syncthing.ErrNeverRan) {
 		return FirstStart{}
 	}
 	if _, err := exec.LookPath("syncthing"); err != nil {
@@ -62,9 +61,7 @@ func (s *Session) startFirst() {
 }
 
 func (s *Session) showFirst() {
-	state := s.State()
-	state.FirstStart = s.firstStart(syncthing.ErrNeverRan)
-	s.publish(state, nil)
+	s.update(func(state *State) { state.FirstStart = s.firstStart(syncthing.ErrNeverRan) })
 }
 
 // startSyncthing uses the user's service where there is one. It does not turn

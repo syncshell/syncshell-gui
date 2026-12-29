@@ -8,10 +8,13 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/syncshell/syncshell-gui/core/files"
 	"github.com/syncshell/syncshell-gui/core/session"
+	"github.com/syncshell/syncshell-gui/core/syncthing"
 )
 
 func ask[T any](l live, name string, q session.Question) T {
@@ -146,6 +149,25 @@ func TestConflictGetsItsNameBack(t *testing.T) {
 	}
 }
 
+// A space at the start makes it another file, not a typing mistake.
+func TestTheRightCopyGetsItsNameBack(t *testing.T) {
+	world, l := start(t, 19060)
+	world.Phone.Stop()
+	l.wait("a quiet world", synced)
+	here, copy := world.Laptop.Files(), "plan.sync-conflict-20261226-101112-ABCDEFG.txt"
+	for name, text := range map[string]string{copy: "without", " " + copy: "with"} {
+		if err := os.WriteFile(filepath.Join(here, name), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	l.do("conflict.restore", session.Args{ID: "documents", Path: " " + copy})
+	for name, want := range map[string]string{" plan.txt": "with", copy: "without"} {
+		if text, _ := os.ReadFile(filepath.Join(here, name)); string(text) != want {
+			t.Errorf("%q has %q", name, text)
+		}
+	}
+}
+
 func TestSettingsAndLogs(t *testing.T) {
 	world, l := start(t, 18850+20)
 	world.Phone.Stop()
@@ -158,9 +180,12 @@ func TestSettingsAndLogs(t *testing.T) {
 	if picture := ask[[]byte](l, "qr", session.Question{}); len(picture) < 100 || string(picture[1:4]) != "PNG" {
 		t.Errorf("the picture of the ID has %d bytes", len(picture))
 	}
-	raw, _ := json.Marshal(session.Question{})
-	if answer, err := l.Ask(t.Context(), "logs", raw); err != nil || answer == nil {
-		t.Errorf("logs: %v, %v", answer, err)
+	lines := ask[[]syncthing.Line](l, "logs", session.Question{})
+	if !slices.ContainsFunc(lines, func(one syncthing.Line) bool { return strings.Contains(one.Message, "Ready to synchronize") }) {
+		t.Errorf("logs: %+v", lines)
+	}
+	if later := ask[[]syncthing.Line](l, "logs", session.Question{Text: lines[len(lines)-1].When.Format(time.RFC3339Nano)}); len(later) >= len(lines) {
+		t.Errorf("%d of %d lines are new", len(later), len(lines))
 	}
 }
 

@@ -16,6 +16,7 @@ import (
 // Synchronization" and GET /rest/db/status. Failed Items, Unexpected Items and
 // Starting are not in there, but in its Web UI and engine.
 var meanings = map[string]string{
+	"Loading":              "Syncthing has not answered yet.",
 	"Unknown":              "Syncthing has said nothing about this folder yet.",
 	"Unshared":             "Not shared with another device yet.",
 	"Paused":               "On hold. Its files are not compared.",
@@ -60,14 +61,14 @@ func overallHelp(text string) string {
 	if help := cmp.Or(allMeanings[text], meanings[text]); help != "" || !strings.HasSuffix(text, "Paused") {
 		return help
 	}
-	return "The others are still synced."
+	return "What is paused is not synced until you resume it."
 }
 
 const notTaken = "Send only: changes from others are not applied."
 
 // folderHelp has the numbers first, as headings, and then what they mean.
 func folderHelp(folder syncthing.Folder, status Status, state folderState) string {
-	if folder.Paused || status.Text == "Unknown" {
+	if folder.Paused || status.Text == "Loading" || status.Text == "Unknown" {
 		return meanings[status.Text]
 	}
 	var lines []string
@@ -116,36 +117,10 @@ func folderSync(status Status, local string, scanned, fails bool) Role {
 		return Error
 	case !scanned:
 		return Muted
-	case slices.Contains([]string{"Paused", "Unshared", "Unknown"}, status.Text):
+	case slices.Contains([]string{"Paused", "Unshared", "Unknown", "Loading"}, status.Text):
 		return Muted
 	case local == "old":
 		return Warning
 	}
 	return Success
-}
-
-// trouble counts what is wrong below a directory.
-type trouble struct{ failed, behind, changed int }
-
-func (t trouble) status() Status {
-	switch {
-	case t.failed > 0:
-		return Status{count(t.failed, "item") + " failed", Error}
-	case t.behind > 0:
-		return Status{count(t.behind, "item") + " out of sync", Warning}
-	}
-	return Status{count(t.changed, "item") + " changed only here", Warning}
-}
-
-func (t trouble) help() string {
-	var lines []string
-	for _, one := range []struct {
-		name  string
-		items int
-	}{{"Failed", t.failed}, {"Out of sync", t.behind}, {"Changed only here", t.changed}} {
-		if one.items > 0 {
-			lines = append(lines, one.name+": "+count(one.items, "item"))
-		}
-	}
-	return strings.Join(append(lines, "Open this directory to see where."), "\n")
 }

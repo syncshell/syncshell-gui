@@ -119,13 +119,14 @@ func (old *Index) Update(ctx context.Context, folders []Folder, changed func(id 
 	return index
 }
 
+const workers = 8
+
 // each calls do for every file, from several goroutines; worker tells which.
-func (index *Index) each(do func(worker int, folder, directory, name string)) (workers int) {
-	const count = 8
+func (index *Index) each(do func(worker int, folder, directory, name string)) {
 	var wait sync.WaitGroup
-	for worker := range count {
+	for worker := range workers {
 		wait.Go(func() {
-			for number := worker; number < len(index.directories); number += count {
+			for number := worker; number < len(index.directories); number += workers {
 				one := index.directories[number]
 				for rest := one.names; rest != ""; {
 					name, after, _ := strings.Cut(rest, "\x00")
@@ -136,7 +137,6 @@ func (index *Index) each(do func(worker int, folder, directory, name string)) (w
 		})
 	}
 	wait.Wait()
-	return count
 }
 
 // Search returns the best matches, in one folder or, with "", in all.
@@ -145,14 +145,14 @@ func (index *Index) Search(text, folder string, limit int) []Hit {
 	if len(words) == 0 {
 		return []Hit{}
 	}
-	found := make([][]Hit, 8)
+	found := make([][]Hit, workers)
 	best := func(hits []Hit) []Hit {
 		slices.SortFunc(hits, func(a, b Hit) int {
 			return cmp.Or(b.score-a.score, len(a.Path)-len(b.Path), cmp.Compare(a.Path, b.Path))
 		})
 		return hits[:min(limit, len(hits))]
 	}
-	var lowered [8]struct{ directory, lower string } // it changes far less often than the name
+	var lowered [workers]struct{ directory, lower string } // it changes far less often than the name
 	index.each(func(worker int, id, directory, name string) {
 		if folder != "" && id != folder {
 			return
@@ -187,7 +187,7 @@ func match(words []string, directory, name string) (score int) {
 		case strings.Contains(directory, word), strings.Contains(word, "/") && strings.Contains(directory+"/"+name, word):
 			score += 100
 		default:
-			gaps := Gaps(word, name)
+			gaps := gaps(word, name)
 			if len(words) > 1 || gaps == 0 || gaps > 4*len(word) { // too far apart is chance
 				return 0
 			}
@@ -197,9 +197,9 @@ func match(words []string, directory, name string) (score int) {
 	return score
 }
 
-// Gaps returns over how many bytes the letters of word are spread in text, or 0
+// gaps returns over how many bytes the letters of word are spread in text, or 0
 // if they are not all there in this order.
-func Gaps(word, text string) int {
+func gaps(word, text string) int {
 	start, at := -1, 0
 	for _, letter := range word {
 		next := strings.IndexRune(text[at:], letter)
@@ -229,7 +229,7 @@ func Original(copy string) string {
 
 // Conflicts returns all conflict copies.
 func (index *Index) Conflicts() []Hit {
-	found := make([][]Hit, 8)
+	found := make([][]Hit, workers)
 	index.each(func(worker int, id, directory, name string) {
 		if strings.Contains(name, ".sync-conflict-") && Original(name) != "" {
 			found[worker] = append(found[worker], Hit{Folder: id, Path: path.Join(directory, name)})

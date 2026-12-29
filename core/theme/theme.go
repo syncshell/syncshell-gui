@@ -42,6 +42,15 @@ func path() string {
 	return filepath.Join(home, ".local/state/omarchy/current/theme/colors.toml")
 }
 
+// Now returns the theme, or nil without Omarchy.
+func Now() *Theme {
+	source, err := os.ReadFile(path())
+	if err != nil {
+		return nil
+	}
+	return parse(string(source))
+}
+
 // Follow calls changed with the theme now and after each switch. Without
 // Omarchy it calls nothing. A look at the file's time costs next to nothing,
 // and a switch replaces the whole directory, which is awkward to watch.
@@ -49,11 +58,9 @@ func Follow(done <-chan struct{}, changed func(*Theme)) {
 	var last time.Time
 	for {
 		if about, err := os.Stat(path()); err == nil && !about.ModTime().Equal(last) {
-			if source, err := os.ReadFile(path()); err == nil {
-				if theme := parse(string(source)); theme != nil {
-					last = about.ModTime()
-					changed(theme)
-				}
+			if theme := Now(); theme != nil {
+				last = about.ModTime()
+				changed(theme)
 			}
 		}
 		select {

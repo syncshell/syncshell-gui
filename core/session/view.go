@@ -28,6 +28,7 @@ func (d *data) view(now time.Time) State {
 		}
 	}
 	state := State{
+		Loading: d.early,
 		Connection: Connection{
 			Online: true, WebURL: d.webURL,
 			Down: d.rate(down, ""), Up: d.rate(up, ""),
@@ -36,6 +37,7 @@ func (d *data) view(now time.Time) State {
 		Self:       d.self(now),
 		FolderRoot: d.folderRoot(),
 		Requests:   d.requests(now),
+		offers:     d.remember(),
 		Notices:    d.notices(now),
 		Transfers:  d.transferList(),
 		Changes:    d.changeList(now),
@@ -77,6 +79,9 @@ func overall(folders []Folder, devices []Device) Status {
 	}
 	if _, found := first("Stopped", "Failed Items"); found {
 		return Status{"Needs Attention", Error}
+	}
+	if status, found := first("Loading"); found {
+		return status
 	}
 	if status, found := first("Syncing", "Preparing to Sync", "Scanning", "Waiting to Sync", "Waiting to Scan",
 		"Cleaning Versions", "Waiting to Clean", "Starting", "Unknown"); found {
@@ -122,21 +127,31 @@ func overall(folders []Folder, devices []Device) Status {
 	return Status{"Up to Date", Success}
 }
 
+// loading says that Syncthing was not asked yet or has not answered. Its own
+// Unknown is an answer.
+var loading = Status{"Loading", Muted}
+
 func (d *data) folder(folder syncthing.Folder, now time.Time) Folder {
 	state, known := d.status[folder.ID]
 	view := Folder{
 		ID: folder.ID, Label: folderName(folder), Path: folder.Path, Short: shortPath(folder.Path),
 		Type: folderType(folder.Type), Paused: folder.Paused,
-		Status:   folderStatus(folder, state),
-		LastScan: ago(d.FolderStats[folder.ID].LastScan, now),
-		Error:    cmp.Or(state.Error, state.WatchError),
-		Errors:   []PathError{}, Shares: []Share{},
+		Status: folderStatus(folder, state),
+		Error:  cmp.Or(state.Error, state.WatchError),
+		Failed: state.broken, Errors: []PathError{}, Shares: []Share{},
+	}
+	if !known && !folder.Paused {
+		view.Status = loading
+	}
+	if !d.early {
+		view.LastScan = ago(d.FolderStats[folder.ID].LastScan, now)
 	}
 	if known && !folder.Paused {
 		view.Percent = percent(state.GlobalBytes, state.NeedBytes, state.NeedTotalItems)
 		view.Files, view.Bytes = number(state.LocalFiles), size(state.LocalBytes)
 		view.Size = count(state.LocalFiles, "file") + ", " + view.Bytes
 		view.Need = need(state.NeedTotalItems, state.NeedBytes)
+		view.Sequence = state.Sequence
 	}
 	view.Help, view.Local = folderHelp(folder, view.Status, state), folderLocal(state.FolderStatus)
 	view.Sync = folderSync(view.Status, view.Local, view.LastScan != notYet, state.fails())
@@ -167,8 +182,11 @@ func (d *data) folder(folder syncthing.Folder, now time.Time) Folder {
 func (d *data) device(device syncthing.Device, now time.Time) Device {
 	connection := d.Connections.Connections[device.DeviceID]
 	view := Device{
-		ID: device.DeviceID, Name: d.deviceName(device.DeviceID), Paused: device.Paused,
-		LastSeen: ago(d.DeviceStats[device.DeviceID].LastSeen, now), Shares: []Share{},
+		ID: device.DeviceID, Name: d.deviceName(device.DeviceID), Paused: device.Paused, Shares: []Share{},
+		untrusted: device.Untrusted,
+	}
+	if !d.early {
+		view.LastSeen = ago(d.DeviceStats[device.DeviceID].LastSeen, now)
 	}
 	var total syncthing.Completion
 	unread := false
@@ -193,6 +211,8 @@ func (d *data) device(device syncthing.Device, now time.Time) Device {
 	switch {
 	case device.Paused:
 		view.Status = Status{"Paused", Warning}
+	case d.early:
+		view.Status = loading
 	case !connection.Connected:
 		view.Status = Status{"Disconnected", Muted}
 	case len(view.Shares) == 0:
@@ -200,7 +220,7 @@ func (d *data) device(device syncthing.Device, now time.Time) Device {
 	case total.NeedItems > 0:
 		view.Status = Status{"Syncing", Warning}
 	case unread:
-		view.Status = Status{"Unknown", Muted}
+		view.Status = loading
 	default:
 		view.Status = Status{"Up to Date", Success}
 	}
@@ -219,13 +239,17 @@ func (d *data) share(folder syncthing.Folder, deviceID string) Share {
 	})
 	completion, known := d.completion[share{folder.ID, deviceID}]
 	missing := completion.NeedItems + completion.NeedDeletes
-	one := Share{Percent: percent(completion.GlobalBytes, completion.NeedBytes, missing)}
+	one := Share{Percent: 100}
 	switch {
 	case folder.Paused || devicePaused:
 		one.Status = Status{"Paused", Warning}
+	case d.early:
+		one.Status = loading
 	case !d.Connections.Connections[deviceID].Connected:
 		one.Status = Status{"Disconnected", Muted}
-	case !known || completion.RemoteState == "unknown":
+	case !known:
+		one.Status = loading
+	case completion.RemoteState == "unknown":
 		one.Status = Status{"Unknown", Muted}
 	case completion.RemoteState == "notSharing":
 		one.Status = Status{"Not Accepted", Muted}
@@ -233,6 +257,7 @@ func (d *data) share(folder syncthing.Folder, deviceID string) Share {
 		one.Status = Status{"Paused", Warning}
 	case missing > 0:
 		one.Status = Status{"Syncing", Warning}
+		one.Percent = percent(completion.GlobalBytes, completion.NeedBytes, missing)
 	default:
 		one.Status = Status{"Up to Date", Success}
 	}
@@ -354,12 +379,26 @@ func (d *data) notices(now time.Time) []Notice {
 	return notices
 }
 
+// remember keeps what an offer said after it is gone: the folder can still be
+// shared with that device in a form.
+func (d *data) remember() map[share]syncthing.FolderOffer {
+	offers := map[share]syncthing.FolderOffer{}
+	maps.Copy(offers, d.offers)
+	for folder, pending := range d.PendingFolders {
+		for device, offer := range pending.OfferedBy {
+			offers[share{folder, device}] = offer
+		}
+	}
+	d.offers = offers
+	return offers
+}
+
 func (d *data) requests(now time.Time) []Request {
 	requests := []Request{}
 	for id, offer := range d.PendingDevices {
 		name := cmp.Or(offer.Name, shortID(id))
 		requests = append(requests, Request{
-			Key: "device:" + id, Kind: "device", DeviceID: id, DeviceName: name,
+			Key: "device:" + id, Kind: "device", DeviceID: id, DeviceName: name, address: offer.Address,
 			Title:  name + " wants to connect",
 			Detail: "Device " + shortID(id) + " at " + offer.Address + ", " + ago(offer.Time, now),
 		})
@@ -377,7 +416,7 @@ func (d *data) requests(now time.Time) []Request {
 			requests = append(requests, Request{
 				Key: "folder:" + deviceID + ":" + folderID, Kind: "folder",
 				DeviceID: deviceID, DeviceName: d.deviceName(deviceID),
-				FolderID: folderID, Label: label, Known: known, encrypted: offer.ReceiveEncrypted,
+				FolderID: folderID, Label: label, Known: known,
 				Title:  d.deviceName(deviceID) + " wants to share \"" + label + "\"",
 				Detail: detail,
 			})
@@ -439,7 +478,7 @@ func (d *data) transferList() []Transfer {
 		for _, path := range slices.Sorted(maps.Keys(files)) {
 			file := files[path]
 			list = append(list, Transfer{
-				Folder: d.folderLabel(folderID), Path: path,
+				Folder: d.folderLabel(folderID), FolderID: folderID, Path: path,
 				Text:    size(file.Done) + " of " + size(file.Total),
 				Percent: percent(file.Total, file.Total-file.Done, 1),
 			})

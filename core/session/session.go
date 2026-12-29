@@ -6,6 +6,7 @@
 package session
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"reflect"
@@ -26,7 +27,8 @@ const (
 	pulseInterval = 3 * time.Second
 	pulseTimeout  = 5 * time.Second
 	reloadDelay   = 250 * time.Millisecond
-	eventPause    = 100 * time.Millisecond // events come in bursts
+	eventPause    = 250 * time.Millisecond // events come in bursts, and each state costs the page some work
+	loadPause     = 250 * time.Millisecond // until a slow load shows what it has, then twice as long
 	retryDelay    = time.Second
 )
 
@@ -49,7 +51,8 @@ type Session struct {
 	// OnState receives every new state, one at a time.
 	OnState func(State)
 
-	publishing sync.Mutex // keeps OnState in order
+	publishing sync.Mutex    // keeps OnState in order
+	again      chan struct{} // read again after a change that has no event
 
 	mu       sync.Mutex
 	state    State
@@ -58,13 +61,14 @@ type Session struct {
 	failure  string            // why that did not work
 	theme    *theme.Theme      // nil without Omarchy
 	settings settings
+	read     int                   // how often the names of files were read in the background
 	special  map[string]exceptions // folder: what is not in sync
 
 	indexing sync.Mutex
 	index    *files.Index // nil until somebody asks for it
 	indexed  time.Time    // the last look, readAll the last at all folders
 	readAll  time.Time
-	sizes    map[string]string // of the folders at that look
+	sequence map[string]int64 // of the folders at that look
 }
 
 // State returns the latest state.
@@ -76,18 +80,19 @@ func (s *Session) State() State {
 
 // Run connects, follows and reconnects until ctx ends.
 func (s *Session) Run(ctx context.Context) {
-	s.settings = readSettings()
-	s.publish(emptyState(), nil)
+	s.settings, s.again = readSettings(), make(chan struct{}, 1)
+	s.update(func(state *State) { *state = emptyState() })
 	go theme.Follow(ctx.Done(), s.paint)
 	for ctx.Err() == nil {
 		err := s.follow(ctx)
-		state := s.State() // the last known one
-		state.Connection.Online = false
-		state.Connection.Status, state.Connection.Help = Status{"Not Connected", Error}, ""
-		state.Connection.Error = err.Error()
-		state.Transfers = []Transfer{}
-		state.FirstStart = s.firstStart(err)
-		s.publish(state, nil)
+		s.update(func(state *State) { // the last known one
+			s.client = nil
+			state.Connection.Online = false
+			state.Connection.Status, state.Connection.Help = Status{"Not Connected", Error}, ""
+			state.Connection.Error = err.Error()
+			state.Transfers = []Transfer{}
+			state.FirstStart = s.firstStart(err)
+		})
 		select {
 		case <-ctx.Done():
 		case <-time.After(retryDelay):
@@ -96,34 +101,27 @@ func (s *Session) Run(ctx context.Context) {
 }
 
 func (s *Session) paint(colors *theme.Theme) {
-	s.show(func(state *State) { s.theme, state.Theme = colors, colors })
+	s.update(func(*State) { s.theme = colors })
 }
 
-// show changes the state that is there by something that is not from Syncthing.
-func (s *Session) show(change func(*State)) {
-	s.publishing.Lock()
-	defer s.publishing.Unlock()
-	s.mu.Lock()
-	change(&s.state)
-	s.state.Revision++
-	state := s.state
-	s.mu.Unlock()
-	if s.OnState != nil {
-		s.OnState(state)
-	}
-}
-
+// publish shows a new state from Syncthing.
 func (s *Session) publish(state State, client *syncthing.Client) {
+	s.update(func(shown *State) {
+		*shown, s.client, s.started, s.failure = state, client, time.Time{}, ""
+	})
+}
+
+// update is the only way to a new state. change runs with s.mu held. What does
+// not come from Syncthing is the same in every state.
+func (s *Session) update(change func(*State)) {
 	s.publishing.Lock()
 	defer s.publishing.Unlock()
 	s.mu.Lock()
-	s.client = client
-	if client != nil {
-		s.started, s.failure = time.Time{}, ""
-	}
-	state.Revision, state.Theme = s.state.Revision, s.theme
+	state := s.state
+	change(&state)
+	state.Revision, state.Version, state.Theme, state.Names = s.state.Revision, s.Version, s.theme, s.read
 	state.TUI, state.WebUI = s.settings.TUI, s.settings.webUI(state.Connection.WebURL)
-	state.Version = s.Version
+	state.Language, state.SystemLanguages = s.settings.Language, systemLanguages()
 	changed := !reflect.DeepEqual(state, s.state)
 	if changed {
 		state.Revision++
@@ -142,8 +140,8 @@ type eventBatch struct {
 
 // follow keeps the state current over one connection, until that fails.
 func (s *Session) follow(ctx context.Context) error {
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
+	ctx, stop := context.WithCancelCause(ctx)
+	defer stop(nil)
 	client, err := syncthing.NewClient(s.ConfigPath)
 	if err != nil {
 		return err
@@ -155,25 +153,21 @@ func (s *Session) follow(ctx context.Context) error {
 	}
 	d := newData()
 	d.webURL = client.URL
-	if d.changes, err = client.RecentChanges(ctx, changeLimit); err != nil {
-		return err
-	}
 	publish := func() { s.publish(d.view(time.Now()), client) }
-	if err := d.load(ctx, client, publish); err != nil {
-		return err
-	}
-
-	failed := make(chan error, 2)
 	batches := make(chan eventBatch)
 	pulses := make(chan syncthing.Connections)
-	go func() { failed <- pollEvents(ctx, client, cursor, batches) }()
-	go func() { failed <- pollConnections(ctx, client, pulses) }()
+	// Beside the load, or a frozen Syncthing would hold up each of its requests.
+	go func() { stop(pollConnections(ctx, client, pulses)) }()
+	if err := d.load(ctx, client, publish); err != nil {
+		return cmp.Or(context.Cause(ctx), err)
+	}
+	go func() { stop(pollEvents(ctx, client, cursor, batches)) }()
 
 	var reload <-chan time.Time
 	for {
 		select {
-		case err := <-failed:
-			return err
+		case <-ctx.Done():
+			return context.Cause(ctx)
 		case batch := <-batches:
 			if batch.gap {
 				d.forget()
@@ -188,10 +182,12 @@ func (s *Session) follow(ctx context.Context) error {
 				reload = time.After(reloadDelay)
 			}
 			publish()
+		case <-s.again:
+			reload = time.After(0)
 		case <-reload:
 			reload = nil
 			if err := d.load(ctx, client, publish); err != nil {
-				return err
+				return cmp.Or(context.Cause(ctx), err)
 			}
 		case connections := <-pulses:
 			d.previous, d.Connections = d.Connections, connections
@@ -215,7 +211,11 @@ func pollEvents(ctx context.Context, client *syncthing.Client, cursor int64, out
 		cursor = events[len(events)-1].ID
 		select {
 		case out <- batch:
-			time.Sleep(eventPause)
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+		select {
+		case <-time.After(eventPause):
 		case <-ctx.Done():
 			return ctx.Err()
 		}
@@ -239,8 +239,7 @@ func pollConnections(ctx context.Context, client *syncthing.Client, out chan<- s
 		}
 		select {
 		case out <- connections:
-		case <-ctx.Done():
-			return ctx.Err()
+		default: // it is loading; the next one will do
 		}
 	}
 }
@@ -255,13 +254,16 @@ type data struct {
 	previous   syncthing.Connections // for the transfer rates
 	status     map[string]folderState
 	completion map[share]syncthing.Completion
-	transfers  map[string]map[string]transfer // folder, path
-	changes    []syncthing.Event              // oldest first
+	transfers  map[string]map[string]transfer  // folder, path
+	changes    []syncthing.Event               // oldest first
+	offers     map[share]syncthing.FolderOffer // the last ones, also if they are gone
+	early      bool                            // only the names are there yet
 }
 
 type folderState struct {
 	syncthing.FolderStatus
 	failed []syncthing.FileError // without those that only wait for a device
+	broken int                   // so many of them
 	waits  bool                  // for a device, and nothing else is wrong
 	again  bool                  // shown until the next load reads it again
 }
@@ -285,13 +287,34 @@ func (d *data) forget() {
 }
 
 // load reads the configuration and all missing values. It publishes in steps,
-// because Syncthing can take seconds for the completions of many folders.
+// because a busy Syncthing can take a minute for the completions of many
+// folders. The very first step has nothing but the names.
 func (d *data) load(ctx context.Context, client *syncthing.Client, publish func()) error {
-	base, err := client.ReadBase(ctx)
+	base, err := client.ReadNames(ctx)
 	if err != nil {
 		return err
 	}
-	d.Base, d.started = base, time.Now().Add(-time.Duration(base.System.Uptime)*time.Second)
+	d.started = time.Now().Add(-time.Duration(base.System.Uptime) * time.Second)
+	var shown time.Time
+	pause := loadPause
+	step := func() {
+		if time.Since(shown) > pause {
+			publish()
+			shown, pause = time.Now(), 2*pause
+		}
+	}
+	if d.System.MyID == "" {
+		d.Base, d.early = base, true
+		publish()
+		shown = time.Now()
+		if d.changes, err = client.RecentChanges(ctx, changeLimit); err != nil {
+			return err
+		}
+	}
+	if err := client.ReadRest(ctx, &base); err != nil {
+		return err
+	}
+	d.Base, d.early = base, false
 	var folders []string
 	var shares []share
 	for _, folder := range d.Config.Folders {
@@ -309,7 +332,7 @@ func (d *data) load(ctx context.Context, client *syncthing.Client, publish func(
 			}
 		}
 	}
-	publish()
+	step()
 
 	// A failed read only leaves its value unknown until the next load. One after
 	// the other: Syncthing answers in about a millisecond, but a connection that
@@ -321,18 +344,24 @@ func (d *data) load(ctx context.Context, client *syncthing.Client, publish func(
 		}
 		state := folderState{FolderStatus: status}
 		if status.Errors > 0 || status.PullErrors > 0 {
-			all, _ := client.FolderErrors(ctx, id, listLimit)
+			all, err := client.FolderErrors(ctx, id, listLimit)
+			state.again = err != nil
 			state.failed = slices.DeleteFunc(all, waitsForDevice)
 			state.waits = len(all) > 0 && len(state.failed) == 0
+			if state.broken = len(state.failed); len(all) >= listLimit { // there are more
+				state.broken = max(status.Errors, status.PullErrors)
+			}
 			state.failed = state.failed[:min(len(state.failed), errorLimit)]
 		}
 		d.status[id] = state
+		step()
 	}
 	publish()
 	for _, one := range shares {
 		if completion, err := client.Completion(ctx, one.device, one.folder); err == nil {
 			d.completion[one] = completion
 		}
+		step()
 	}
 	publish()
 	return ctx.Err()
@@ -366,7 +395,7 @@ func (d *data) apply(events []syncthing.Event) (reload bool) {
 			state := folderState{FolderStatus: body.Summary}
 			if state.Errors > 0 || state.PullErrors > 0 { // it does not say which
 				old := d.status[body.Folder]
-				state.failed, state.waits, state.again = old.failed, old.waits, true
+				state.failed, state.broken, state.waits, state.again = old.failed, old.broken, old.waits, true
 				reload = true
 			}
 			d.status[body.Folder] = state

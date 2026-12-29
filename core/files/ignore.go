@@ -159,8 +159,6 @@ func expression(pattern string) string {
 			} else {
 				out.WriteRune(',')
 			}
-		case '-':
-			out.WriteRune('-')
 		default:
 			out.WriteString(regexp.QuoteMeta(string(letter)))
 		}

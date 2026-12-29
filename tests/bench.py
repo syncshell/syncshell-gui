@@ -7,7 +7,10 @@ usage: headless.sh <new directory> python3 bench.py <results.jsonl> <app> <comma
 
 The clock runs from the click of a virtual mouse to the picture on the screen,
 as the compositor shows it. So it includes everything the app does, and nothing
-inside the app has to be changed or trusted. Method: rex/notes.
+inside the app has to be changed or trusted.
+
+SIZE=1920x1200 is a larger window. Look at it, too: scrolling that is smooth in
+a small one can stutter there. Only for our own app.
 """
 
 import itertools
@@ -34,7 +37,7 @@ SLOT = 1 / 60  # the screen refreshes 60 times a second
 
 # Where things are in a window of 1200 x 760. "area" leaves out numbers that
 # change by themselves, "open" shows the details of a folder with each click.
-OURS = {"area": (170, 0, 1030, 760), "open": [(330, 85), (330, 140)], "list": (330, 420)}
+OURS = {"area": (170, 0, 1030, 760), "open": [(380, 145), (380, 202)], "list": (330, 420)}
 APPS = {
     "rune": OURS,
     "wails": OURS,
@@ -230,7 +233,10 @@ def memory(pid):
     for one in family(pid):
         main += int(re.search(r"^Pss:\s+(\d+)", Path(f"/proc/{one}/smaps_rollup").read_text(), re.M)[1])
         for info in Path(f"/proc/{one}/fdinfo").glob("*"):
-            text = info.read_text()
+            try:
+                text = info.read_text()
+            except FileNotFoundError:
+                continue  # closed meanwhile
             client = re.search(r"drm-client-id:\s+(\d+)", text)
             size = re.search(r"drm-(?:total|memory)-vram:\s+(\d+) KiB", text)
             if client and size:
@@ -239,8 +245,14 @@ def memory(pid):
 
 
 def main():
+    global SCREEN
     out, name, *command = sys.argv[1:]
     app, busy = APPS[name], os.environ.get("BUSY")  # the fixture's directory
+    if size := os.environ.get("SIZE"):
+        subprocess.run(["swaymsg", f"output {OUTPUT} resolution {size}"], check=True, stdout=subprocess.DEVNULL)
+        SCREEN = width, height = tuple(map(int, size.split("x")))
+        app = {**app, "area": (170, 0, width - 170, height)}
+        time.sleep(0.5)
     result = {"app": name, "busy": bool(busy), "load": os.getloadavg()[0], "start": []}
     for _ in range(int(os.environ.get("STARTS", 4))):
         process, times = starting(command, app)

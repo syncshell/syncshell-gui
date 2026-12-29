@@ -47,7 +47,7 @@ export function arrow(event) {
   if (target.matches?.('.log, .body')) return down && target.scrollBy(0, down);
   const from = document.activeElement;
   if (!from || from === document.body) {
-    if (!enter()) down && document.querySelector('main').scrollBy(0, down);
+    if (!enter()) down && document.querySelector('main')?.scrollBy(0, down);
     else if (document.activeElement.matches('.tree')) press(document.activeElement, key);
     return;
   }
@@ -94,7 +94,7 @@ export function useKeys(actions) {
     // A key of nvim becomes the one that every part knows.
     const translate = (event) => {
       const { key, ctrlKey, altKey, metaKey, shiftKey, target } = event;
-      if (!event.isTrusted || altKey || metaKey) return;
+      if (!event.isTrusted || altKey || metaKey || key === 'Shift') return; // Shift comes before the T of gT
       const { step, back, forward, search, showHelp } = now.current;
       const [was] = [before, before = ''];
       let does;

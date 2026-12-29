@@ -3,7 +3,10 @@
 
 package session
 
-import "github.com/syncshell/syncshell-gui/core/theme"
+import (
+	"github.com/syncshell/syncshell-gui/core/syncthing"
+	"github.com/syncshell/syncshell-gui/core/theme"
+)
 
 // Role is the meaning behind a color, see docs/status-colors.md in the plugin.
 type Role string
@@ -25,17 +28,20 @@ type Status struct {
 // State is everything a front end draws. All texts are final, so that every
 // front end shows the same words. Lists are never null.
 type State struct {
-	Revision   uint64     `json:"revision"`
-	Connection Connection `json:"connection"`
-	FirstStart FirstStart `json:"firstStart"`
-	Self       Self       `json:"self"`
-	Requests   []Request  `json:"requests"`
-	Notices    []Notice   `json:"notices"`
-	Folders    []Folder   `json:"folders"`
-	Devices    []Device   `json:"devices"`
-	Now        Status     `json:"now"` // what is going on, in one line
-	Transfers  []Transfer `json:"transfers"`
-	Changes    []Change   `json:"changes"`
+	Revision   uint64                          `json:"revision"`
+	Loading    bool                            `json:"loading"` // lists other than folders and devices may still be empty
+	Names      int                             `json:"names"`   // how often the names of files were read, for who asked before
+	Connection Connection                      `json:"connection"`
+	FirstStart FirstStart                      `json:"firstStart"`
+	Self       Self                            `json:"self"`
+	Requests   []Request                       `json:"requests"`
+	offers     map[share]syncthing.FolderOffer // also those that are gone
+	Notices    []Notice                        `json:"notices"`
+	Folders    []Folder                        `json:"folders"`
+	Devices    []Device                        `json:"devices"`
+	Now        Status                          `json:"now"` // what is going on, in one line
+	Transfers  []Transfer                      `json:"transfers"`
+	Changes    []Change                        `json:"changes"`
 	// FolderRoot is where new folders go unless the user says otherwise. It
 	// ends with a separator, so that a front end only appends the name.
 	FolderRoot string `json:"folderRoot"`
@@ -44,13 +50,18 @@ type State struct {
 	// What "Open TUI" and "Open Web UI" open. Empty: the button is off.
 	TUI   string `json:"tui"`
 	WebUI string `json:"webUI"`
+
+	// For the page, which translates. Without a language, it takes the first of
+	// the system that it knows.
+	Language        string   `json:"language"`
+	SystemLanguages []string `json:"systemLanguages,omitempty"`
 	// Version of the program that shows all this.
 	Version string `json:"version"`
 }
 
 func emptyState() State {
 	return State{
-		Connection: Connection{Status: Status{"Connecting", Muted}}, Requests: []Request{}, Notices: []Notice{},
+		Connection: Connection{Status: Status{"Connecting", Muted}}, Requests: []Request{}, Notices: []Notice{}, SystemLanguages: systemLanguages(),
 		Folders: []Folder{}, Devices: []Device{}, Transfers: []Transfer{}, Changes: []Change{},
 	}
 }
@@ -110,8 +121,8 @@ type Request struct {
 	Label      string `json:"label"`
 	// Known means the offered folder exists here. Accepting it is an edit
 	// that shares it with the device.
-	Known     bool `json:"known"`
-	encrypted bool // the device sends a folder that only it can read
+	Known   bool   `json:"known"`
+	address string // of a device
 }
 
 // Folder is one row and its details.
@@ -134,7 +145,9 @@ type Folder struct {
 	Files    string      `json:"files"` // the same as two columns
 	Bytes    string      `json:"bytes"`
 	Need     string      `json:"need"`
+	Sequence int64       `json:"sequence"` // another one: a file has changed, or its name
 	Error    string      `json:"error"`
+	Failed   int         `json:"failed"` // files; Errors has the first ones
 	Errors   []PathError `json:"errors"`
 	LastScan string      `json:"lastScan"`
 	Shares   []Share     `json:"shares"`
@@ -156,26 +169,28 @@ type Share struct {
 
 // Device is one row and its details.
 type Device struct {
-	ID       string  `json:"id"`
-	Name     string  `json:"name"`
-	Status   Status  `json:"status"`
-	Percent  int     `json:"percent"`
-	Paused   bool    `json:"paused"`
-	Need     string  `json:"need"`
-	LastSeen string  `json:"lastSeen"`
-	Address  string  `json:"address"`
-	Version  string  `json:"version"`
-	Down     string  `json:"down"`
-	Up       string  `json:"up"`
-	Shares   []Share `json:"shares"`
+	ID        string  `json:"id"`
+	Name      string  `json:"name"`
+	Status    Status  `json:"status"`
+	Percent   int     `json:"percent"`
+	Paused    bool    `json:"paused"`
+	Need      string  `json:"need"`
+	LastSeen  string  `json:"lastSeen"`
+	Address   string  `json:"address"`
+	Version   string  `json:"version"`
+	Down      string  `json:"down"`
+	Up        string  `json:"up"`
+	Shares    []Share `json:"shares"`
+	untrusted bool
 }
 
 // Transfer is one file being downloaded.
 type Transfer struct {
-	Folder  string `json:"folder"`
-	Path    string `json:"path"`
-	Text    string `json:"text"`
-	Percent int    `json:"percent"`
+	Folder   string `json:"folder"`
+	FolderID string `json:"folderID"`
+	Path     string `json:"path"`
+	Text     string `json:"text"`
+	Percent  int    `json:"percent"`
 }
 
 // Change is one finished file change.

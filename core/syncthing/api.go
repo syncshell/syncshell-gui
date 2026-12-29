@@ -7,7 +7,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -39,16 +38,21 @@ type Base struct {
 	}
 }
 
-// ReadBase reads the configuration, identity, connections, statistics and
-// pending requests. Any failed read fails the whole read.
-func (c *Client) ReadBase(ctx context.Context) (Base, error) {
+type read struct {
+	path        string
+	destination any
+}
+
+// ReadNames reads all folders and devices, but nothing about their state.
+func (c *Client) ReadNames(ctx context.Context) (Base, error) {
 	var base Base
-	reads := []struct {
-		path        string
-		destination any
-	}{
-		{"config", &base.Config},
-		{"system/status", &base.System},
+	err := c.read(ctx, []read{{"config", &base.Config}, {"system/status", &base.System}})
+	return base, err
+}
+
+// ReadRest adds the connections, statistics and pending requests to the names.
+func (c *Client) ReadRest(ctx context.Context, base *Base) error {
+	return c.read(ctx, []read{
 		{"system/connections", &base.Connections},
 		{"stats/folder", &base.FolderStats},
 		{"stats/device", &base.DeviceStats},
@@ -56,33 +60,36 @@ func (c *Client) ReadBase(ctx context.Context) (Base, error) {
 		{"cluster/pending/folders", &base.PendingFolders},
 		{"system/error", &base.Errors},
 		{"config/restart-required", &base.Restart},
-	}
-	for _, read := range reads {
-		if err := c.get(ctx, read.path, nil, read.destination); err != nil {
-			return Base{}, err
+	})
+}
+
+func (c *Client) read(ctx context.Context, all []read) error {
+	for _, one := range all {
+		if err := c.Get(ctx, one.path, nil, one.destination); err != nil {
+			return err
 		}
 	}
-	return base, nil
+	return nil
 }
 
 // Connections reads the peer connections and traffic counters.
 func (c *Client) Connections(ctx context.Context) (Connections, error) {
 	var result Connections
-	err := c.get(ctx, "system/connections", nil, &result)
+	err := c.Get(ctx, "system/connections", nil, &result)
 	return result, err
 }
 
 // FolderStatus reads one folder's index summary.
 func (c *Client) FolderStatus(ctx context.Context, folderID string) (FolderStatus, error) {
 	var result FolderStatus
-	err := c.get(ctx, "db/status", url.Values{"folder": {folderID}}, &result)
+	err := c.Get(ctx, "db/status", url.Values{"folder": {folderID}}, &result)
 	return result, err
 }
 
 // Completion reads what one device still needs from one folder.
 func (c *Client) Completion(ctx context.Context, deviceID, folderID string) (Completion, error) {
 	var result Completion
-	err := c.get(ctx, "db/completion",
+	err := c.Get(ctx, "db/completion",
 		url.Values{"device": {deviceID}, "folder": {folderID}}, &result)
 	return result, err
 }
@@ -92,7 +99,7 @@ func (c *Client) FolderErrors(ctx context.Context, folderID string, limit int) (
 	var result struct {
 		Errors []FileError `json:"errors"`
 	}
-	err := c.get(ctx, "folder/errors", url.Values{
+	err := c.Get(ctx, "folder/errors", url.Values{
 		"folder": {folderID}, "page": {"1"}, "perpage": {strconv.Itoa(limit)},
 	}, &result)
 	return result.Errors, err
@@ -101,7 +108,7 @@ func (c *Client) FolderErrors(ctx context.Context, folderID string, limit int) (
 // RecentChanges reads the newest file changes, oldest first.
 func (c *Client) RecentChanges(ctx context.Context, limit int) ([]Event, error) {
 	var events []Event
-	err := c.get(ctx, "events/disk", url.Values{
+	err := c.Get(ctx, "events/disk", url.Values{
 		"since": {"0"}, "limit": {strconv.Itoa(limit)}, "timeout": {"0"},
 	}, &events)
 	return events, err
@@ -123,7 +130,7 @@ func (c *Client) Events(
 	ctx context.Context, since int64, limit, timeoutSeconds int, types []string,
 ) ([]Event, error) {
 	var events []Event
-	err := c.get(ctx, "events", url.Values{
+	err := c.Get(ctx, "events", url.Values{
 		"since":   {strconv.FormatInt(since, 10)},
 		"limit":   {strconv.Itoa(limit)},
 		"timeout": {strconv.Itoa(timeoutSeconds)},
@@ -146,7 +153,7 @@ func (c *Client) Scan(ctx context.Context, folderID string) error {
 // this than the whole configuration.
 func (c *Client) IgnoreDevice(ctx context.Context, device any) error {
 	var config map[string]json.RawMessage
-	if err := c.get(ctx, "config", nil, &config); err != nil {
+	if err := c.Get(ctx, "config", nil, &config); err != nil {
 		return err
 	}
 	if fillsVersioning(config) {
@@ -195,14 +202,14 @@ func fillsVersioning(config map[string]json.RawMessage) bool {
 // Template reads the user's defaults for a new folder or device.
 func (c *Client) Template(ctx context.Context, kind Kind) (map[string]any, error) {
 	var document map[string]any
-	err := c.get(ctx, "config/defaults/"+string(kind), nil, &document)
+	err := c.Get(ctx, "config/defaults/"+string(kind), nil, &document)
 	return document, err
 }
 
 // Read reads one complete folder or device.
 func (c *Client) Read(ctx context.Context, kind Kind, id string) (map[string]any, error) {
 	var document map[string]any
-	err := c.get(ctx, entry(kind, id), nil, &document)
+	err := c.Get(ctx, entry(kind, id), nil, &document)
 	return document, err
 }
 
@@ -240,17 +247,12 @@ func (c *Client) NormalizeDeviceID(ctx context.Context, deviceID string) (string
 	var result struct {
 		ID string `json:"id"`
 	}
-	err := c.get(ctx, "svc/deviceid", url.Values{"id": {deviceID}}, &result)
+	err := c.Get(ctx, "svc/deviceid", url.Values{"id": {deviceID}}, &result)
 	return result.ID, err
 }
 
 func entry(kind Kind, id string) string {
 	return "config/" + string(kind) + "s/" + url.PathEscape(id)
-}
-
-// Get reads any other path as it is.
-func (c *Client) Get(ctx context.Context, path string, query url.Values, result any) error {
-	return c.get(ctx, path, query, result)
 }
 
 // Post asks for something that has no body.
@@ -261,37 +263,4 @@ func (c *Client) Post(ctx context.Context, path string, query url.Values) error 
 // PatchConfig changes only the given fields of one part of the configuration.
 func (c *Client) PatchConfig(ctx context.Context, part string, fields map[string]any) error {
 	return c.request(ctx, http.MethodPatch, "config/"+part, nil, fields, nil)
-}
-
-// GetPage reads something that is not below /rest/.
-func (c *Client) GetPage(ctx context.Context, path string, result any) error {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, c.URL+"/"+path, nil)
-	if err != nil {
-		return err
-	}
-	request.Header.Set("X-API-Key", c.key)
-	response, err := c.http.Do(request)
-	if err != nil {
-		return err
-	}
-	defer response.Body.Close()
-	if response.StatusCode != http.StatusOK {
-		return errors.New("Syncthing did not answer")
-	}
-	return json.NewDecoder(response.Body).Decode(result)
-}
-
-// QR returns a picture of a text.
-func (c *Client) QR(ctx context.Context, text string) ([]byte, error) {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, c.URL+"/qr/?text="+url.QueryEscape(text), nil)
-	if err != nil {
-		return nil, err
-	}
-	request.Header.Set("X-API-Key", c.key)
-	response, err := c.http.Do(request)
-	if err != nil {
-		return nil, err
-	}
-	defer response.Body.Close()
-	return io.ReadAll(response.Body)
 }

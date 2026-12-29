@@ -60,6 +60,9 @@ func TestOpenTUI(t *testing.T) {
 	// The app's own settings are no change to Syncthing.
 	s := &Session{ReadOnly: true}
 	save := func(values string) error { return s.Do(t.Context(), "app.settings", []byte(`{"values":`+values+`}`)) }
+	if err := save(`{"language":"de"}`); err != nil || s.State().Language != "de" || readSettings().Language != "de" {
+		t.Errorf("language: %q, %v", s.State().Language, err)
+	}
 	spaced := filepath.Join(home, "my tools", "other tui")
 	install(t, spaced, "")
 	for _, one := range []struct{ typed, opens string }{
@@ -84,7 +87,7 @@ func TestOpenTUI(t *testing.T) {
 	fails(save(`{"tui":"nonsense"}`), "nonsense was not found")
 	fails(save(`{"tui":"`+home+`"}`), "directory")
 	fails(save(`{"tui":"`+plain+`"}`), "not a program")
-	fails(save(`{"tui":"bin/xdg-terminal-exec"}`), "")
+	fails(save(`{"tui":"./tui.go"}`), "Enter the full path")
 	if s.State().TUI != kept {
 		t.Errorf("a wrong command was kept: %q", s.State().TUI)
 	}
@@ -127,6 +130,13 @@ func TestOpenAnotherWebUI(t *testing.T) {
 	if again := readSettings(); again.webUI("x") != "" {
 		t.Errorf("settings = %+v", again)
 	}
+	// The address of Syncthing itself is no choice of its own: it follows.
+	s.publish(State{Connection: Connection{WebURL: page.URL}}, nil)
+	if err := save(page.URL); err != nil {
+		t.Fatal(err)
+	}
+	s.publish(State{Connection: Connection{WebURL: "https://127.0.0.1:9"}}, nil)
+	is("https://127.0.0.1:9")
 }
 
 // These run elsewhere; here, only the lines are checked.
@@ -140,6 +150,25 @@ func TestTerminalLinesOfOtherSystems(t *testing.T) {
 	}
 }
 
+func TestLanguagesOfTheSystem(t *testing.T) {
+	for _, one := range []struct{ all, messages, lang, language, want string }{
+		{"", "", "de_DE.UTF-8", "", "de_DE"},
+		{"", "fr_CH.UTF-8", "de_DE.UTF-8", "", "fr_CH"},
+		{"", "", "ca_ES@valencia", "ca:es:en", "ca es en"},
+		{"C", "de_DE.UTF-8", "de_DE.UTF-8", "de", ""},
+		{"", "", "C.UTF-8", "", ""},
+		{"", "", "", "", ""},
+	} {
+		t.Setenv("LC_ALL", one.all)
+		t.Setenv("LC_MESSAGES", one.messages)
+		t.Setenv("LANG", one.lang)
+		t.Setenv("LANGUAGE", one.language)
+		if got := strings.Join(systemLanguages(), " "); got != one.want {
+			t.Errorf("%v: %q", one, got)
+		}
+	}
+}
+
 func TestOpenAFile(t *testing.T) {
 	root := t.TempDir()
 	seen := filepath.Join(root, "seen")
@@ -148,7 +177,7 @@ func TestOpenAFile(t *testing.T) {
 	for name, script := range map[string]string{
 		"bin/gio":      `case "$2" in *.txt) echo "gio $*" >> "$SEEN";; *) exit 2;; esac`,
 		"bin/xdg-open": `echo "xdg-open $*" >> "$SEEN"`,
-		"f/note.txt":   "", "f/index": "",
+		"f/note.txt":   "", "f/index": "", "f/app.desktop": "", "f/sub/x": "",
 	} {
 		path := filepath.Join(root, name)
 		_ = os.MkdirAll(filepath.Dir(path), 0o700)
@@ -157,13 +186,22 @@ func TestOpenAFile(t *testing.T) {
 		}
 	}
 	folder := filepath.Join(root, "f")
-	state := State{Folders: []Folder{{ID: "f", Path: folder}}}
+	state := State{Folders: []Folder{{ID: "f", Path: folder}, {ID: "file", Path: folder + "/index"}}}
 	for _, one := range []struct{ path, opened, says string }{
 		{"", "xdg-open " + folder, ""},
 		{"note.txt", "gio open " + folder + "/note.txt", ""},
 		{"index", "xdg-open " + folder, "No program is set"}, // never to a browser
+		{"app.desktop", "xdg-open " + folder, ""},            // never as a program
+		{"dir note.txt", "xdg-open " + folder, ""},           // a directory was meant, and it was one
+		{"dir sub", "xdg-open " + folder + "/sub", ""},
+		{"dir file", "xdg-open " + folder, ""}, // the folder itself is a file now
 	} {
-		err := open(state, Question{ID: "f", Path: one.path})
+		path, dir := strings.CutPrefix(one.path, "dir ")
+		q := Question{ID: "f", Path: path, Dir: dir}
+		if path == "file" {
+			q.ID, q.Path = "file", ""
+		}
+		err := open(state, q)
 		if (err == nil) != (one.says == "") || err != nil && !strings.Contains(err.Error(), one.says) {
 			t.Errorf("%q: %v", one.path, err)
 		}

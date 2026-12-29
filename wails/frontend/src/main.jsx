@@ -1,19 +1,18 @@
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, PanelLeft, Search, TextAlignStart } from 'lucide-preact';
 import { render } from 'preact';
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 
 import tokens from '../../../design/tokens.json';
-import { act, follow } from './core.js';
+import { act, ask, follow } from './core.js';
 import { Dialogs } from './dialogs.jsx';
-import { Divider } from './divider.jsx';
 import { FileTree, useTree } from './files.jsx';
+import { speak, t } from './i18n.js';
 import { arrow, useKeys } from './keys.js';
-import { usePlaces } from './places.js';
 import { Details, List } from './lists.jsx';
-import { Logo } from './logo.jsx';
-import { Activity, Conflicts, Notifications, notifications, Toasts } from './pages.jsx';
-import { Button, IconButton, onPress, problems, State } from './parts.jsx';
+import { Activity, Conflicts, Notifications, Toasts } from './pages.jsx';
+import { Button } from './parts.jsx';
+import { usePlaces } from './places.js';
 import { search } from './search.js';
+import { pages, Sidebar } from './sidebar.jsx';
 import { Tips } from './tips.jsx';
 import './style.css';
 
@@ -27,8 +26,6 @@ document.head.append(Object.assign(document.createElement('style'), {
 addEventListener('contextmenu', (event) => {
   if (!event.target.closest?.('input, dd, .log, .path')) event.preventDefault();
 });
-
-const pages = ['File Tree', 'Folders', 'Devices', 'Activity', 'Conflicts', 'Notifications'];
 
 const itemsOf = (state, page) => {
   if (page === 'Folders') return state.folders;
@@ -59,6 +56,10 @@ function App() {
     style.colorScheme = theme.dark ? 'dark' : 'light';
   }, [JSON.stringify(theme)]);
 
+  const [spoken, setSpoken] = useState(null);
+  const wanted = state && [state.language, state.systemLanguages].join();
+  useEffect(() => { if (state) speak(state.language, state.systemLanguages).then(() => setSpoken(wanted)); }, [wanted]);
+
   const open = (name, ids = selected) => { visit(name, ids); setForm(null); setNotice(''); };
   useEffect(() => setNotice(''), [form]); // an error goes with its form
   const all = state ? itemsOf(state, page) : [];
@@ -88,14 +89,17 @@ function App() {
   };
   const openFolder = (id) => go('Folders', id);
   const openDevice = (id) => go('Devices', id);
-  const openFile = (id, path) => {
+  const showFile = (id, path) => {
     open('File Tree', page === 'Folders' ? { ...selected, Folders: { ids: [id], last: id } } : selected);
     tree.setShow({ id, path });
   };
-  const openTree = (id) => openFile(id, '');
+  const openTree = (id) => showFile(id, '');
+  // Opens a file in its app and a directory in the file browser.
+  const openFile = (id, path, dir = false) => ask('files.open', { id, path, dir }).catch((failed) => setNotice(failed.message));
 
   useKeys({
-    back, forward,
+    back: () => !dialog && back?.(),
+    forward: () => !dialog && forward?.(),
     step: (by) => !dialog && open(pages.at((pages.indexOf(page) + by) % pages.length)),
     search: () => {
       const field = document.querySelector(dialog ? 'dialog .search input' : 'main .search input, .list .search input');
@@ -117,12 +121,12 @@ function App() {
         if (step) event.preventDefault();
         return step?.();
       }
-      if (event.key === 'Escape') return setForm(null);
+      if (event.key === 'Escape') return event.defaultPrevented || setForm(null); // a search has used it
       const inRows = event.target.closest('.rows');
       const turn = { PageDown: 1, PageUp: -1 }[event.key];
       if (turn && !inRows) { // the file tree has its own
         event.preventDefault();
-        return document.querySelector('main').scrollBy(0, turn * innerHeight * 0.8);
+        return document.querySelector('main')?.scrollBy(0, turn * innerHeight * 0.8);
       }
       // Only for the list, its search, or while nothing has the focus. On a
       // button, an arrow must not put another folder under it or close a form.
@@ -149,7 +153,7 @@ function App() {
     return () => removeEventListener('keydown', onKey);
   });
 
-  if (!state) return null;
+  if (!state || spoken === null) return null;
   const online = state.connection.online;
   const first = state.firstStart;
   // Runs an action and returns whether it worked.
@@ -165,7 +169,7 @@ function App() {
     open(request.kind === 'folder' ? 'Folders' : 'Devices');
     setForm({ kind: request.kind, add: true, request, key: request.key });
   };
-  const shared = { state, online, run, setForm, setDialog, setNotice, openFolder, openDevice, openTree, openFile };
+  const shared = { state, online, run, setForm, setDialog, setNotice, openFolder, openDevice, openTree, openFile, showFile };
   const chosen = form?.add ? [] : ids;
 
   return (
@@ -187,8 +191,8 @@ function App() {
         )}
       {(notice || (!online && !first.text)) && (
         <footer class="notice" role="alert">
-          <p>{notice || offlineText(state)}</p>
-          {notice && <Button onClick={() => setNotice('')}>Close</Button>}
+          <p>{t(notice) || offlineText(state)}</p>
+          {notice && <Button onClick={() => setNotice('')}>{t('Close')}</Button>}
         </footer>
       )}
       <Toasts state={state} page={page} open={() => open('Notifications')} />
@@ -200,124 +204,19 @@ function App() {
 
 const FirstStart = ({ first, run }) => (
   <main class="first">
-    <h2>{first.text}</h2>
-    <p>{first.detail}</p>
+    <h2>{t(first.text)}</h2>
+    <p>{t(first.detail)}</p>
     {first.installed && (
       <Button kind="primary" disabled={first.starting} onClick={() => run('start-syncthing')}>
-        Start Syncthing
+        {t('Start Syncthing')}
       </Button>
     )}
   </main>
 );
 
 const offlineText = ({ connection, self }) => {
-  if (!connection.error) return 'Connecting to Syncthing';
-  return `${connection.error}. ${self.id ? 'This is the last known state; trying' : 'Trying'} again.`;
+  if (!connection.error) return t('Connecting to Syncthing');
+  return t(self.id ? '{error}. This is the last known state; trying again.' : '{error}. Trying again.', { error: connection.error });
 };
-
-const Rate = ({ icon: Icon, label, value, moving }) => (
-  <div class={moving ? 'moving' : ''}><Icon size={14} strokeWidth={2.5} aria-hidden="true" /><span>{label}</span><span>{value}</span></div>
-);
-
-function Sidebar({ state, page, open, run, setDialog, narrow, setNarrow, back, forward }) {
-  const { connection, self } = state;
-  const waiting = notifications(state).length;
-  const attention = problems(state).length > 0;
-  return (
-    <nav class="sidebar">
-      {!narrow && <Divider name="sidebar" />}
-      <div class="tools">
-        <Menu setDialog={setDialog} online={connection.online} />
-        <IconButton icon={PanelLeft} label={narrow ? 'Show the sidebar (Ctrl+B)' : 'Hide the sidebar (Ctrl+B)'}
-          onClick={() => setNarrow(!narrow)} />
-        <IconButton icon={Search} label="Search everything (Ctrl+K)" onClick={() => setDialog({ name: 'search' })} />
-        <span class="steps">
-          <IconButton icon={ChevronLeft} label="Back (Alt+Left)" disabled={!back} onClick={back} />
-          <IconButton icon={ChevronRight} label="Forward (Alt+Right)" disabled={!forward} onClick={forward} />
-        </span>
-      </div>
-      {!narrow && (
-        <>
-          <Logo moving={connection.online && (connection.receiving || connection.sending)} />
-          <small class={connection.online ? 'rates' : 'rates gone'}>
-            <Rate icon={ArrowDown} label="Down" value={connection.down} moving={connection.receiving} />
-            <Rate icon={ArrowUp} label="Up" value={connection.up} moving={connection.sending} />
-          </small>
-          <hr />
-          {pages.map((name) => (
-            <>
-              {name === 'Notifications' && <hr />}
-              <button key={name} class="nav" aria-current={name === page} {...onPress(() => open(name))}>
-                <span>{name}</span>
-                {name === 'Notifications' && waiting > 0 && <span class="badge">{waiting}</span>}
-              </button>
-            </>
-          ))}
-          <div class="connection">
-            <div class="this">
-              <h2 class="name" title={self.name}>{self.name}</h2>
-              <small title={self.help}>{self.size}</small>
-            </div>
-            {connection.online && self.uptime && (
-              <small class="this uptime" title="How long Syncthing has been running"><span>Uptime</span><span>{self.uptime}</span></small>
-            )}
-            {attention ? (
-              <Button kind="status error" title="Show what is wrong" onClick={() => setDialog({ name: 'problems' })}>
-                {connection.status.text}
-              </Button>
-            ) : <Button kind={`status ${connection.status.role}`} title={connection.help}>{connection.status.text}</Button>}
-            <Button disabled={!state.webUI} title={state.webUI || 'Set an address in Settings, Web UI'}
-              onClick={() => run('open-webui')}>Open Web UI</Button>
-            <Button disabled={!state.tui} title={state.tui || 'Set a path in Settings, TUI'}
-              onClick={() => run('open-tui')}>Open TUI</Button>
-          </div>
-        </>
-      )}
-    </nav>
-  );
-}
-
-// The menu of Syncshell Web.
-function Menu({ setDialog, online }) {
-  const [open, setOpen] = useState(false);
-  const box = useRef();
-  useEffect(() => {
-    if (!open) return;
-    box.current.querySelector('.menu button').focus();
-    const close = (event) => { if (!box.current.contains(event.target)) setOpen(false); };
-    addEventListener('mousedown', close);
-    return () => removeEventListener('mousedown', close);
-  }, [open]);
-  const onKeyDown = (event) => {
-    if (!open) return;
-    if (event.key === 'Escape') setOpen(false);
-    const entries = [...box.current.querySelectorAll('.menu button')];
-    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-    if (step) entries.at((entries.indexOf(document.activeElement) + step) % entries.length).focus();
-    if (step || event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); }
-  };
-  const entry = (label, name, always) => (
-    <button role="menuitem" disabled={!online && !always} onClick={() => { setOpen(false); setDialog({ name }); }}>{label}</button>
-  );
-  return (
-    <div class="holder" ref={box} onKeyDown={onKeyDown}>
-      <IconButton icon={TextAlignStart} label="Menu" aria-expanded={open} onClick={() => setOpen(!open)} />
-      {open && (
-        <div class="menu" role="menu">
-          {entry('Settings', 'settings')}
-          {entry('Advanced', 'advanced')}
-          {entry('Show ID', 'id')}
-          {entry('Logs', 'logs')}
-          {entry('Keybindings', 'keys')}
-          <hr />
-          {entry('Restart', 'restart')}
-          {entry('Shut Down', 'shutdown')}
-          <hr />
-          {entry('Documentation & About', 'about', true)}
-        </div>
-      )}
-    </div>
-  );
-}
 
 render(<App />, document.body);

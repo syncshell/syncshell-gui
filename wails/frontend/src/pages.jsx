@@ -3,10 +3,12 @@ import { X } from 'lucide-preact';
 import { useEffect, useState } from 'preact/hooks';
 
 import { ask } from './core.js';
-import { Button, IconButton, Path, problems, SearchField, State } from './parts.jsx';
+import { news } from './files.jsx';
+import { t } from './i18n.js';
+import { above, Button, does, IconButton, Path, problems, SearchField, State } from './parts.jsx';
 import { search } from './search.js';
 
-export function Activity({ state, setNotice }) {
+export function Activity({ state, openFile }) {
   const [query, setQuery] = useState('');
   const [stored, setStored] = useState([]); // all that Syncthing still knows
   const [more, setMore] = useState(false);
@@ -15,99 +17,94 @@ export function Activity({ state, setNotice }) {
     if (searching || more) ask('changes').then(setStored, () => {});
   }, [searching || more, state.changes[0]?.key]);
   // A click opens the file, with Ctrl its folder. A directory opens itself.
-  const openChange = (one, event) => ask('files.open', {
-    id: one.folderID, path: event.ctrlKey || event.metaKey ? one.path.slice(0, Math.max(0, one.path.lastIndexOf('/'))) : one.path,
-  }).catch((failed) => setNotice(failed.message));
+  const openChange = (one, event) => (event.ctrlKey || event.metaKey ? openFile(one.folderID, above(one.path), true) : openFile(one.folderID, one.path));
   const changes = searching
-    ? search(stored, query, (one) => `${one.path} ${one.folder} ${one.by} ${one.action.text}`).slice(0, 200)
+    ? search(stored, query, (one) => `${one.path} ${one.folder} ${one.by} ${t(one.action.text)}`).slice(0, 200)
     : more && stored.length ? stored : state.changes;
   return (
     <main class="activity">
-      <h2>Activity</h2>
-      <div class="finder"><SearchField label="Search recent changes" value={query} set={setQuery} /></div>
+      <h2>{t('Activity')}</h2>
+      <div class="finder"><SearchField label={t('Search recent changes')} value={query} set={setQuery} /></div>
       {!searching && (
         <>
           <p class="now" role="status">
             <i class={`dot full ${state.connection.online ? state.now.role : ''}`} />
-            {state.connection.online ? state.now.text : 'Not connected'}
+            {t(state.connection.online ? state.now.text : 'Not connected')}
           </p>
           {state.transfers.map((one) => (
-            <div class="transfer" key={one.folder + one.path}>
-              <Path path={one.path} /><small>{one.folder}</small><small>{one.text}</small>
+            <div class="transfer" key={`${one.folderID}\n${one.path}`}>
+              <Path path={one.path} /><small>{one.folder}</small><small>{t(one.text)}</small>
               <progress max="100" value={one.percent} aria-label={`${one.percent}%`} />
             </div>
           ))}
         </>
       )}
       <div class="columns change" aria-hidden="true">
-        <span>Change</span><span>Path</span><span>Folder</span><span>Device</span><span>Time</span>
+        <span>{t('Change')}</span><span>{t('Path')}</span><span>{t('Folder')}</span><span>{t('Device')}</span><span>{t('Time')}</span>
       </div>
       {changes.length === 0 && (
-        <p class="empty">{searching ? 'Nothing like this among the last 1,000 changes.' : 'No changes since Syncthing started.'}</p>
+        <p class="empty">{t(searching ? 'Nothing like this among the last 1,000 changes.' : state.loading ? 'Loading' : 'No changes since Syncthing started.')}</p>
       )}
       {changes.map((one) => (
         <div class="change" key={one.key}>
           <State status={one.action} />
           {one.gone ? <Path path={one.path} /> : (
-            <Button kind="link name" aria-label={one.path} title={`${one.path}:\nClick: open\nCtrl with click: open its folder`}
+            <Button kind="link name" aria-label={one.path} title={does(one.path, 'Click: open', 'Ctrl with click: open its folder')}
               onClick={(event) => openChange(one, event)}><Path path={one.path} plain /></Button>
           )}
-          <small>{one.folder}</small><small>{one.by}</small><small>{one.when}</small>
+          <small>{one.folder}</small><small>{one.by}</small><small>{t(one.when)}</small>
         </div>
       ))}
-      {!searching && !more && changes.length >= 50 && <Button onClick={() => setMore(true)}>Show More</Button>}
-      {!searching && more && <p class="empty">Syncthing remembers its last 1,000 changes, until it restarts.</p>}
+      {!searching && !more && changes.length >= 50 && <Button onClick={() => setMore(true)}>{t('Show More')}</Button>}
+      {!searching && more && <p class="empty">{t('Syncthing remembers its last 1,000 changes, until it restarts.')}</p>}
     </main>
   );
 }
 
-export function Conflicts({ setDialog, setNotice }) {
+export function Conflicts({ state, setDialog, openFile }) {
   const [list, setList] = useState(null);
   const [query, setQuery] = useState('');
-  const load = (question) => {
-    setList(null);
-    ask(question).then(setList, (failed) => { setList([]); setNotice(failed.message); });
-  };
-  useEffect(() => load('conflicts'), []);
-  const openFile = (id, path) => ask('files.open', { id, path }).catch((failed) => setNotice(failed.message));
+  const [failed, setFailed] = useState('');
+  const read = (question) => ask(question).then((all) => { setList(all); setFailed(''); }, ({ message }) => setFailed(message));
+  const load = (question) => { setList(null); read(question); };
+  useEffect(() => { read('conflicts'); }, [news(state)]);
   const shown = search(list ?? [], query, (one) => `${one.label} ${one.path}`);
-  const above = (path) => path.slice(0, Math.max(0, path.lastIndexOf('/')));
   return (
     <main class="activity">
       <header>
-        <h2>Conflicts</h2>
-        <Button disabled={!list} onClick={() => load('conflicts.recheck')}>Check Again</Button>
+        <h2>{t('Conflicts')}</h2>
+        <Button disabled={!list && !failed} onClick={() => load('conflicts.recheck')}>{t('Check Again')}</Button>
       </header>
-      <div class="finder"><SearchField label="Search conflicts" value={query} set={setQuery} /></div>
-      <p class="empty">Two devices changed the same file. Syncthing kept both: the newer one has the name, the other
-        one lies beside it as a copy. Compare them, keep what you need and delete the rest in your file manager.</p>
-      {!list && <p class="empty">Looking through all files. This can take a while.</p>}
-      {list && shown.length === 0 && <p class="empty">{list.length ? 'No conflict like this.' : 'No conflicts.'}</p>}
+      <div class="finder"><SearchField label={t('Search conflicts')} value={query} set={setQuery} /></div>
+      <p class="empty">{t('Two devices changed the same file. Syncthing kept both: the newer one has the name, the other one lies beside it as a copy. Compare them, keep what you need and delete the rest in your file manager.')}</p>
+      {failed && <p class="error" role="alert">{t(failed)}</p>}
+      {!list && !failed && <p class="empty">{t('Looking through all files. This can take a while.')}</p>}
+      {list && !failed && shown.length === 0 && <p class="empty">{t(list.length ? 'No conflict like this.' : 'No conflicts.')}</p>}
       {shown.map((one) => (
         <article class="card calm" key={`${one.folder}\n${one.path}`}>
           <strong><Path path={one.path} /></strong>
           <small>{one.label}</small>
           <div class="copies">
-            <span>Current file</span>
+            <span>{t('Current file')}</span>
             {one.current
               ? <Button kind="link name" onClick={() => openFile(one.folder, one.current.path)}>{one.current.name}</Button>
-              : <span class="warning">Missing</span>}
-            <small>{one.current && `${one.current.size}, ${one.current.when}`}</small><span />
+              : <span class="warning">{t('Missing')}</span>}
+            <small>{one.current && `${t(one.current.size)}, ${t(one.current.when)}`}</small><span />
             {one.copies.map((copy) => (
               <>
-                <span>Copy</span>
+                <span>{t('Copy')}</span>
                 <Button kind="link name" title={copy.name} onClick={() => openFile(one.folder, copy.path)}>{copy.name}</Button>
-                <small>{copy.size}, {copy.when}</small>
+                <small>{t(copy.size)}, {t(copy.when)}</small>
                 {one.current ? <span /> : (
                   <Button onClick={() => setDialog({ name: 'restoreCopy', of: { ...one, copy, done: () => load('conflicts') } })}>
-                    Rename Back
+                    {t('Rename Back')}
                   </Button>
                 )}
               </>
             ))}
           </div>
           <div class="actions">
-            <Button onClick={() => openFile(one.folder, above(one.path))}>Open Folder</Button>
+            <Button onClick={() => openFile(one.folder, above(one.path), true)}>{t('Open Folder')}</Button>
           </div>
         </article>
       ))}
@@ -118,12 +115,12 @@ export function Conflicts({ setDialog, setNotice }) {
 // All that waits for the user, with one key each.
 export function notifications(state) {
   return [
-    ...state.requests.map((one) => ({ key: one.key, title: one.title, detail: one.detail, request: one })),
+    ...state.requests.map((one) => ({ key: one.key, title: t(one.title), detail: t(one.detail), request: one })),
     ...problems(state).map((one) => ({
-      key: `problem:${one.id}`, title: `${one.label}: ${one.status.text}`, error: true, problem: one,
-      detail: (one.error || one.errors[0]?.error || '').replaceAll(`${one.path}/`, ''), // it is clear which folder
+      key: `problem:${one.id}`, title: `${one.label}: ${t(one.status.text)}`, error: true, problem: one,
+      detail: t(one.error || one.errors[0]?.error || '').replaceAll(`${one.path}/`, ''), // it is clear which folder
     })),
-    ...state.notices.map((one) => ({ ...one, error: one.kind === 'error', notice: one })),
+    ...state.notices.map((one) => ({ ...one, title: t(one.title), detail: t(one.detail), error: one.kind === 'error', notice: one })),
   ];
 }
 
@@ -131,31 +128,31 @@ export function Notifications({ state, online, run, setDialog, accept }) {
   const cards = notifications(state);
   return (
     <main class="activity">
-      <h2>Notifications</h2>
-      {cards.length === 0 && <p class="empty">Nothing waits for you.</p>}
+      <h2>{t('Notifications')}</h2>
+      {cards.length === 0 && <p class="empty">{t(state.loading ? 'Loading' : 'Nothing waits for you.')}</p>}
       {cards.map((card) => (
         <article class={card.error ? 'card bad' : 'card'} key={card.key}>
           <strong>{card.title}</strong>
-          <small>{card.detail}{card.when && `, ${card.when}`}</small>
+          <small>{card.detail}{card.when && `, ${t(card.when)}`}</small>
           <div class="actions">
             {card.request && (
               <>
                 <Button kind="primary" disabled={!online} onClick={() => accept(card.request)}>
-                  {card.request.kind === 'device' ? 'Add Device' : card.request.known ? 'Share' : 'Add'}
+                  {t(card.request.kind === 'device' ? 'Add Device' : card.request.known ? 'Share' : 'Add')}
                 </Button>
-                <Button disabled={!online} title="It comes back when the device reconnects"
+                <Button disabled={!online} title={t('It comes back when the device reconnects')}
                   onClick={() => run('request.dismiss', { deviceID: card.request.deviceID, id: card.request.folderID })}>
-                  Dismiss
+                  {t('Dismiss')}
                 </Button>
-                <Button disabled={!online} title="Syncthing will not ask again"
+                <Button disabled={!online} title={t('Syncthing will not ask again')}
                   onClick={() => setDialog({ name: 'ignore', of: card.request })}>
-                  Ignore
+                  {t('Ignore')}
                 </Button>
               </>
             )}
-            {card.problem && <Button onClick={() => setDialog({ name: 'problems' })}>Show Files</Button>}
-            {card.kind === 'restart' && <Button onClick={() => setDialog({ name: 'restart' })}>Restart</Button>}
-            {card.kind === 'error' && <Button onClick={() => run('errors.clear')}>Dismiss All Errors</Button>}
+            {card.problem && <Button onClick={() => setDialog({ name: 'problems' })}>{t('Show Files')}</Button>}
+            {card.kind === 'restart' && <Button onClick={() => setDialog({ name: 'restart' })}>{t('Restart')}</Button>}
+            {card.kind === 'error' && <Button onClick={() => run('errors.clear')}>{t('Dismiss All Errors')}</Button>}
           </div>
         </article>
       ))}
@@ -182,7 +179,7 @@ export function Toasts({ state, page, open }) {
       {shown.filter(({ key }) => cards.some((card) => card.key === key)).map((card) => (
         <div key={card.key} class={card.error ? 'toast bad' : 'toast'}>
           <button onClick={open} title={card.detail}><strong>{card.title}</strong><small>{card.detail}</small></button>
-          <IconButton icon={X} label="Close" onClick={() => setShown((old) => old.filter((one) => one !== card))} />
+          <IconButton icon={X} label={t('Close')} onClick={() => setShown((old) => old.filter((one) => one !== card))} />
         </div>
       ))}
     </div>

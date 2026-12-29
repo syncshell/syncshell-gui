@@ -13,13 +13,19 @@ export function Tips() {
     let over = [], timer;
     const leave = () => {
       clearTimeout(timer);
+      changed.disconnect();
       for (const one of over) {
-        one.title ||= one.dataset.tip;
+        if (one.dataset.tip) one.title ||= one.dataset.tip;
         delete one.dataset.tip;
       }
       over = [];
       setTip(null);
     };
+    // The page has given one of them another title, or none: the old one is over.
+    const changed = new MutationObserver((all) => {
+      for (const { target } of all) delete target.dataset.tip;
+      leave();
+    });
     const enter = (event, delay = 500) => {
       const all = [];
       for (let one = event.target; one instanceof Element; one = one.parentElement) {
@@ -33,6 +39,7 @@ export function Tips() {
       for (const one of over) {
         one.dataset.tip = one.title;
         one.removeAttribute('title');
+        changed.observe(one, { attributeFilter: ['title'] });
       }
       const text = next.dataset.tip;
       const at = { x: event.clientX, y: event.clientY };
@@ -71,17 +78,17 @@ export function Tips() {
   }, [tip]);
 
   if (!tip) return null;
-  // "Name:" and then "Keys: what they do" become a heading and two columns.
+  // A name and then "Keys: what they do" become a heading and two columns.
   const [head, ...rest] = tip.text.split('\n');
-  const keys = rest.length > 0 && head.endsWith(':') && rest.every((line) => /^[^:]*[Cc]lick[^:]*: /.test(line));
+  const keys = head.endsWith(':\t');
   return (
     <div class="tip" popover="manual" ref={box} aria-hidden="true">
       {!keys ? <Lines text={tip.text} /> : (
         <>
           <strong>{head}</strong>
           {rest.map((line) => {
-            const at = line.indexOf(': ') + 1;
-            return <p key={line}><span>{line.slice(0, at)}</span><span>{line.slice(at)}</span></p>;
+            const at = line.search(/[:：]/) + 1;
+            return <p key={line}><span>{line.slice(0, at)}</span><span>{line.slice(at).trim()}</span></p>;
           })}
         </>
       )}

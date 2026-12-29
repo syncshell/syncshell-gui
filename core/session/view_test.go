@@ -5,6 +5,7 @@ package session
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -49,7 +50,7 @@ func TestPercentNeverClaimsCompletionEarly(t *testing.T) {
 func TestTexts(t *testing.T) {
 	now := time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
 	for got, want := range map[string]string{
-		size(0): "0 B", size(1536): "1.5 KiB", size(5 << 30): "5.0 GiB",
+		size(0): "0 B", size(1536): "1.5 KiB", size(200 << 20): "200 MiB", size(5 << 30): "5.0 GiB",
 		count(1, "file"): "1 file", count(1234567, "file"): "1,234,567 files",
 		ago(time.Time{}, now): "never", ago(time.Unix(0, 0), now): "never",
 		ago(now.Add(-30*time.Second), now): "just now", ago(now.Add(-3*time.Hour), now): "3 h ago",
@@ -81,7 +82,7 @@ func TestStateHasNoNullLists(t *testing.T) {
 	d := &data{}
 	d.Config.Folders = []syncthing.Folder{{ID: "a"}}
 	d.Config.Devices = []syncthing.Device{{DeviceID: "B"}}
-	for _, state := range []State{d.view(time.Now()), emptyState()} {
+	for _, state := range []State{d.view(time.Now()), (&data{}).view(time.Now()), emptyState()} {
 		encoded, err := json.Marshal(state)
 		if err != nil || strings.Contains(strings.ReplaceAll(string(encoded), `"theme":null`, ""), "null") {
 			t.Errorf("state = %s, %v", encoded, err)
@@ -178,6 +179,36 @@ func TestTheLogoMovesWithDownAndUp(t *testing.T) {
 	}
 }
 
+func TestTransfersOfTwoFoldersWithOneName(t *testing.T) {
+	d := newData()
+	d.Config.Folders = []syncthing.Folder{{ID: "a", Label: "Photos"}, {ID: "b", Label: "Photos"}}
+	d.transfers = map[string]map[string]transfer{"a": {"x": {1, 2}}, "b": {"x": {1, 4}}}
+	want := []Transfer{
+		{Folder: "Photos", FolderID: "a", Path: "x", Text: "1 B of 2 B", Percent: 50},
+		{Folder: "Photos", FolderID: "b", Path: "x", Text: "1 B of 4 B", Percent: 25},
+	}
+	if got := d.transferList(); !slices.Equal(got, want) {
+		t.Errorf("got %+v", got)
+	}
+}
+
+func TestADeviceIsNotUpToDateBeforeAllItsFoldersAreRead(t *testing.T) {
+	d := newData()
+	d.Connections.Connections = map[string]syncthing.Connection{"B": {Connected: true}}
+	for _, id := range []string{"a", "b", "c"} {
+		d.Config.Folders = append(d.Config.Folders, syncthing.Folder{ID: id, Devices: []syncthing.FolderDevice{{DeviceID: "B"}}})
+	}
+	for _, unread := range d.Config.Folders {
+		for _, folder := range d.Config.Folders {
+			d.completion[share{folder.ID, "B"}] = syncthing.Completion{RemoteState: "valid"}
+		}
+		delete(d.completion, share{unread.ID, "B"})
+		if got := d.device(syncthing.Device{DeviceID: "B"}, time.Now()).Status; got != loading {
+			t.Errorf("without %s: %v", unread.ID, got)
+		}
+	}
+}
+
 // The sum only shows when nothing is missing from it.
 func TestTheSizeOfAllFolders(t *testing.T) {
 	d := newData()
@@ -198,7 +229,7 @@ func TestTheSizeOfAllFolders(t *testing.T) {
 
 func TestTheStateOfAllSaysWhatItMeans(t *testing.T) {
 	for text, want := range map[string]string{
-		"Up to Date": "all files", "Syncing": "Downloading", "1 Folder Paused": "The others", "All Folders Paused": "Nothing", "Something New": "",
+		"Up to Date": "all files", "Syncing": "Downloading", "1 Folder Paused": "until you resume it", "All Folders Paused": "Nothing", "Something New": "",
 	} {
 		if help := overallHelp(text); !strings.Contains(help, want) || (help == "") != (want == "") {
 			t.Errorf("%s: %q", text, help)

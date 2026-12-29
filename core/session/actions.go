@@ -4,12 +4,12 @@
 package session
 
 import (
-	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"net"
+	"net/http"
 	"net/url"
 	"os"
 	"os/exec"
@@ -52,7 +52,7 @@ func (s *Session) Do(ctx context.Context, action string, raw json.RawMessage) er
 			return err
 		}
 	}
-	args.ID, args.Name, args.Path = strings.TrimSpace(args.ID), strings.TrimSpace(args.Name), strings.TrimSpace(args.Path)
+	args.Name = strings.TrimSpace(args.Name) // but no ID and no path: with a space it is another one
 	s.mu.Lock()
 	client, state := s.client, s.state
 	s.mu.Unlock()
@@ -81,8 +81,14 @@ func (s *Session) Do(ctx context.Context, action string, raw json.RawMessage) er
 	ctx, cancel := context.WithTimeout(ctx, actionTimeout)
 	defer cancel()
 	err := run(ctx, client, state, action, args)
-	if action == "conflict.restore" {
+	switch action {
+	case "conflict.restore":
 		s.forgetNames()
+	case "errors.clear":
+		select {
+		case s.again <- struct{}{}:
+		default: // it will, anyway
+		}
 	}
 
 	// Without an answer, the change may have happened, unless there was not
@@ -100,7 +106,7 @@ func run(ctx context.Context, client *syncthing.Client, state State, action stri
 	case "folder.add":
 		return addFolder(ctx, client, state, args)
 	case "folder.edit":
-		return editFolder(ctx, client, args)
+		return editFolder(ctx, client, state, args)
 	case "folder.pause":
 		return setPaused(ctx, client, syncthing.Folders, args.ID, args.Paused)
 	case "folders.pause":
@@ -130,7 +136,12 @@ func run(ctx context.Context, client *syncthing.Client, state State, action stri
 	case "folder.rescan":
 		return rescan(ctx, client, args.ID)
 	case "folders.rescan":
-		return rescan(ctx, client, "")
+		err := rescan(ctx, client, "")
+		var failed *syncthing.Error
+		if errors.As(err, &failed) && failed.Status == http.StatusInternalServerError {
+			return errors.New("Some folders could not be scanned. Each of them says why") // its answer is raw data
+		}
+		return err
 	case "device.add":
 		return addDevice(ctx, client, state, args)
 	case "device.rename":
@@ -155,7 +166,7 @@ func run(ctx context.Context, client *syncthing.Client, state State, action stri
 	case "request.dismiss":
 		return client.DismissPending(ctx, args.DeviceID, args.ID)
 	case "request.ignore":
-		if err := ignore(ctx, client, args); err != nil {
+		if err := ignore(ctx, client, state, args); err != nil {
 			return err
 		}
 		return client.DismissPending(ctx, args.DeviceID, args.ID)
@@ -170,10 +181,16 @@ func setPaused(ctx context.Context, client *syncthing.Client, kind syncthing.Kin
 }
 
 // ignore puts an offer on the list of those that Syncthing no longer reports.
-func ignore(ctx context.Context, client *syncthing.Client, args Args) error {
+func ignore(ctx context.Context, client *syncthing.Client, state State, args Args) error {
 	now := time.Now().Format(time.RFC3339)
 	if args.ID == "" {
-		return client.IgnoreDevice(ctx, map[string]any{"deviceID": args.DeviceID, "name": args.Name, "time": now})
+		address := "" // for the list of ignored devices in the Web UI
+		for _, request := range state.Requests {
+			if request.Kind == "device" && request.DeviceID == args.DeviceID {
+				address = request.address
+			}
+		}
+		return client.IgnoreDevice(ctx, map[string]any{"deviceID": args.DeviceID, "name": args.Name, "address": address, "time": now})
 	}
 	device, err := client.Read(ctx, syncthing.Devices, args.DeviceID)
 	if err != nil {
@@ -187,11 +204,13 @@ func ignore(ctx context.Context, client *syncthing.Client, args Args) error {
 
 // addFolder adds a new folder or, with an ID, accepts an offered one.
 func addFolder(ctx context.Context, client *syncthing.Client, state State, args Args) error {
+	args.Path = strings.TrimSpace(args.Path) // typed
 	if args.ID == "" {
 		random := strings.ToLower(rand.Text()) // letters and digits, as in the Web UI
 		args.ID = random[:5] + "-" + random[5:10]
 	}
-	if !filepath.IsAbs(args.Path) && !strings.HasPrefix(args.Path, "~") {
+	home := args.Path == "~" || strings.HasPrefix(filepath.ToSlash(args.Path), "~/") // only Windows takes ~\
+	if !filepath.IsAbs(args.Path) && !home {
 		return errors.New("Enter the full path of the directory") // Syncthing would take it and fail
 	}
 	// The form proposes a location by name. An offer named "." must not share the
@@ -214,13 +233,20 @@ func addFolder(ctx context.Context, client *syncthing.Client, state State, args 
 	}
 	folder["id"], folder["label"], folder["path"] = args.ID, args.Name, args.Path
 	folder["devices"] = members(nil, append([]string{state.Self.ID}, args.Share...), nil)
-	for _, request := range state.Requests {
-		if request.encrypted && request.FolderID == args.ID {
+	for _, id := range args.Share {
+		if state.offers[share{args.ID, id}].ReceiveEncrypted {
 			// The same as in the Web UI. As a plain folder, it would break the
 			// connection to that device for all other folders, too.
 			folder["type"], folder["ignorePerms"], folder["fsWatcherEnabled"] = "receiveencrypted", true, false
+			folder["blockIndexing"] = false
+			if every := folder["rescanIntervalS"]; every == 60.0 || every == 3600.0 { // not a chosen one
+				folder["rescanIntervalS"] = 24 * 60 * 60
+			}
 			delete(folder, "versioning")
 		}
+	}
+	if err := needsPassword(state, args, folder); err != nil {
+		return err
 	}
 	return client.Add(ctx, syncthing.Folders, folder)
 }
@@ -236,17 +262,51 @@ func place(path string) string {
 
 // editFolder adds and removes single devices, so that changes made elsewhere
 // in the meantime and the settings of other members survive.
-func editFolder(ctx context.Context, client *syncthing.Client, args Args) error {
+func editFolder(ctx context.Context, client *syncthing.Client, state State, args Args) error {
 	folder, err := client.Read(ctx, syncthing.Folders, args.ID)
 	if err != nil {
 		return err
 	}
 	current, _ := folder["devices"].([]any)
-	changes := map[string]any{"devices": members(current, args.Share, args.Unshare)}
+	folder["devices"] = members(current, args.Share, args.Unshare)
+	if err := needsPassword(state, args, folder); err != nil {
+		return err
+	}
+	changes := map[string]any{"devices": folder["devices"]}
 	if args.Name != "" {
 		changes["label"] = args.Name
 	}
 	return client.Patch(ctx, syncthing.Folders, args.ID, changes)
+}
+
+// needsPassword refuses to share where only encrypted data may go, or arrives.
+// Syncthing would take it, and then drop the connection to that device again and
+// again, or quietly not share the folder.
+func needsPassword(state State, args Args, folder map[string]any) error {
+	encrypted := folder["type"] == "receiveencrypted"
+	devices, _ := folder["devices"].([]any)
+	for _, entry := range devices {
+		member, _ := entry.(map[string]any)
+		id, _ := member["deviceID"].(string)
+		if member["encryptionPassword"] != "" || !slices.Contains(args.Share, id) {
+			continue // it has one, or nobody asked for it now
+		}
+		offer, offered := state.offers[share{args.ID, id}]
+		for _, device := range state.Devices {
+			switch {
+			case device.ID != id:
+			case offer.RemoteEncrypted && !encrypted:
+				return errors.New(device.Name + " may only have this folder encrypted. Share it in the Web UI, which asks for the password")
+			case offer.ReceiveEncrypted && !encrypted:
+				return errors.New(device.Name + " sends this folder encrypted, but yours is not")
+			case offered && encrypted && !offer.ReceiveEncrypted && !offer.RemoteEncrypted:
+				return errors.New(device.Name + " sends this folder as it is, but yours is encrypted")
+			case device.untrusted && !encrypted:
+				return errors.New(device.Name + " is marked as untrusted. Share it in the Web UI, which asks for the password")
+			}
+		}
+	}
+	return nil
 }
 
 // members keeps the entries of all devices that stay.
@@ -285,7 +345,7 @@ func rescan(ctx context.Context, client *syncthing.Client, id string) error {
 }
 
 func addDevice(ctx context.Context, client *syncthing.Client, state State, args Args) error {
-	id, err := client.NormalizeDeviceID(ctx, args.ID)
+	id, err := client.NormalizeDeviceID(ctx, strings.TrimSpace(args.ID))
 	if err != nil {
 		return err
 	}
@@ -302,12 +362,16 @@ func addDevice(ctx context.Context, client *syncthing.Client, state State, args 
 	if err != nil {
 		return err
 	}
-	device["deviceID"], device["name"] = id, cmp.Or(args.Name, shortID(id))
+	device["deviceID"], device["name"] = id, args.Name // without one, it gets its own name when it connects
 	return client.Add(ctx, syncthing.Devices, device)
 }
 
-// openPage opens a page of our website, and nothing else.
+// openPage opens a page of our website or where mistakes are reported, and
+// nothing else.
 func openPage(name string) error {
+	if name == "issues" {
+		return openBrowser("https://github.com/syncshell/syncshell-gui/issues")
+	}
 	if !slices.Contains([]string{"", "docs/", "docs/desktop/", "docs/tui/", "docs/web/", "docs/plugin/"}, name) {
 		return errors.New("There is no such page")
 	}

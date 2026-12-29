@@ -44,6 +44,12 @@ need it: it runs on all major Linux platforms, macOS, and Windows as a single
 binary without dependencies. Only on Linux, it uses the web engine of the
 system, WebKitGTK.
 
+<p align="center">
+  <a href="https://syncshell.io/media/desktop/demo-2026-12-29.mp4"><img
+    src="assets/demo.webp" width="100%"
+    alt="Video: files, a download, conflicts, settings, themes and languages"></a>
+</p>
+
 <table>
   <tr>
     <td width="33%" valign="top">
@@ -148,9 +154,9 @@ not signed either, so Windows warns before the first start.
 
 ### Look around first
 
-`syncshell-gui -read-only` refuses every change. To remove the app, delete the
-file and the directory `syncshell-gui` in your configuration directory.
-Syncthing and your files stay as they are.
+`syncshell-gui -read-only` refuses every change to Syncthing. To remove the app,
+delete the file and the directory `syncshell-gui` in your configuration
+directory. Syncthing and your files stay as they are.
 
 Every release is started on Ubuntu, Debian, Fedora, Arch, openSUSE, macOS and
 Windows beside a real Syncthing. Only Linux on x86_64 is in daily use. To build

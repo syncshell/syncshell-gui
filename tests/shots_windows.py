@@ -64,19 +64,22 @@ def main():
         raise SystemExit("the fixture did not start")
     laptop, server, both = shots.fill(world)
     for scan in (world / "laptop/Scans").iterdir():  # here, a mode does not keep anybody out
+        scan.chmod(0o600)
+        os.utime(scan, (1, 1))  # or it would not be read again
         subprocess.run(["icacls", str(scan), "/deny", "*S-1-1-0:(R)"], check=True, stdout=subprocess.DEVNULL)
     laptop.request("POST", "db/scan?folder=scans")
 
     settings = Path(os.environ["APPDATA"], "syncshell-gui/settings.json")
     settings.parent.mkdir(exist_ok=True)
-    settings.write_text(json.dumps({"tui": "", "appearance": "light"}))
+    settings.write_text(json.dumps({"tui": "syncshell-tui", "appearance": "light"}))
     process = subprocess.Popen([app, "-config", world / "laptop/home/config.xml"])
     until("the window", lambda: user32.FindWindowW(None, "Syncshell"))
     window = user32.FindWindowW(None, "Syncshell")
     user32.SetWindowPos(window, 0, 40, 40, *SIZE, 0)
     user32.SetForegroundWindow(window)
+    user32.SetCursorPos(1900, 1000)
     until("the requests", lambda: laptop.get("cluster/pending/devices") and laptop.get("cluster/pending/folders"))
-    time.sleep(12)
+    time.sleep(20)  # the messages in the corner go
 
     for number, name in ((6, "notifications"), (5, "conflicts"), (2, "folders")):
         page(number)

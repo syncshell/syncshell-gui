@@ -59,7 +59,7 @@ button.link:hover { text-decoration: underline; }
 
 .state { white-space: nowrap; font-size: var(--small); }
 .success { color: var(--success); }
-.warning { color: var(--warning); }
+.warning { color: var(--warning); overflow-wrap: anywhere; }
 .error { color: var(--error); }
 .muted, .stale .state { color: var(--muted); }
 progress { appearance: none; width: 100%; height: 4px; border: 0; border-radius: 2px; overflow: hidden; }
@@ -186,7 +186,7 @@ dd { overflow-wrap: anywhere; user-select: text; cursor: text; }
   display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 6px 0;
 }
 .id { display: flex; align-items: center; gap: 6px; margin: -3px 0; }
-.short { font: var(--small)/1.5 ui-monospace, monospace; text-wrap: balance; }
+.short { font: var(--small)/1.5 ui-monospace, monospace; text-wrap: balance; overflow-wrap: anywhere; }
 .id button { flex: none; }
 .qr + .id { justify-content: center; }
 .now { display: flex; align-items: center; gap: 9px; margin: 12px 0 8px; }

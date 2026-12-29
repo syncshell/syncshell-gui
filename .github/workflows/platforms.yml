@@ -79,7 +79,9 @@ jobs:
           name: picture-${{ matrix.name }}
           path: picture
 
+  # By hand only: GitHub often has no Mac free, and then the whole run fails.
   macos:
+    if: github.event_name == 'workflow_dispatch'
     needs: build
     strategy:
       fail-fast: false
@@ -89,8 +91,6 @@ jobs:
           - { name: macos-intel, runner: macos-15-intel, program: x86_64, other: amd64 }
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.runner }}
-    # GitHub often has no such Mac free. That is no fault of the program.
-    continue-on-error: ${{ matrix.name == 'macos-arm' }}
     steps:
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
         with:

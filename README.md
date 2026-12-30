@@ -40,9 +40,8 @@ Syncthing that already runs on your computer.
 
 It belongs to the [Syncshell family](https://syncshell.io), like the
 [plugin for Linux shells](https://github.com/syncshell/syncshell), but does not
-need it: it runs on all major Linux platforms, macOS, and Windows as a single
-binary without dependencies. Only on Linux, it uses the web engine of the
-system, WebKitGTK.
+need it. It runs on all major Linux platforms, macOS, and Windows, and is a
+single file. On Linux, it also needs WebKitGTK.
 
 https://github.com/user-attachments/assets/c48a8305-5aed-4cbb-a1d7-ce870f54db07
 
@@ -85,8 +84,8 @@ https://github.com/user-attachments/assets/c48a8305-5aed-4cbb-a1d7-ce870f54db07
 
 ## Quick start
 
-- use **File Tree** to see what is in sync, down to the single file. Hover over
-  a dot to read what it means
+- use **File Tree** to see which files are in sync. Hover over a dot to read
+  what it means
 - use **Folders** and **Devices** to add, share, pause and remove them, also
   encrypted for devices that must not read the files
   - select a folder for its details. Its name or a double click leads to its
@@ -98,39 +97,49 @@ https://github.com/user-attachments/assets/c48a8305-5aed-4cbb-a1d7-ce870f54db07
 
 ## Install
 
-Everything is a single file from the
-[latest release](https://github.com/syncshell/syncshell-gui/releases/latest). It
-finds the Syncthing of your user by itself. If none has ever run, it offers to
-start it.
+Install it with your package manager, or download a single file from the [latest
+release](https://github.com/syncshell/syncshell-gui/releases/latest). The app
+finds your Syncthing on its own. If you have never started Syncthing, the app
+offers to do it for you.
 
 The [website](https://syncshell.io/docs/desktop/#install) shows how to install
 it on Debian, Ubuntu, Fedora, other Linux systems, macOS and Windows.
 
-### Look around first
+### Try it without changing anything
 
-`syncshell-gui -read-only` refuses every change to Syncthing. To remove the app,
-delete the file and the directory `syncshell-gui` in your configuration
-directory. Syncthing and your files stay as they are.
+Start it with `syncshell-gui -read-only`. You can look at everything, but the
+app won't change anything in Syncthing.
 
-Every release is started on Ubuntu, Debian, Fedora, Arch, openSUSE, macOS and
-Windows beside a real Syncthing. Only Linux on x86_64 is in daily use. To build
-it yourself, with Go, Node.js, GTK and WebKitGTK: `make wails`.
+### Remove it
+
+Uninstall it the way you installed it, or delete the file. The app's own
+settings are in the `syncshell-gui` folder in your configuration directory, and
+you can delete that too. Syncthing and your files stay as they are.
+
+### Tests and building it yourself
+
+We test that each release starts on Ubuntu, Debian, Fedora, Arch, openSUSE,
+macOS and Windows. We only use it every day on Linux (x86_64), so please [tell
+us](https://github.com/syncshell/syncshell-gui/issues) if something is wrong
+elsewhere.
+
+To build it yourself, you need Go, Node.js, GTK and WebKitGTK. Then run
+`make wails`.
 
 ## Keybindings
 
-The app can be used without a mouse, with arrows or with the keys of Neovim.
-Press `?` for this list.
-
-The [website](https://syncshell.io/docs/desktop/#keybindings) has it too.
+You can use the app without a mouse, with the arrow keys or Neovim key bindings.
+Press `?` in the app to see them all. They are also on the
+[website](https://syncshell.io/docs/desktop/#keybindings).
 
 ## Settings
 
-The menu at the top left opens the settings of Syncthing. The tabs **Web UI**
-and **TUI** are for what the app opens, see below. The app keeps its own
+The menu at the top left opens the settings of Syncthing. In the tabs **Web UI**
+and **TUI**, you choose what the app opens, see below. The app keeps its own
 settings in `syncshell-gui/settings.json` in your configuration directory.
 
-**General**, **Appearance** is for light, dark, or the colors of your system. On
-Omarchy, those are the ones of the active theme.
+Under **General**, **Appearance**, choose light, dark, or the colors of your
+system. On Omarchy, the app follows your theme.
 
 The languages are on the [website](https://syncshell.io/docs/desktop/#settings).
 
@@ -145,8 +154,8 @@ shows how, also with a Web UI you made yourself.
 ## Security and license
 
 The app reads the API key from Syncthing's configuration and talks only to that
-Syncthing. The key permits changes to Syncthing's configuration. File actions
-use your existing permissions.
+Syncthing. With this key, the app can change Syncthing's settings. It can only
+open or change files that you can too.
 
 Licensed under the [MIT license](LICENSE). Each release lists the licenses of
 what is built in.

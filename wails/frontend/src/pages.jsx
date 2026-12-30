@@ -12,6 +12,9 @@ export function Activity({ state, openFile }) {
   const [query, setQuery] = useState('');
   const [stored, setStored] = useState([]); // all that Syncthing still knows
   const [more, setMore] = useState(false);
+  // Of hundreds of small files, most only wait. Those that move come first.
+  const [all, setAll] = useState(false);
+  const moving = state.transfers.toSorted((a, b) => (b.percent > 0) - (a.percent > 0));
   const searching = query.trim() !== '';
   useEffect(() => {
     if (searching || more) ask('changes').then(setStored, () => {});
@@ -31,12 +34,13 @@ export function Activity({ state, openFile }) {
             <i class={`dot full ${state.connection.online ? state.now.role : ''}`} />
             {t(state.connection.online ? state.now.text : 'Not connected')}
           </p>
-          {state.transfers.map((one) => (
+          {moving.slice(0, all ? undefined : 10).map((one) => (
             <div class="transfer" key={`${one.folderID}\n${one.path}`}>
               <Path path={one.path} /><small>{one.folder}</small><small>{t(one.text)}</small>
               <progress max="100" value={one.percent} aria-label={`${one.percent}%`} />
             </div>
           ))}
+          {!all && moving.length > 10 && <Button onClick={() => setAll(true)}>{t('Show More')}</Button>}
         </>
       )}
       <div class="columns change" aria-hidden="true">

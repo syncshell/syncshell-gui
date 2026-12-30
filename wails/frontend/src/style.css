@@ -190,6 +190,7 @@ dd { overflow-wrap: anywhere; user-select: text; cursor: text; }
 .id button { flex: none; }
 .qr + .id { justify-content: center; }
 .now { display: flex; align-items: center; gap: 9px; margin: 12px 0 8px; }
+.transfer + button { margin: 5px 0 0; margin-inline-start: 19px; }
 .transfer { display: grid; grid-template-columns: minmax(0, 1fr) 140px 170px 160px; gap: 10px; align-items: center; padding: 3px 0; padding-inline-start: 19px; }
 .change {
   display: grid; grid-template-columns: 70px minmax(0, 1fr) 140px 110px 90px; gap: 10px;

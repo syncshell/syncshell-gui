@@ -339,6 +339,21 @@ def inside(app, world, shots):
     App.click("tree item", "Documents")
     keys("-k", "Left")
 
+    # Many at once must not bury the recent changes.
+    laptop.request("PATCH", "config/options", {"maxRecvKbps": 200})
+    page(4)
+    (world / "server/Documents/many").mkdir()
+    for number in range(14):
+        (world / f"server/Documents/many/{number:02}.bin").write_bytes(os.urandom(600_000))
+    bars = lambda: [name for _, role, name, _, _ in App.nodes() if role == "progress bar"]
+    wait("ten downloads of many", lambda: App.find("button", "Show More") and len(bars()) == 10)
+    wait("what moves comes first", lambda: bars()[0] != "0%" and "0%" in bars())
+    shot(shots, "2-many")
+    App.click("button", "Show More")
+    wait("all downloads", lambda: len(bars()) > 10 and not App.find("button", "Show More"))
+    laptop.request("PATCH", "config/options", {"maxRecvKbps": 0})
+    wait("many finished", lambda: not bars())
+
     page(2)
     App.click("button", "Pause", DETAILS)
     wait("folder paused", lambda: laptop.folder("Documents")["paused"])

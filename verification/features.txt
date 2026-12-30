@@ -151,6 +151,7 @@ B what else is asked | G7
   sidebar.jsx menu logs = logs
   parts.jsx onCopy = gap: the clipboard of the private desktop is not read
   pages.jsx setMore(true) = gap: needs more than 50 changes
+  pages.jsx setAll(true) = all downloads
   call changes = TestLostEventsLeaveNoHole
   call logs = TestSettingsAndLogs; logs
   call config = TestSettingsAndLogs

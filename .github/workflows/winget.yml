@@ -1,0 +1,51 @@
+name: winget
+
+# Checks the manifests of a release for winget, installs and starts it. Sending
+# them to microsoft/winget-pkgs is not done here.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: A released version, such as 0.2.0
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - shell: bash
+        run: scripts/winget.sh "$VERSION" manifests
+        env:
+          VERSION: ${{ inputs.version }}
+      # Its winget is older than the schema and warns about the header.
+      - run: winget validate --ignore-warnings --manifest manifests
+      - run: |
+          winget settings --enable LocalManifestFiles
+          winget install --manifest manifests --accept-package-agreements --accept-source-agreements --disable-interactivity
+      - name: Start it
+        shell: pwsh
+        run: |
+          mkdir picture | Out-Null
+          $app = Start-Process (Join-Path $env:LOCALAPPDATA Microsoft WinGet Links syncshell-gui.exe) -PassThru
+          Start-Sleep 20
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp.Save("$PWD/picture/winget.png")
+          if ($app.HasExited) { throw "it stopped with $($app.ExitCode)" }
+          $app.Kill()
+          Start-Sleep 2
+      - run: winget uninstall --manifest manifests --disable-interactivity
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: winget
+          path: |
+            picture
+            manifests

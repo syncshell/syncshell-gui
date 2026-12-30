@@ -56,6 +56,20 @@ def shot(window, path):
     print("    ", path, picture.size, flush=True)
 
 
+def start(app, world, appearance):
+    """Opens the app in this look, at its place, and returns it with its window."""
+    settings = Path(os.environ["APPDATA"], "syncshell-gui/settings.json")
+    settings.parent.mkdir(exist_ok=True)
+    settings.write_text(json.dumps({"tui": "syncshell-tui", "appearance": appearance}))
+    process = subprocess.Popen([app, "-config", world / "laptop/home/config.xml"])
+    until("the window", lambda: user32.FindWindowW(None, "Syncshell"))
+    window = user32.FindWindowW(None, "Syncshell")
+    user32.SetWindowPos(window, 0, 40, 40, *SIZE, 0)
+    user32.SetForegroundWindow(window)
+    user32.SetCursorPos(1900, 1000)
+    return process, window
+
+
 def main():
     app, to = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
     to.mkdir(parents=True, exist_ok=True)
@@ -70,15 +84,7 @@ def main():
         subprocess.run(["icacls", str(scan), "/deny", "*S-1-1-0:(R)"], check=True, stdout=subprocess.DEVNULL)
     laptop.request("POST", "db/scan?folder=scans")
 
-    settings = Path(os.environ["APPDATA"], "syncshell-gui/settings.json")
-    settings.parent.mkdir(exist_ok=True)
-    settings.write_text(json.dumps({"tui": "syncshell-tui", "appearance": "light"}))
-    process = subprocess.Popen([app, "-config", world / "laptop/home/config.xml"])
-    until("the window", lambda: user32.FindWindowW(None, "Syncshell"))
-    window = user32.FindWindowW(None, "Syncshell")
-    user32.SetWindowPos(window, 0, 40, 40, *SIZE, 0)
-    user32.SetForegroundWindow(window)
-    user32.SetCursorPos(1900, 1000)
+    process, window = start(app, world, "light")
     until("the requests", lambda: laptop.get("cluster/pending/devices") and laptop.get("cluster/pending/folders"))
     time.sleep(20)  # the messages in the corner go
 
@@ -95,6 +101,12 @@ def main():
     time.sleep(6)
     shot(window, to / "activity.png")
     assert process.poll() is None, "the app has stopped"
+    process.terminate()
+    process.wait(10)
+
+    process, window = start(app, world, "dark")  # also the bar at the top, which is the system's
+    time.sleep(10)
+    shot(window, to / "dark.png")
     process.terminate()
     fixture.terminate()
 

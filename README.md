@@ -87,7 +87,8 @@ https://github.com/user-attachments/assets/c48a8305-5aed-4cbb-a1d7-ce870f54db07
 
 - use **File Tree** to see what is in sync, down to the single file. Hover over
   a dot to read what it means
-- use **Folders** and **Devices** to add, share, pause and remove them
+- use **Folders** and **Devices** to add, share, pause and remove them, also
+  encrypted for devices that must not read the files
   - select a folder for its details. Its name or a double click leads to its
     files, `Ctrl` and click opens it in your file browser
 - use **Conflicts** to find conflict copies in all folders
@@ -128,9 +129,8 @@ The menu at the top left opens the settings of Syncthing. The tabs **Web UI**
 and **TUI** are for what the app opens, see below. The app keeps its own
 settings in `syncshell-gui/settings.json` in your configuration directory.
 
-The app is light or dark like your desktop, and on Omarchy it takes the colors
-of the active theme. To choose one yourself, open **Settings**, **General**,
-**Appearance**.
+**General**, **Appearance** is for light, dark, or the colors of your system. On
+Omarchy, those are the ones of the active theme.
 
 The languages are on the [website](https://syncshell.io/docs/desktop/#settings).
 

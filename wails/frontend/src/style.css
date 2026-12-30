@@ -172,7 +172,7 @@ button.title svg { color: var(--accent); }
 .first button { margin-top: 10px; }
 dl { display: grid; row-gap: 7px; grid-template-columns: minmax(136px, max-content) minmax(0, 1fr); }
 dl > div { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
-@media (max-width: 719px) { dl { grid-template-columns: minmax(96px, max-content) minmax(0, 1fr); } }
+@media (max-width: 779px) { dl { grid-template-columns: minmax(96px, max-content) minmax(0, 1fr); } }
 dt { color: var(--muted); padding-inline-end: 12px; }
 dd { overflow-wrap: anywhere; user-select: text; cursor: text; }
 .shares { max-width: 350px; } /* the states end where the buttons do */

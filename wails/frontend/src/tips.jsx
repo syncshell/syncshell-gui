@@ -11,20 +11,22 @@ export function Tips() {
     // What the mouse is on, and all around it that has a title. While it is
     // there, they lose their titles, or the system would show the outer one.
     let over = [], timer;
+    const hush = () => { clearTimeout(timer); setTip(null); };
     const leave = () => {
-      clearTimeout(timer);
+      hush();
       changed.disconnect();
       for (const one of over) {
         if (one.dataset.tip) one.title ||= one.dataset.tip;
         delete one.dataset.tip;
       }
       over = [];
-      setTip(null);
     };
+    const take = (one) => { one.dataset.tip = one.title; one.removeAttribute('title'); };
     // The page has given one of them another title, or none: the old one is over.
     const changed = new MutationObserver((all) => {
-      for (const { target } of all) delete target.dataset.tip;
-      leave();
+      for (const { target } of all) take(target);
+      changed.takeRecords(); // those were ours
+      hush();
     });
     const enter = (event, delay = 500) => {
       const all = [];
@@ -37,8 +39,7 @@ export function Tips() {
       if (!next) return;
       over = all;
       for (const one of over) {
-        one.dataset.tip = one.title;
-        one.removeAttribute('title');
+        if (one.title) take(one);
         changed.observe(one, { attributeFilter: ['title'] });
       }
       const text = next.dataset.tip;
@@ -48,17 +49,18 @@ export function Tips() {
       timer = setTimeout(() => { next.removeEventListener('pointermove', move); setTip({ text, ...at }); }, delay);
     };
     // A click on a state says at once what it means.
-    const click = (event) => { if (event.target.closest?.('.status')) enter(event, 0); };
+    const click = (event) => { if (event.target.closest?.('.status')) { leave(); enter(event, 0); } };
+    // The titles stay away as long as the mouse is there, or the system shows them.
     const hide = ['pointerdown', 'keydown', 'wheel', 'blur'];
     addEventListener('pointerover', enter);
     addEventListener('click', click);
     document.documentElement.addEventListener('pointerleave', leave);
-    hide.forEach((name) => addEventListener(name, leave, true));
+    hide.forEach((name) => addEventListener(name, hush, true));
     return () => {
       removeEventListener('pointerover', enter);
       removeEventListener('click', click);
       document.documentElement.removeEventListener('pointerleave', leave);
-      hide.forEach((name) => removeEventListener(name, leave, true));
+      hide.forEach((name) => removeEventListener(name, hush, true));
     };
   }, []);
 

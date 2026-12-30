@@ -401,6 +401,16 @@ def inside(app, world, shots):
     wait("phone shown", lambda: App.find("list item", "phone Connected"))
 
     App.click("list item", "server")
+    # The click has hidden our hint. The system must not show its own then.
+    time.sleep(0.6)
+    x, y, _, height = App.find("list item", "server")
+    below = lambda: subprocess.run(["grim", "-t", "ppm", "-g", f"{x + 40},{y + height + 1} 80x9", "-"], capture_output=True, check=True).stdout
+    empty = below()
+    for step in range(4):
+        App.mouse.move(x + 60 + step, y + height // 2)
+        time.sleep(0.03)
+    time.sleep(1.2)
+    wait("no hint of the system after a click", lambda: below() == empty, 0.1)
     App.click("button", "Pause", DETAILS)
     wait("device paused", lambda: laptop.device("server")["paused"])
     App.click("button", "Resume", DETAILS)

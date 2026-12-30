@@ -42,6 +42,7 @@ contents:
   - { src: wails/linux/syncshell-gui.desktop, dst: /usr/share/applications/syncshell-gui.desktop, file_info: { mode: 0644 } }
   - { src: wails/linux/syncshell-gui.svg, dst: /usr/share/icons/hicolor/scalable/apps/syncshell-gui.svg, file_info: { mode: 0644 } }
   - { src: $work/copyright, dst: /usr/share/doc/syncshell-gui/copyright, packager: deb, file_info: { mode: 0644 } }
+  - { dst: /usr/share/licenses/syncshell-gui, type: dir, packager: rpm } # or it stays when the package goes
   - { src: $work/copyright, dst: /usr/share/licenses/syncshell-gui/LICENSE, packager: rpm, file_info: { mode: 0644 } }
 YAML
   for kind in deb rpm; do

@@ -15,7 +15,7 @@ permissions:
 jobs:
   install:
     runs-on: windows-2025
-    timeout-minutes: 15
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - shell: bash
@@ -31,7 +31,15 @@ jobs:
         shell: pwsh
         run: |
           mkdir picture | Out-Null
-          $app = Start-Process (Join-Path $env:LOCALAPPDATA Microsoft WinGet Links syncshell-gui.exe) -PassThru
+          $link = Join-Path $env:LOCALAPPDATA Microsoft WinGet Links syncshell-gui.exe
+          $real = (Get-Item $link).ResolveLinkTarget($true).FullName
+          "installed: $real"
+          "mark of the web: $(Get-Content $real -Stream Zone.Identifier -ErrorAction SilentlyContinue)"
+          # Like a terminal does. A double click can bring up Windows' question
+          # about programs without a signature, which nobody answers here.
+          $how = [System.Diagnostics.ProcessStartInfo]::new($link)
+          $how.UseShellExecute = $false
+          $app = [System.Diagnostics.Process]::Start($how)
           Start-Sleep 20
           Add-Type -AssemblyName System.Windows.Forms,System.Drawing
           $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
@@ -39,7 +47,7 @@ jobs:
           [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
           $bmp.Save("$PWD/picture/winget.png")
           if ($app.HasExited) { throw "it stopped with $($app.ExitCode)" }
-          $app.Kill()
+          $app.Kill($true) # with the processes of its web view
           Start-Sleep 2
       - run: winget uninstall --manifest manifests --disable-interactivity
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a

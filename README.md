@@ -1,4 +1,4 @@
-<h1 align="center">Syncshell</h1>
+<h1 align="center">Syncshell GUI</h1>
 
 <p align="center">
   <a href="https://github.com/syncshell/syncshell-gui/actions/workflows/test.yml">

@@ -44,7 +44,7 @@ need it: it runs on all major Linux platforms, macOS, and Windows as a single
 binary without dependencies. Only on Linux, it uses the web engine of the
 system, WebKitGTK.
 
-https://github.com/user-attachments/assets/5ea02287-8526-4aac-b9c6-55542320e49f
+https://github.com/user-attachments/assets/c48a8305-5aed-4cbb-a1d7-ce870f54db07
 
 <table>
   <tr>

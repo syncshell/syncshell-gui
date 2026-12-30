@@ -16,10 +16,10 @@
       alt="Latest version"
       src="https://img.shields.io/github/v/tag/syncshell/syncshell-gui?sort=semver&amp;style=flat-square&amp;label=version&amp;logo=git&amp;logoColor=white&amp;labelColor=2e3440&amp;color=5e81ac"
     ></a>
-  <a href="https://omarchy.org">
+  <a href="https://github.com/syncshell/syncshell-gui/releases/latest">
     <img
-      alt="Follows the Omarchy theme"
-      src="https://img.shields.io/badge/Omarchy-theme%20aware-9ece6a?style=flat-square&amp;logo=archlinux&amp;logoColor=white&amp;labelColor=2e3440"
+      alt="Linux, macOS, Windows"
+      src="https://img.shields.io/badge/Linux%20%7C%20macOS%20%7C%20Windows-9ece6a?style=flat-square&amp;logo=gnometerminal&amp;logoColor=white&amp;label=OS&amp;labelColor=2e3440"
     ></a>
   <a href="https://github.com/syncthing/syncthing/releases/tag/v1.27.2">
     <img
@@ -43,13 +43,13 @@ It belongs to the [Syncshell family](https://syncshell.io), like the
 need it. It runs on all major Linux platforms, macOS, and Windows, and is a
 single file. On Linux, it also needs WebKitGTK.
 
-https://github.com/user-attachments/assets/c48a8305-5aed-4cbb-a1d7-ce870f54db07
+https://github.com/user-attachments/assets/0647e60e-8c4f-4bd9-96f5-5620da62f028
 
 <table>
   <tr>
     <td width="33%" valign="top">
       <a href="assets/file-tree.png"><img src="assets/file-tree.png"
-        alt="File tree with the local and the global version of a file"></a>
+        alt="File tree, and how much of the latest version of a file has arrived"></a>
       <p><strong>File Tree</strong></p>
     </td>
     <td width="33%" valign="top">
@@ -66,7 +66,7 @@ https://github.com/user-attachments/assets/c48a8305-5aed-4cbb-a1d7-ce870f54db07
   <tr>
     <td width="33%" valign="top">
       <a href="assets/activity.png"><img src="assets/activity.png"
-        alt="A running download and the recent changes"></a>
+        alt="Files on their way, and the recent changes"></a>
       <p><strong>Activity</strong></p>
     </td>
     <td width="33%" valign="top">

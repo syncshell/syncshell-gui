@@ -91,14 +91,13 @@ def main():
     for number, name in ((6, "notifications"), (5, "conflicts"), (2, "folders")):
         page(number)
         shot(window, to / f"{name}.png")
-    laptop.request("PATCH", "config/options", {"maxRecvKbps": 2500, "limitBandwidthInLan": True})
-    laptop.request("POST", "config/folders", {"id": "films", "label": "Films", "path": str(world / "laptop/Films"), "devices": both[:2]})
-    for name, size in (("Trailer.mkv", 700_000), ("Holiday 2026.mkv", 60 << 20)):
-        shots.write(world / "server/Films" / name, size)
-    server.request("POST", "config/folders", {"id": "films", "label": "Films", "path": str(world / "server/Films"), "devices": both[:2]})
+    arrive = shots.downloads(world, laptop, server, both)
     page(4)
-    until("a download", lambda: 0 < laptop.get("db/status?folder=films")["inSyncBytes"] or laptop.get("db/status?folder=films")["state"] == "syncing")
-    time.sleep(6)
+    until("a download", lambda: laptop.get("db/status?folder=films")["state"] == "syncing")
+    time.sleep(3)
+    arrive()
+    until("many", lambda: laptop.get("db/status?folder=winter")["needFiles"] > 12)
+    time.sleep(20)  # the film has asked first
     shot(window, to / "activity.png")
     assert process.poll() is None, "the app has stopped"
     process.terminate()

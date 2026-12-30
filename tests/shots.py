@@ -63,6 +63,29 @@ def fill(world):
     return laptop, server, both
 
 
+def downloads(world, laptop, server, both):
+    """A film is on its way in a longer version. What it returns lets photos follow."""
+    films, film = world / "server/Films", os.urandom(16 << 20)
+    write(films / "Trailer.mkv", 700_000)
+    (films / "Holiday 2026.mkv").write_bytes(film)
+    for daemon, path in ((server, films), (laptop, world / "laptop/Films")):
+        daemon.request("POST", "config/folders", {"id": "films", "label": "Films", "path": str(path), "devices": both[:2]})
+    here = world / "laptop/Films/Holiday 2026.mkv"
+    wait("the first version", lambda: here.exists() and here.stat().st_size == len(film), 60)
+    laptop.request("PATCH", "config/options", {"maxRecvKbps": 2000, "limitBandwidthInLan": True})
+    (films / "Holiday 2026.mkv").write_bytes(film + os.urandom(74 << 20))
+    server.request("POST", "db/scan?folder=films")
+
+    def arrive():
+        photos = world / "server/Winter"
+        for number in range(24):
+            write(photos / f"IMG_{5200 + number * 3}.jpg", 900_000 + number * 37 % 11 * 90_000)
+        for daemon, path in ((server, photos), (laptop, world / "laptop/Winter")):
+            daemon.request("POST", "config/folders", {"id": "winter", "label": "Winter", "path": str(path), "devices": both[:2]})
+
+    return arrive
+
+
 def inside(app, world, shots, theme):
     laptop, server, both = fill(world)
     home = world / "home"
@@ -87,13 +110,6 @@ def inside(app, world, shots, theme):
     page(6)
     wait("requests", lambda: App.says("phone wants to connect") and App.says("wants to share"))
     shot("notifications")
-    page(1)
-    App.click("tree item", "Documents")
-    keys("-k", "Right")
-    App.click("tree item", "Letter.odt")
-    wait("both versions", lambda: App.says("Can be fetched from"))
-    page(1)
-    shot("file-tree")
     page(5)
     wait("conflicts", lambda: App.find("button", "Rename Back"))
     shot("conflicts")
@@ -106,15 +122,21 @@ def inside(app, world, shots, theme):
     App.click("list item", "server")
     page(3)
     shot("devices")
-    laptop.request("PATCH", "config/options", {"maxRecvKbps": 2500, "limitBandwidthInLan": True})
-    laptop.request("POST", "config/folders", {"id": "films", "label": "Films", "path": str(world / "laptop/Films"), "devices": both[:2]})
-    films = world / "server/Films"
-    for name, size in (("Trailer.mkv", 700_000), ("Holiday 2026.mkv", 60 << 20)):
-        write(films / name, size)
-    server.request("POST", "config/folders", {"id": "films", "label": "Films", "path": str(films), "devices": both[:2]})
-    page(4)
-    wait("a download", lambda: App.says(" MiB of "))
+    arrive = downloads(world, laptop, server, both)
+    page(1)
+    App.click("tree item", "Documents")
+    keys("-k", "Right")
+    App.click("tree item", "Films")
+    keys("-k", "Right")
+    App.click("tree item", "Holiday 2026.mkv")
+    wait("a download", lambda: App.find("progress bar", "Syncing"))
+    page(1)
     time.sleep(6)
+    shot("file-tree")
+    arrive()
+    page(4)
+    wait("many downloads", lambda: App.find("button", "Show More"))
+    time.sleep(18)  # the film has asked first
     shot("activity")
     process.terminate()
     process.wait(5)

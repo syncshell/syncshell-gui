@@ -5,7 +5,8 @@ package session
 
 import (
 	"encoding/json"
-	"slices"
+	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -182,12 +183,12 @@ func TestTheLogoMovesWithDownAndUp(t *testing.T) {
 func TestTransfersOfTwoFoldersWithOneName(t *testing.T) {
 	d := newData()
 	d.Config.Folders = []syncthing.Folder{{ID: "a", Label: "Photos"}, {ID: "b", Label: "Photos"}}
-	d.transfers = map[string]map[string]transfer{"a": {"x": {1, 2}}, "b": {"x": {1, 4}}}
+	d.transfers = map[string]map[string]transfer{"a": {"x": {Done: 1, Total: 2}}, "b": {"x": {Done: 1, Total: 4}}}
 	want := []Transfer{
-		{Folder: "Photos", FolderID: "a", Path: "x", Text: "1 B of 2 B", Percent: 50},
-		{Folder: "Photos", FolderID: "b", Path: "x", Text: "1 B of 4 B", Percent: 25},
+		{Folder: "Photos", FolderID: "a", Path: "x", Text: "1 B of 2 B", Percent: 50, Parts: []Part{}},
+		{Folder: "Photos", FolderID: "b", Path: "x", Text: "1 B of 4 B", Percent: 25, Parts: []Part{}},
 	}
-	if got := d.transferList(); !slices.Equal(got, want) {
+	if got := d.transferList(); !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v", got)
 	}
 }
@@ -266,6 +267,32 @@ func TestAFileThatWaitsForADeviceHasNotFailed(t *testing.T) {
 	} {
 		if waitsForDevice(syncthing.FileError{Error: text}) != waits {
 			t.Errorf("%s: %v", text, !waits)
+		}
+	}
+}
+
+// The same numbers as in Syncthing's Web UI: parts of all blocks, and what is on
+// its way is seen from the first moment.
+func TestThePartsOfATransfer(t *testing.T) {
+	for name, one := range map[string]struct {
+		event, want string
+	}{
+		"all kinds":                      {`{"total":200,"reused":20,"copiedFromOrigin":40,"copiedFromElsewhere":10,"pulled":60,"pulling":50}`, "reused 10, original 20, elsewhere 5, pulled 30, pulling 25"},
+		"just begun":                     {`{"total":1000}`, "pulling 1"},
+		"nearly there":                   {`{"total":1000,"pulled":995,"pulling":5}`, "pulled 99.5, pulling 0.5"},
+		"copying ends":                   {`{"total":10,"copiedFromOrigin":10}`, "original 100"},
+		"old Syncthing or an empty file": {`{"bytesDone":1,"bytesTotal":2}`, ""},
+	} {
+		var file transfer
+		if err := json.Unmarshal([]byte(one.event), &file); err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, part := range file.parts() {
+			got = append(got, fmt.Sprintf("%s %g", part.Kind, part.Percent))
+		}
+		if strings.Join(got, ", ") != one.want {
+			t.Errorf("%s: %q", name, got)
 		}
 	}
 }

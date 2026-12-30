@@ -197,6 +197,14 @@ type Transfer struct {
 	Path     string `json:"path"`
 	Text     string `json:"text"`
 	Percent  int    `json:"percent"`
+	Parts    []Part `json:"parts"`
+}
+
+// Part is how much of a file comes from one source, or is on its way.
+type Part struct {
+	Kind    string  `json:"kind"`
+	Label   string  `json:"label"`
+	Percent float64 `json:"percent"`
 }
 
 // Change is one finished file change.

@@ -323,6 +323,22 @@ def inside(app, world, shots):
     wait("change shown", lambda: App.says("note.txt"))
     wait("download finished", lambda: not App.says(" MiB of "))
 
+    # The same below the two versions of the file, for as long as it takes.
+    laptop.request("PATCH", "config/options", {"maxRecvKbps": 2000, "limitBandwidthInLan": True})
+    page(1)
+    App.click("tree item", "Documents")
+    keys("-k", "Right")
+    App.click("tree item", "film.bin")
+    wait("nothing on its way", lambda: App.says("Can be fetched from") and not App.find("progress bar", "Syncing"))
+    (world / "server/Documents/film.bin").write_bytes(os.urandom(20 << 20))
+    App.click("progress bar", "Syncing")
+    wait("where the parts come from", lambda: App.says("Downloaded") and App.says("Downloading"))
+    shot(shots, "2-transfer")
+    laptop.request("PATCH", "config/options", {"maxRecvKbps": 0})
+    wait("bar gone when all of it is here", lambda: not App.find("progress bar", "Syncing") and not App.says("Downloading"))
+    App.click("tree item", "Documents")
+    keys("-k", "Left")
+
     page(2)
     App.click("button", "Pause", DETAILS)
     wait("folder paused", lambda: laptop.folder("Documents")["paused"])

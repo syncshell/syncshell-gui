@@ -112,7 +112,7 @@ func TestNowIsOneLine(t *testing.T) {
 	}{
 		{nil, []Folder{quiet}, Status{"Nothing to download", Success}},
 		{nil, nil, Status{"Nothing to download", Success}},
-		{map[string]map[string]transfer{"a": {"x": {1 << 20, 4 << 20}, "y": {0, 1 << 20}}}, []Folder{quiet},
+		{map[string]map[string]transfer{"a": {"x": {Done: 1 << 20, Total: 4 << 20}, "y": {Done: 0, Total: 1 << 20}}}, []Folder{quiet},
 			Status{"Downloading 2 files: 1.0 MiB of 5.0 MiB", Info}},
 		{nil, []Folder{quiet, folder("Films", "Syncing", "2 items")}, Status{"Syncing Films", Info}},
 		{nil, []Folder{folder("A", "Scanning", ""), folder("B", "Scanning", "")}, Status{"Scanning 2 folders", Warning}},

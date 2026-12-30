@@ -480,7 +480,30 @@ func (d *data) transferList() []Transfer {
 				Folder: d.folderLabel(folderID), FolderID: folderID, Path: path,
 				Text:    size(file.Done) + " of " + size(file.Total),
 				Percent: percent(file.Total, file.Total-file.Done, 1),
+				Parts:   file.parts(),
 			})
+		}
+	}
+	return list
+}
+
+// parts are computed like in Syncthing's Web UI. What is on its way counts as one
+// percent at least, to be seen.
+func (t transfer) parts() []Part {
+	here := t.Reused + t.Original + t.Elsewhere + t.Pulled
+	if t.Blocks > 0 && here <= 0.99*t.Blocks {
+		t.Pulling = max(t.Pulling, 0.01*t.Blocks)
+	}
+	list := []Part{}
+	for _, one := range []struct {
+		kind, label string
+		blocks      float64
+	}{
+		{"reused", "Reused", t.Reused}, {"original", "Copied from original", t.Original},
+		{"elsewhere", "Copied from elsewhere", t.Elsewhere}, {"pulled", "Downloaded", t.Pulled}, {"pulling", "Downloading", t.Pulling},
+	} {
+		if t.Blocks > 0 && one.blocks > 0 {
+			list = append(list, Part{one.kind, one.label, 100 * one.blocks / t.Blocks})
 		}
 	}
 	return list

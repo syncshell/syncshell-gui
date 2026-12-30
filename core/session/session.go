@@ -293,6 +293,13 @@ type share struct{ folder, device string }
 type transfer struct {
 	Done  int64 `json:"bytesDone"`
 	Total int64 `json:"bytesTotal"`
+	// Blocks, and where they came from.
+	Blocks    float64 `json:"total"`
+	Reused    float64 `json:"reused"`
+	Original  float64 `json:"copiedFromOrigin"`
+	Elsewhere float64 `json:"copiedFromElsewhere"`
+	Pulled    float64 `json:"pulled"`
+	Pulling   float64 `json:"pulling"`
 }
 
 func newData() *data {

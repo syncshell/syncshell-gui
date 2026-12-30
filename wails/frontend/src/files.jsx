@@ -7,6 +7,7 @@ import { ask } from './core.js';
 import { Divider } from './divider.jsx';
 import { leftward, rich, t } from './i18n.js';
 import { above, baseName, Button, Lines, onPress, SearchField, State, told } from './parts.jsx';
+import { TransferBar } from './transfer.jsx';
 
 const keyOf = (id, path) => `${id}\n${path}`;
 const join = (path, name) => [path, name].filter(Boolean).join('/');
@@ -244,6 +245,7 @@ function FileDetails({ chosen, row, state, openFile, openFolder, openDevice, rev
     else ask('files.info', { id, path }).then((next) => { setInfo(next); setError(''); }, (failed) => setError(failed.message));
   }, [folder?.sequence, folder?.need, folder?.status.text, dir]);
   const title = path ? baseName(path) : folder?.label;
+  const moving = state.transfers.find((one) => one.path === path && one.folderID === id);
   return (
     <>
       <header class={inSearch ? 'wraps' : ''}>
@@ -264,6 +266,7 @@ function FileDetails({ chosen, row, state, openFile, openFolder, openDevice, rev
             <Version title={t('Local')} text={t('this device')} of={info.local} />
             {info.same ? <Equal class="success" size={26} aria-label={t('the same')} /> : <EqualNot class="warning" size={26} aria-label={t('different')} />}
             <Version title={t('Global')} text={t('all devices')} of={info.global} />
+            {moving && !info.same && row?.sync !== 'error' && <TransferBar of={moving} />}
           </div>
           <h3>{t('Can be fetched from')}</h3>
           {info.available.map((one) => (

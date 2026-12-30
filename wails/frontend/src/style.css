@@ -312,6 +312,23 @@ button.fold { padding: 0; background: none; color: var(--muted); display: inline
   width: fit-content; max-width: 100%;
 }
 .compare > svg { align-self: center; }
+.transfer-bar { grid-column: 1 / -1; display: flex; height: 8px; margin-top: 5px; border-radius: 4px; overflow: hidden; background: color-mix(in srgb, var(--muted) 28%, transparent); }
+.transfer-bar > span { box-sizing: border-box; transition: width 0.6s linear; }
+.transfer-bar > span + span { border-inline-start: 2px solid var(--bg); } /* in some themes, all of it is green */
+/* Green was here before, the accent color comes from other devices. Red stays for
+   what has failed. The greens are mixed, as some themes have one color for both. */
+:is(.transfer-bar, .parts) :is(.reused, .original, .elsewhere, .pulled, .pulling) { background: var(--part); }
+.reused { --part: color-mix(in srgb, var(--success) 85%, var(--bg)); }
+.original { --part: color-mix(in srgb, var(--success) 60%, var(--text)); }
+.elsewhere { --part: repeating-linear-gradient(90deg, color-mix(in srgb, var(--success) 60%, var(--text)) 0 3px, transparent 3px 5px); }
+.pulled { --part: var(--accent); }
+.pulling { --part: repeating-linear-gradient(-45deg, transparent 0 4px, color-mix(in srgb, var(--accent) 45%, transparent) 4px 8px) 0 0 / 11.314px 100%; }
+.transfer-bar .pulling { animation: pulling 0.9s linear infinite; }
+@keyframes pulling { to { background-position-x: 11.314px; } }
+@media (prefers-reduced-motion: reduce) { .transfer-bar > span { transition: none; } .transfer-bar .pulling { animation: none; } }
+.tip.parts { background: var(--bg); text-wrap: nowrap; } /* the ground of the bar, or its colors would look different */
+.parts i { display: inline-block; width: 12px; height: 12px; margin-inline-end: 7px; border-radius: 2px; vertical-align: -1px; }
+
 .version { display: grid; gap: 2px; align-content: start; overflow-wrap: anywhere; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; }
 .version.missing { border-style: dashed; color: var(--muted); }
 .keys > div { grid-template-columns: 250px minmax(0, 1fr); }

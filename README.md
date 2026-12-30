@@ -21,10 +21,10 @@
       alt="Follows the Omarchy theme"
       src="https://img.shields.io/badge/Omarchy-theme%20aware-9ece6a?style=flat-square&amp;logo=archlinux&amp;logoColor=white&amp;labelColor=2e3440"
     ></a>
-  <a href="https://github.com/syncthing/syncthing/releases/tag/v2.1.7">
+  <a href="https://github.com/syncthing/syncthing/releases/tag/v1.27.2">
     <img
-      alt="Tested with Syncthing v2.1.7"
-      src="https://img.shields.io/badge/tested%20Syncthing-v2.1.7-26b6db?style=flat-square&amp;logo=syncthing&amp;logoColor=white&amp;labelColor=2e3440"
+      alt="Syncthing ≥ v1.27.2"
+      src="https://img.shields.io/badge/Syncthing-%E2%89%A5%20v1.27.2-26b6db?style=flat-square&amp;logo=syncthing&amp;logoColor=white&amp;labelColor=2e3440"
     ></a>
   <a href="LICENSE">
     <img

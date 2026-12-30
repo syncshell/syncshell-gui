@@ -104,7 +104,7 @@ finds the Syncthing of your user by itself. If none has ever run, it offers to
 start it.
 
 The [website](https://syncshell.io/docs/desktop/#install) shows how to install
-it on Debian and Ubuntu, other Linux systems, macOS and Windows.
+it on Debian, Ubuntu, Fedora, other Linux systems, macOS and Windows.
 
 ### Look around first
 

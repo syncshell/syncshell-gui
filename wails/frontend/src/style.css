@@ -299,7 +299,7 @@ button.fold { padding: 0; background: none; color: var(--muted); display: inline
 .dot.full { background: var(--color); }
 .dot.half { background: linear-gradient(90deg, var(--color) 50%, transparent 50%); }
 .help { overflow-wrap: anywhere; }
-.about { border-inline-start: 1px solid var(--line); padding: 16px 18px; overflow-y: auto; display: grid; gap: 10px; align-content: start; }
+.about { border-inline-start: 1px solid var(--line); padding: 16px 18px; overflow-y: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-content: start; }
 .about h3 { margin: 8px 0 0; }
 .about header { display: flex; align-items: center; gap: 8px; }
 .about header .name { min-width: 60px; margin-inline-end: 4px; }

@@ -241,7 +241,7 @@ function FileDetails({ chosen, row, state, openFile, openFolder, openDevice, rev
   const [error, setError] = useState('');
   useEffect(() => {
     if (dir) setInfo(null);
-    else ask('files.info', { id, path }).then(setInfo, (failed) => setError(failed.message));
+    else ask('files.info', { id, path }).then((next) => { setInfo(next); setError(''); }, (failed) => setError(failed.message));
   }, [folder?.sequence, folder?.need, folder?.status.text, dir]);
   const title = path ? baseName(path) : folder?.label;
   return (

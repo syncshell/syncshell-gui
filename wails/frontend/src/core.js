@@ -2,8 +2,15 @@
 import { Call, Clipboard, Events, Window } from '@wailsio/runtime';
 
 export function follow(onState) {
+  const newest = () => Call.ByName('main.Service.State').then(onState);
   Events.On('state', (event) => onState(event.data));
-  Call.ByName('main.Service.State').then(onState);
+  // No states come while nobody sees the window, and nothing may move, see
+  // hidden_linux.go.
+  Events.On('hidden', ({ data }) => {
+    document.documentElement.classList.toggle('hidden', data);
+    if (!data) newest();
+  });
+  newest();
 }
 
 // Resolves to why it failed, or ''.

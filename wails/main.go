@@ -11,8 +11,11 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"sync/atomic"
+	"unsafe"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"github.com/syncshell/syncshell-gui/core/session"
 	"github.com/syncshell/syncshell-gui/core/theme"
@@ -60,6 +63,9 @@ var version = "dev" // set by a release build
 
 var needs = func() {} // stops with a message if a library is missing
 
+// followHidden tells whether anybody can see the window, now and after each change.
+var followHidden = func(window unsafe.Pointer, changed func(hidden bool)) {}
+
 func main() {
 	config := flag.String("config", "", "Syncthing config.xml, default: the local Syncthing")
 	readOnly := flag.Bool("read-only", false, "refuse every change")
@@ -72,9 +78,14 @@ func main() {
 	needs()
 
 	var app *application.App
+	var hidden atomic.Bool
 	service := &Service{&session.Session{
 		ConfigPath: *config, ReadOnly: *readOnly, Version: version,
-		OnState: func(state session.State) { app.Event.Emit("state", state) },
+		OnState: func(state session.State) {
+			if !hidden.Load() { // the page asks for the newest one when it is seen again
+				app.Event.Emit("state", state)
+			}
+		},
 	}}
 	app = application.New(application.Options{
 		Name:     "Syncshell",
@@ -97,10 +108,18 @@ func main() {
 	// The bar at the top is the system's and only listens when a window opens.
 	bar := map[string]application.Theme{"light": application.Light, "dark": application.Dark}[look]
 	mac := map[string]application.MacAppearanceType{"light": application.NSAppearanceNameAqua, "dark": application.NSAppearanceNameDarkAqua}[look]
-	app.Window.NewWithOptions(application.WebviewWindowOptions{
+	window := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title: "Syncshell", Width: 1080, Height: 680, MinWidth: 860, MinHeight: 480,
 		URL: "/?" + look, BackgroundColour: background,
 		Windows: application.WindowsWindow{Theme: bar}, Mac: application.MacWindow{Appearance: mac},
+	})
+	window.OnWindowEvent(events.Common.WindowRuntimeReady, func(*application.WindowEvent) {
+		application.InvokeSync(func() {
+			followHidden(window.NativeWindow(), func(now bool) {
+				hidden.Store(now)
+				app.Event.Emit("hidden", now)
+			})
+		})
 	})
 	if err := app.Run(); err != nil {
 		log.Fatal(err)

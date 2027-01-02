@@ -6,6 +6,7 @@
   font: var(--normal)/1.45 system-ui, sans-serif; color: var(--text); background: var(--bg);
 }
 body { margin: 0; user-select: none; cursor: default; }
+.hidden * { animation: none !important; }
 h1, h2, h3, p, dl, dd { margin: 0; }
 .logo { display: flex; align-items: center; gap: 8px; padding: 2px 0 6px; padding-inline-start: 10px; container-type: inline-size; --sync-accent: var(--accent); --syncshell-accent: var(--accent); }
 .logo > span { display: flex; }

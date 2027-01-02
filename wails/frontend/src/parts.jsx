@@ -93,8 +93,8 @@ export function Dialog({ title, close, wide, field, keep, children, actions }) {
   );
 }
 
-// An open menu. Arrows go through what can be chosen, Escape and a click
-// elsewhere close it. at is a place in the window, for one under the mouse.
+// An open menu. Arrows go through what can be chosen, Escape, Tab and a
+// click elsewhere close it. at is a place in the window, for one under the mouse.
 export function Menu({ at, close, children }) {
   const box = useRef();
   useEffect(() => {
@@ -104,7 +104,7 @@ export function Menu({ at, close, children }) {
     const onKeyDown = (event) => {
       const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
       if (step) entries.at((entries.indexOf(document.activeElement) + step) % entries.length).focus();
-      else if (event.key === 'Escape') close();
+      else if (event.key === 'Escape' || event.key === 'Tab') close();
       else return;
       event.preventDefault();
       event.stopPropagation();

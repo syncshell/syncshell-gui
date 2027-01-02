@@ -75,6 +75,16 @@ export function arrow(event) {
   } else if (down) from.closest('main, .body')?.scrollBy(0, down);
 }
 
+// Around the page is nothing. Tab would leave it there, and no key comes back.
+export function around(event) {
+  if (event.key !== 'Tab' || event.defaultPrevented) return;
+  const all = stops();
+  const [from, to] = event.shiftKey ? [all[0], all.at(-1)] : [all.at(-1), all[0]];
+  if (event.target !== from) return;
+  event.preventDefault();
+  to.focus();
+}
+
 // Goes to what the page is about, if there is something to go to.
 export function enter() {
   const to = document.querySelector('.rows [aria-selected=true], .rows .row, .tree')

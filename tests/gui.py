@@ -547,18 +547,24 @@ def inside(app, world, shots):
     laptop.request("POST", "config/folders", archive)
     wait("another row above", lambda: App.find("list item", "Archive"))
     wait("the row keeps the focus", lambda: App.focus().startswith("Pictures"), 2)
-    laptop.request("DELETE", "config/folders/archive")
-    wait("the other row is gone", lambda: not App.find("list item", "Archive"))
-    for close in (True, False):
-        x, y, width, height = App.find("list item", "Pictures")
+
+    def menu_of(name):
+        x, y, width, height = App.find("list item", name)
         App.mouse.move(x + 60, y + height // 2)
         for pressed in (1, 0):
             App.mouse.button(pressed, 0x111)
         wait("the row's menu", lambda: App.find("menu item", "Open in Syncshell") and App.find("menu item", "Open in File Browser"))
+
+    menu_of("Archive")
+    laptop.request("DELETE", "config/folders/archive")
+    wait("the other row is gone", lambda: not App.find("list item", "Archive"))
+    wait("and its menu", lambda: not App.find("menu item", "Open in Syncshell"), 3)
+    for close in ("Escape", "Tab", None):
+        menu_of("Pictures")
         shot(shots, "6-menu")
         if close:
-            keys("-k", "Escape")
-            wait("menu closed", lambda: not App.find("menu item", "Open in Syncshell"))
+            keys("-k", close)
+            wait(f"{close} closes the menu", lambda: not App.find("menu item", "Open in Syncshell"), 3)
     App.click("menu item", "Open in Syncshell")
     wait("its files", lambda: App.find("tree item", "Pictures") and App.find("heading", "Pictures", DETAILS))
     page(2)
@@ -580,6 +586,13 @@ def inside(app, world, shots):
     wait("the question starts at the safe button", lambda: App.focus() == "Cancel")
     keys("-k", "Return")
     wait("which leaves it", lambda: App.find("heading", "Pictures", DETAILS))
+    for _ in range(12):
+        keys("-k", "Tab")
+        if App.focus() in ("Menu", ""):
+            break
+    wait("after the last button, Tab begins again", lambda: App.focus() == "Menu", 3)
+    keys("-M", "shift", "-k", "Tab", "-m", "shift")
+    wait("and goes back", lambda: App.focus() not in ("Menu", ""), 3)
 
     App.click("button", "Devices")
     App.click("button", "Add")

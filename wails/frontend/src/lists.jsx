@@ -81,7 +81,7 @@ export function List({ state, online, run, setForm, openFile, openTree, page, it
           <p class="empty">{t(query.trim() ? `No ${kind} like this.` : `No ${page.toLowerCase()} yet.`)}</p>
         )}
       </div>
-      {menu && (
+      {menu && all.some(({ id }) => id === menu.id) && (
         <Menu at={menu} close={() => setMenu(null)}>
           {[['Open in Syncshell', 'Double Click', openTree], ['Open in File Browser', 'Ctrl+Click', browse]].map(([label, keys, go]) => (
             <button key={label} role="menuitem" aria-label={t(label)} onClick={() => { setMenu(null); go(menu.id); }}>{t(label)}<small>{t(keys)}</small></button>

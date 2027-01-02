@@ -6,7 +6,7 @@ import { act, ask, follow } from './core.js';
 import { Dialogs } from './dialogs.jsx';
 import { FileTree, useTree } from './files.jsx';
 import { speak, t } from './i18n.js';
-import { arrow, useKeys } from './keys.js';
+import { around, arrow, useKeys } from './keys.js';
 import { Details, List } from './lists.jsx';
 import { Activity, Conflicts, Notifications, Toasts } from './pages.jsx';
 import { Button } from './parts.jsx';
@@ -153,7 +153,7 @@ function App() {
       select(next.id, { shiftKey: event.shiftKey });
       document.querySelector(`.rows [data-id="${CSS.escape(next.id)}"]`)?.focus();
     };
-    const onKey = (event) => { own(event); arrow(event); };
+    const onKey = (event) => { own(event); arrow(event); around(event); };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
   });
@@ -195,7 +195,7 @@ function App() {
             </main>
           </>
         )}
-      {(notice || (!online && !first.text)) && (
+      {(notice || (state.connection.error && !online && !first.text)) && (
         <footer class="notice" role="alert">
           <p>{t(notice) || offlineText(state)}</p>
           {notice && <Button onClick={() => setNotice('')}>{t('Close')}</Button>}
@@ -220,9 +220,7 @@ const FirstStart = ({ first, run }) => (
   </main>
 );
 
-const offlineText = ({ connection, self }) => {
-  if (!connection.error) return t('Connecting to Syncthing');
-  return t(self.id ? '{error}. This is the last known state; trying again.' : '{error}. Trying again.', { error: connection.error });
-};
+const offlineText = ({ connection, self }) => (
+  t(self.id ? '{error}. This is the last known state; trying again.' : '{error}. Trying again.', { error: connection.error }));
 
 render(<App />, document.body);

@@ -697,6 +697,13 @@ def inside(app, world, shots):
         App.mouse.button(0)
     wait("a double click puts it back", lambda: left_of("button", "Pause All Folders") == before)
 
+    # In a low window the logo goes before anything that is of use.
+    logo = lambda: App.find("heading", "Syncshell, backend")
+    for height, there in ((550, True), (525, True), (515, False), (480, False), (760, True)):
+        subprocess.run(["swaymsg", f"output HEADLESS-1 resolution 1200x{height}"], check=True, stdout=subprocess.DEVNULL)
+        wait(f"all buttons fit into {height}", lambda: height - 12 <= sum(App.find("button", "Open TUI")[1::2]) <= height - 8, 5)
+        wait(f"{'with' if there else 'without'} the logo", lambda: bool(logo()) == there, 3)
+
     # The keys of nvim.
     page(2)
     keys("G")

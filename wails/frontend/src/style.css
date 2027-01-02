@@ -20,7 +20,6 @@ h1, h2, h3, p, dl, dd { margin: 0; }
 .word path { transition: transform 0.25s ease; }
 .word .sync { fill: var(--text); }
 .word .shell { fill: var(--accent); }
-@media (max-height: 539px) { .logo { display: none; } } /* or the buttons at the bottom left have no room */
 /* With little room, "shell" goes below "Sync", with its s under the n. */
 @container (max-width: 159px) {
   .word .sync { transform: translate(0, -28px) scale(0.88); }
@@ -72,7 +71,17 @@ progress::-webkit-progress-value { background: var(--info); transition: width 0.
 }
 @media (max-width: 719px) { .app { grid-template-columns: var(--first) min(var(--list-width), 36vw) minmax(0, 1fr); } } /* zoomed in */
 .app.narrow { --first: 49px; }
-.sidebar { background: var(--side); padding: 10px; display: flex; flex-direction: column; gap: 2px; min-height: 0; }
+.sidebar { background: var(--side); padding: 10px; display: flex; flex-direction: column; gap: 2px; min-height: 0; container-type: size; z-index: 1; }
+/* With little height, as in tiles, zoomed in, or with an error below, things go in
+   this order: room between the pages, uptime, logo. Then the pages scroll, and at
+   last the buttons at the bottom go. Each number is what all that is left needs. */
+@container (max-height: 551px) { .sidebar .nav { padding-block: 5px; } }
+@container (max-height: 527px) { .sidebar .uptime { display: none; } }
+@container (max-height: 503px) { .sidebar .logo { display: none; } }
+@container (max-height: 445px) { .sidebar .rates.gone, .sidebar .rates.gone + hr { display: none; } }
+@container (max-height: 343px) { .sidebar .connection > button:not(.status) { display: none; } }
+.pages { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; min-height: 72px; margin: -3px; padding: 3px; } /* room for the focus */
+.pages > button { flex: none; }
 .narrow .sidebar .tools, .narrow .steps { flex-direction: column; }
 .tools { display: flex; gap: 4px; margin-bottom: 8px; }
 .steps { display: flex; margin-inline-start: auto; }
@@ -88,10 +97,6 @@ progress::-webkit-progress-value { background: var(--info); transition: width 0.
 .menu.at { position: fixed; margin: 0; }
 .menu.at button { display: flex; justify-content: space-between; align-items: baseline; gap: 24px; }
 .nav { display: flex; justify-content: space-between; background: none; padding: 7px 10px; text-align: start; }
-@media (max-height: 539px) { .nav { padding-block: 5px; } }
-/* Zoomed in, a window is even lower. What is at the bottom goes first. */
-@media (max-height: 459px) { .connection > button:not(.status) { display: none; } }
-@media (max-height: 389px) { .rates, .rates + hr { display: none; } }
 .nav:hover, .nav[aria-current='true'] { background: var(--raised); }
 .badge { background: var(--accent); color: var(--onAccent); border-radius: 9px; padding: 0 7px; font-size: var(--small); }
 .connection { margin-top: auto; padding: 0 6px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
@@ -103,13 +108,11 @@ button.status.warning { background: var(--warning); }
 button.status.info { background: var(--info); }
 .stale button.status { background: var(--muted); }
 .this { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; white-space: nowrap; }
-@media (max-height: 539px) { .uptime { display: none; } }
 .rates { display: grid; gap: 2px; padding: 0 10px; }
 .rates > div { display: flex; align-items: center; gap: 6px; }
 .rates > div:not(.moving) { opacity: 0.45; }
 .rates span:last-child { margin-inline-start: auto; }
 .rates.gone { visibility: hidden; } /* the pages below keep their place */
-@media (max-height: 539px) { .rates.gone, .rates.gone + hr { display: none; } } /* the error needs it */
 .rates svg { color: var(--accent); }
 /* In step with the logo: there and back in half of its round, also with 10 pictures a second. */
 .moving svg { animation: pulse 1.55s steps(15) infinite alternate; }

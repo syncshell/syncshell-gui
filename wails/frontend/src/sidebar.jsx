@@ -1,6 +1,6 @@
 // The left column: the pages, the menu, and what this computer is doing.
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, PanelLeft, Search, TextAlignStart } from 'lucide-preact';
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 
 import { Divider } from './divider.jsx';
 import { t } from './i18n.js';
@@ -18,6 +18,12 @@ export function Sidebar({ state, page, open, run, setDialog, narrow, setNarrow, 
   const { connection, self } = state;
   const waiting = notifications(state).length;
   const attention = connection.online && problems(state).length > 0;
+  useEffect(() => document.querySelector('.pages [aria-current=true]')?.scrollIntoView({ block: 'nearest' }), [page]);
+  const entry = (name, badge) => (
+    <button key={name} class="nav" aria-current={name === page} {...onPress(() => open(name))}>
+      <span>{t(name)}</span>{badge}
+    </button>
+  );
   return (
     <nav class="sidebar">
       {!narrow && <Divider name="sidebar" />}
@@ -39,15 +45,9 @@ export function Sidebar({ state, page, open, run, setDialog, narrow, setNarrow, 
             <Rate icon={ArrowUp} label={t('Up')} value={connection.up} moving={connection.sending} />
           </small>
           <hr />
-          {pages.map((name) => (
-            <>
-              {name === 'Notifications' && <hr />}
-              <button key={name} class="nav" aria-current={name === page} {...onPress(() => open(name))}>
-                <span>{t(name)}</span>
-                {name === 'Notifications' && waiting > 0 && <span class="badge">{waiting}</span>}
-              </button>
-            </>
-          ))}
+          <div class="pages">{pages.slice(0, -1).map((name) => entry(name))}</div>
+          <hr />
+          {entry('Notifications', waiting > 0 && <span class="badge">{waiting}</span>)}
           <div class="connection">
             <div class="this">
               <h2 class="name" title={self.name}>{self.name}</h2>
